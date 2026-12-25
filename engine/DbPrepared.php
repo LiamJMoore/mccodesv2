@@ -260,6 +260,19 @@ trait DbPrepared
     public int|string $prepared_affected = 0;
     public int|string $prepared_insert_id = 0;
 
+    /** The page stops here: what it had half done is undone now, and not when PHP gets round to closing the connection. Others may be waiting for those rows, and what is still written (that the press broke) must stay. */
+    public function let_go(): void
+    {
+        if ($this->tx_depth > 0) {
+            $this->tx_depth = 0;
+            try {
+                mysqli_rollback($this->connection_id);
+            } catch (Throwable) {
+                // the connection has gone, and all of it with it
+            }
+        }
+    }
+
     private function prepared_failed(string $sql, ?string $why = null): never
     {
         $why = $why ?? (mysqli_errno($this->connection_id) . ': ' . mysqli_error($this->connection_id));
@@ -269,6 +282,7 @@ trait DbPrepared
         if (($GLOBALS['mcc_db_throw'] ?? false) || ($GLOBALS['mcc_db_contain'] ?? false)) {             // work nobody asked for (backstage() in helpers.php, and the residents): the page goes on without it
             throw new RuntimeException($why);
         }
+        $this->let_go();
         if (function_exists('error_critical')) {
             error_critical($why, 'Attempted to execute query: ' . nl2br($sql), debug_backtrace());
         }

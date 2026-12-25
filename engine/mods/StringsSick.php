@@ -119,10 +119,6 @@ function string_sick_step(array &$s, int $now): int
     if (!$left) {
         return 0;
     }
-    if ($well = array_keys(array_diff_key($s['st']['part'], $left))) {       // the last one there is up again: the street is full, and the shops hear of it
-        $s['st']['part'] = array_intersect_key($s['st']['part'], $left);
-        string_pulse_again(...array_map('intval', $well));
-    }
     // the city that has waited longest for a look
     $seen = $s['st']['seen'] ?? [];
     $city = null;

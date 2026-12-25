@@ -50,6 +50,9 @@ class CronHandler
     protected array $settings = [];
     protected bool $timerStarted = false;
     protected int $affectedRows = 0;
+    /** The row of v4_cron_left being worked on, and which of its method's updates is next. */
+    protected ?array $left = null;
+    protected int $part = 0;
 
     /**
      * @param database|null $db
@@ -112,6 +115,101 @@ class CronHandler
     }
 
     /**
+     * Take the day's turn and write down everything there is to do for it, together, so that none of it can be lost
+     * when the host stops PHP in the middle. catchUp() does it.
+     */
+    public static function claimDay(database $db, int $days): bool
+    {
+        return $db->transaction(function () use ($db, $days): bool {
+            if (!self::claim($db, 'day-1')) {
+                return false;
+            }
+            foreach (CronOneDay::JOBS as $method) {
+                $db->insert('v4_cron_left', ['method' => $method, 'n' => max(1, $days), 'day' => career_day()]);
+            }
+            return true;
+        });
+    }
+
+    /**
+     * Do what is left of the day's jobs, one request at a time. A job goes when it is finished. One that was cut short goes on
+     * from the last players it had seen to, and one that went wrong is tried again a minute later, three times in all.
+     */
+    public static function catchUp(database $db): void
+    {
+        if ((int)$db->value("SELECT GET_LOCK(CONCAT('mcc_cronleft_', LEFT(MD5(DATABASE()), 16)), 0)") !== 1) {
+            return;
+        }
+        try {
+            self::$cron = 'day-1';
+            $day = CronOneDay::getInstance($db);
+            $day->generateCronStats();
+            $day->startTimer();
+            foreach ($db->all('SELECT * FROM v4_cron_left WHERE due <= UNIX_TIMESTAMP() ORDER BY id') as $row) {
+                if ($db->value('SELECT 1 FROM v4_cron_left WHERE id = ? AND due <= UNIX_TIMESTAMP()', [$row['id']]) !== null) {       // one before it may have put it off
+                    $day->finish($row);
+                }
+            }
+            $day->endTimer();
+        } finally {
+            $db->run("DO RELEASE_LOCK(CONCAT('mcc_cronleft_', LEFT(MD5(DATABASE()), 16)))");
+        }
+    }
+
+    private function finish(array $row): void
+    {
+        $id     = (int)$row['id'];
+        $method = (string)$row['method'];
+        $done   = fn (): int => $this->db->exec('DELETE FROM v4_cron_left WHERE id = ?', [$id]);
+        if ((int)$row['tries'] >= 3 || !in_array($method, CronOneDay::JOBS, true)) {
+            $done();
+            $this->logError($method, 'Given up after three tries.');
+            return;
+        }
+        $this->db->exec('UPDATE v4_cron_left SET tries = tries + 1 WHERE id = ?', [$id]);
+        $this->left = $row;
+        $this->part = 0;
+        $this->pendingIncrements = max(1, (int)$row['n']);
+        try {
+            if (in_array($method, CronOneDay::WHOLE, true)) {
+                $this->db->transaction(function () use ($method, $done): void {
+                    $this->$method();
+                    $done();
+                });
+            } else {
+                $this->$method();
+                $done();
+            }
+        } catch (Throwable $e) {
+            $this->logError($method, $e->getMessage());
+            $this->db->exec('UPDATE v4_cron_left SET due = UNIX_TIMESTAMP() + 60 WHERE id = ?', [$id]);
+            if ($method === 'updateDailyTicks') {
+                $this->db->exec('UPDATE v4_cron_left SET due = UNIX_TIMESTAMP() + 60 WHERE id > ? AND method IN (?, ?)', [$id, ...CronOneDay::AFTER_TICKS]);
+            }
+        } finally {
+            $this->left = null;
+        }
+    }
+
+    /** How far this job has got, saved with the work itself: call it inside the same transaction. */
+    protected function upTo(int $part, int $userid): void
+    {
+        if ($this->left !== null) {
+            $this->db->exec('UPDATE v4_cron_left SET part = ?, upto = ?, tries = 0 WHERE id = ?', [$part, $userid, (int)$this->left['id']]);
+        }
+    }
+
+    /** The last player this part of the job has seen to already, or null when all of it is done. */
+    protected function doneTo(int $part): ?int
+    {
+        return match (true) {
+            $this->left === null || $part > (int)$this->left['part'] => 0,
+            $part < (int)$this->left['part'] => null,
+            default => (int)$this->left['upto'],
+        };
+    }
+
+    /**
      * Run an UPDATE over the players a range at a time. {range} in the statement stands for the range of ids.
      * @param string $sql
      * @param array $params The values for the statement's other placeholders, all of which come before {range}
@@ -121,24 +219,37 @@ class CronHandler
     protected function updateInBatches(string $sql, array $params = [], string $column = 'userid'): void
     {
         $sql  = str_replace('{range}', "{$column} BETWEEN ? AND ?", $sql);
-        foreach ($this->playerRanges() as [$from, $to]) {
-            $this->affectedRows += $this->db->exec($sql, [...$params, $from, $to]);
+        $part = $this->part++;
+        $done = $this->doneTo($part);
+        if ($done === null) {
+            return;
+        }
+        foreach ($this->playerRanges($done + 1) as [$from, $to]) {
+            $this->affectedRows += $this->left === null ? $this->db->exec($sql, [...$params, $from, $to]) : $this->db->transaction(function () use ($sql, $params, $from, $to, $part): int {
+                $n = $this->db->exec($sql, [...$params, $from, $to]);
+                $this->upTo($part, $to);
+                return $n;
+            });
         }
     }
 
     /**
-     * The players' ids cut into ranges of BATCH players, as [first, last] pairs. Looked up once for a run, which may have five jobs that ask:
-     * whoever joins in the meantime is new, and has nothing to catch up on.
+     * The players' ids from $first on, cut into ranges of BATCH players, as [first, last] pairs. Looked up once for a run, which may have
+     * five jobs that ask: whoever joins in the meantime is new, and has nothing to catch up on.
      * @return Generator
      */
-    protected function playerRanges(): Generator
+    protected function playerRanges(int $first = 1): Generator
     {
         static $ranges = [], $read = 0.0;
         if (microtime(true) - $read > 20) {
             $ranges = iterator_to_array($this->lookUpRanges(), false);
             $read   = microtime(true);
         }
-        yield from $ranges;
+        foreach ($ranges as [$from, $to]) {
+            if ($to >= $first) {
+                yield [max($from, $first), $to];
+            }
+        }
     }
 
     private function lookUpRanges(): Generator
@@ -319,6 +430,16 @@ if (!$is_cli && !defined('CRON_OVERRIDE')) {
     http_response_code(410);
     echo "Nothing was done. Fetch clock.php with the same code instead, once a minute: it does all four jobs, and the rest of the city.\n";
 }
-if ($cron !== null && $is_cli && CronHandler::claim($db, $cron)) {
-    (CronHandler::getInstance($db))->run($cron, 1);
+if ($cron !== null && $is_cli) {
+    backstage(function () use ($db, $cron): void {
+        if ($cron === 'day-1') {
+            CronHandler::claimDay($db, 1);
+        } elseif (CronHandler::claim($db, $cron)) {
+            (CronHandler::getInstance($db))->run($cron, 1);
+        }
+        // any of the four lines takes up what is left of the day: with them alone it would wait until tomorrow
+        if ($db->value('SELECT 1 FROM v4_cron_left WHERE due <= UNIX_TIMESTAMP() LIMIT 1') !== null) {
+            CronHandler::catchUp($db);
+        }
+    });
 }

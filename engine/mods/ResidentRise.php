@@ -162,8 +162,8 @@ function resident_club_save(array $u, array $c): bool
 
 /* ---- in and out ---- */
 
-/** The gang that suits them best, and in. $city: only one that has its home there. */
-function resident_club_join(array $r, array $u, array $c, int $city = 0): bool
+/** The gang that suits them best, and in. */
+function resident_club_join(array $r, array $u, array $c): bool
 {
     global $db;
     [$id, $level] = [(int)$u['userid'], (int)$u['level']];
@@ -171,7 +171,7 @@ function resident_club_join(array $r, array $u, array $c, int $city = 0): bool
         return false;                                                    // somebody who has just come out of one is in no hurry
     }
     $open = $db->all('SELECT `x`.`gang`, `x`.`charter`, `x`.`city`, `x`.`members`, `x`.`near`, `x`.`form`, `x`.`broke`, `g`.`gangRESPECT`, `g`.`gangPRESIDENT`, `p`.`username` AS `boss`, COALESCE(`c`.`cityminlevel`, 1) AS `least` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang`
-        INNER JOIN `users` AS `p` ON `p`.`userid` = `g`.`gangPRESIDENT` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `x`.`city` WHERE `g`.`gangCAPACITY` > `x`.`members` + ' . MCC_RESIDENT_GANG_KEEP . ' AND `x`.`gang` <> ?' . ($city > 0 ? " AND `x`.`city` = {$city}" : ''), [$c['was']]);
+        INNER JOIN `users` AS `p` ON `p`.`userid` = `g`.`gangPRESIDENT` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `x`.`city` WHERE `g`.`gangCAPACITY` > `x`.`members` + ' . MCC_RESIDENT_GANG_KEEP . ' AND `x`.`gang` <> ?', [$c['was']]);
     if (!$open) {
         return false;
     }

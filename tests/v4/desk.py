@@ -343,6 +343,14 @@ def installer(c):
         shutil.copytree(HERE, copy, ignore=shutil.ignore_patterns(".git", "config.php", "installer.lock", "__pycache__", ".smoke-server.log"))
         there = lambda f: os.path.exists(os.path.join(copy, f))
         gamelib.ROOT = copy
+        # a page of the game stops an upgrade after some seconds, for the next one to go on. The installer has no next page, so it sees it through however slow
+        # the server is: here every page would stop at once
+        steps = os.path.join(copy, "engine", "Schema.php")
+        with open(steps, encoding="latin-1", newline="") as f:
+            patient = f.read()
+        check("MCC_SCHEMA_PAGE = 15.0;" in patient, "a page of the game stops an upgrade in time")
+        with open(steps, "w", encoding="latin-1", newline="") as f:
+            f.write(patient.replace("MCC_SCHEMA_PAGE = 15.0;", "MCC_SCHEMA_PAGE = -1.0;"))
         try:
             with Server(port) as srv:
                 s = Session(srv.base)

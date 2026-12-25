@@ -11,6 +11,9 @@ declare(strict_types=1);
 global $db, $userid, $set;
 $MCC_BOOT = 'public';
 require __DIR__ . '/engine/boot.php';
+if (schema_behind()) {
+    schema_upgrade();
+}
 header('Content-Type: text/html; charset=iso-8859-1');
 header('Cache-Control: no-store');
 $userid = (int)($_SESSION['userid'] ?? 0);
