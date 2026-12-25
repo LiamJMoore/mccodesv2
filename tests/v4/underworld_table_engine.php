@@ -381,6 +381,12 @@ $db->exec('UPDATE `v4_blocks` SET `userid` = 0');
 $db->run("INSERT INTO `v4_blocks` (`id`, `city`, `userid`, `memory`) VALUES (101, 1, ?, '') ON DUPLICATE KEY UPDATE `userid` = VALUES(`userid`)", [$boss]);
 $m = uw_map()[1];
 check($m['covers_all'] === 5 && $m['blocks_all'] === 1 && $m['gangs'][0]['gang'] === $a && $m['gangs'][0]['blocks'] === 1 && $m['gangs'][1]['covers'] === 1 && count($m['lines']) === 2 && count(uw_map()) === count(city_names()), 'the map has shops and blocks as well', $m);
+$db->exec('DELETE FROM `v3_turf` WHERE `city` = 9');
+$turf(9, $c, 1002);
+$turf(9, $a, 998);
+$near = [uw_map()[9]['gangs'], uw_holds()[9]];
+$db->exec('DELETE FROM `v3_turf` WHERE `city` = 9');
+check($near[0][0]['share'] === $near[0][1]['share'] && $near[0][0]['gang'] === $c && $near[1]['gang'] === $c, 'and whoever has a little more comes first, where both come to the same percent', $near);
 
 echo "# a whole city\n";
 $look = function (int $at) use ($db): array {

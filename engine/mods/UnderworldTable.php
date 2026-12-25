@@ -1155,8 +1155,9 @@ function uw_map(): array
     $names = uw_named(array_merge([0], ...array_map(fn (array $r): array => array_column($r, 'gang'), array_values($rows))));
     $out = [];
     foreach (city_names() as $city => $name) {
+        $first = array_flip(array_column($shares[$city] ?? [], 0));             // two may come to the same percent, and one of them has a little more
         $gangs = array_filter($rows[$city] ?? [], fn (array $g): bool => isset($names[$g['gang']]));
-        usort($gangs, fn (array $a, array $b): int => [$b['share'], $b['covers'], $b['blocks'], $a['gang']] <=> [$a['share'], $a['covers'], $a['blocks'], $b['gang']]);
+        usort($gangs, fn (array $a, array $b): int => [$first[$a['gang']] ?? 99, $b['covers'], $b['blocks'], $a['gang']] <=> [$first[$b['gang']] ?? 99, $a['covers'], $a['blocks'], $b['gang']]);
         $gangs = array_map(fn (array $g): array => $g + ['name' => $names[$g['gang']][0], 'theirs' => $names[$g['gang']][1]], array_slice($gangs, 0, 8));
         $ruled = ($cities[$city]['ruled'] ?? 0) > 0 && isset($names[$cities[$city]['g']]) ? $cities[$city]['g'] : 0;
         $lines = $ruled > 0 ? [$names[$ruled][0] . " have all of {$name}."] : [];
