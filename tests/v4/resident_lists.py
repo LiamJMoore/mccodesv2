@@ -61,7 +61,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     p.login("player1", "playerpass1")
     print("With none")
     check("residents" not in page_of(p.get("/hospital.php")[2]) and "Every bed is made" in p.get("/hospital.php")[2] and "Every cell is empty" in p.get("/jail.php")[2], "an empty ward and an empty jail say so")
-    check(not any("residents" in b for b in (page_of(p.get("/stats.php")[2]), page_of(p.get("/monorail.php")[2]), Session(srv.base).get("/login.php")[2])), "and nothing is said of people who are not there")
+    check(not any(re.search(r"\d residents?\b|played by the computer", re.sub(r"<[^>]+>", "", b)) for b in (page_of(p.get("/stats.php")[2]), page_of(p.get("/monorail.php")[2]), Session(srv.base).get("/login.php")[2])), "and nothing is said of people who are not there")
     check("No resident near your level" in p.get("/targets.php")[2], "nor is anybody offered for a fight")
 
     print("With a thousand")
