@@ -1,0 +1,72 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * LMCodes: the Eye, this minute (Eye.php): who is in the air, the train, the night roads, blows and money of the last quarter of an hour, and what Old Man Harrow has had
+ * today. For administrators alone, all of it but the train, whose timetable hangs in every station. A page asks for it when it opens and then every half minute, while
+ * somebody is looking. Every question goes by an index or to a table of a few dozen rows.
+ */
+const MCC_EYE_MINUTES = 900;                // seconds that count as this minute for things that happen one at a time
+
+/** The Night Mail, if it is on the line: ['d' => the way, 'part' => how far, 'left' => seconds to go, 'say' => words], or null. One query. */
+function eye_train(array $cities, int $now): ?array
+{
+    $t = rail_now($now);
+    if (!isset($cities[$t['from']], $cities[$t['to']])) {
+        return null;
+    }
+    $part = rail_part($t, $now);
+    $say = $now < $t['dep'] ? 'The Night Mail is loading in ' . $cities[$t['from']]['name'] . '. It leaves for ' . $cities[$t['to']]['name'] . ' at ' . date('H:i', $t['dep']) . '.'
+        : ($part < 1 ? 'The Night Mail is between ' . $cities[$t['from']]['name'] . ' and ' . $cities[$t['to']]['name'] . ', due at ' . date('H:i', $t['arr']) . '.' : 'The Night Mail is in at ' . $cities[$t['to']]['name'] . '.');
+    return ['d' => travel_route($cities[$t['from']]['place'], $cities[$t['to']]['place']), 'part' => round($part, 4), 'left' => max(0, $t['arr'] - max($now, $t['dep'])), 'wait' => max(0, $t['dep'] - $now), 'say' => $say];
+}
+
+/** What goes on: ['ways' => [[a, b, n, players], ...], 'say' => [[icon, sentence, address], ...]]. Eight queries. */
+function eye_live(array $cities, int $now): array
+{
+    global $db;
+    $name = fn (int $id): string => $cities[$id]['name'] ?? 'an island';
+    $say = $ways = [];
+    [$air, $players] = [0, 0];
+    foreach ($db->all('SELECT `t`.`origin` AS `a`, `t`.`dest` AS `b`, COUNT(*) AS `n`, SUM(`u`.`user_level` > 0) AS `p` FROM `v3_travel` AS `t` INNER JOIN `users` AS `u` ON `u`.`userid` = `t`.`userid` WHERE `t`.`arrives` > ? GROUP BY `t`.`origin`, `t`.`dest` ORDER BY `n` DESC, `a`, `b`', [$now]) as $r) {
+        [$air, $players] = [$air + (int)$r['n'], $players + (int)$r['p']];
+        if (isset($cities[(int)$r['a']], $cities[(int)$r['b']])) {
+            $ways[] = [(int)$r['a'], (int)$r['b'], (int)$r['n'], (int)$r['p']];
+        }
+    }
+    $most = $ways[0] ?? null;
+    $say[] = ['plane', $air === 0 ? 'Nobody is on the way anywhere.' : number_format($air) . ($air === 1 ? ' person is' : ' people are') . ' between cities' . ($players > 0 ? ", {$players} of them " . ($players === 1 ? 'a player' : 'players') : '')
+        . ($most !== null && $most[2] > 1 ? '. Most are going from ' . $name($most[0]) . ' to ' . $name($most[1]) : '') . '.', ''];
+    $about = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `laston` > ? AND `user_level` > 0' . cast_not_sql('`userid`'), [$now - MCC_EYE_MINUTES]);
+    $say[] = ['users', $about === 0 ? 'No player has been about in the last quarter of an hour.' : ($about === 1 ? 'One player has' : number_format($about) . ' players have') . ' been about in the last quarter of an hour.', 'usersonline.php'];
+    $top = function (array $rows, callable $words) use ($name): array {
+        $all = array_sum(array_map(intval(...), array_column($rows, 'n')));
+        return [$all, $rows ? $words($name((int)$rows[0]['city']), (int)$rows[0]['n']) : ''];
+    };
+    [$n, $where] = $top($db->all("SELECT `city`, COUNT(*) AS `n` FROM `v4_resident_news` FORCE INDEX (`at`) WHERE `at` > ? AND `kind` = 'fight' GROUP BY `city` ORDER BY `n` DESC, `city`", [$now - MCC_EYE_MINUTES]), fn (string $c, int $n): string => ", {$n} of them in {$c}");
+    $say[] = ['swords', $n === 0 ? 'Nobody has hit anybody for a quarter of an hour.' : ($n === 1 ? 'One fight' : number_format($n) . ' fights') . ' in the last quarter of an hour' . ($n > 1 ? $where : '') . '.', ''];
+    [$n, $where] = $top($db->all('SELECT `city`, SUM(`money`) AS `n` FROM `v4_big_flows` FORCE INDEX (`at`) WHERE `at` > ? GROUP BY `city` ORDER BY `n` DESC, `city`', [$now - MCC_EYE_MINUTES]), fn (string $c, int $n): string => ', most of it in ' . $c);
+    $say[] = ['gold', $n === 0 ? 'No envelope has changed hands for a quarter of an hour.' : worth_short($n) . ' went from one hand to another in the last quarter of an hour' . $where . '.', 'follow.php'];
+    $runs = $db->all("SELECT `state`, `listed`, COUNT(*) AS `n` FROM `v4_convoy_runs` WHERE `state` IN ('road', 'ask', 'hold') GROUP BY `state`, `listed`");
+    $n = array_sum(array_map(intval(...), array_column($runs, 'n')));
+    $quiet = array_sum(array_map(fn (array $r): int => (int)$r['listed'] === 0 ? (int)$r['n'] : 0, $runs));
+    if ($n > 0) {
+        $say[] = ['crate', ($n === 1 ? 'One convoy is' : "{$n} convoys are") . ' out on the night roads' . ($quiet > 0 ? ", {$quiet} of them on no board" : '') . '.', 'convoy.php'];
+    }
+    foreach (strings_on() as $s) {
+        $say[] = ['bolt', 'A string is being pulled: ' . $s['title'] . '.', 'staff_strings.php?s=' . (int)$s['id']];
+    }
+    $took = $db->all('SELECT `city`, SUM(`money`) AS `n` FROM `v4_harrow_takes` WHERE `day` = ? GROUP BY `city` ORDER BY `n` DESC, `city`', [harrow_today($now)]);
+    [$n, $where] = $top($took, fn (string $c, int $n): string => ', most of it from ' . $c);
+    if ($n > 0) {
+        $say[] = ['vault', 'They have paid you ' . worth_short($n) . ' since midnight' . $where . '.', 'staff_harrow.php'];
+    }
+    return ['ways' => $ways, 'say' => $say];
+}
+
+/** How many stand for each City Hall that votes next, city => n. Everybody may know: they have posters up. One query. */
+function eye_standing(): array
+{
+    global $db;
+    return array_map(intval(...), array_column($db->all('SELECT `city`, COUNT(*) AS `n` FROM `v4_hall_candidates` WHERE `week` = ? GROUP BY `city`', [hall_next_week()]), 'n', 'city'));
+}
