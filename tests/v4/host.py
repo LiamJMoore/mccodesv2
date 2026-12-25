@@ -165,8 +165,56 @@ def doors(srv):
     sql("DELETE FROM v4_faults")
 
 
+def questions():
+    print("What the database is asked in an hour")
+    file = os.path.join(ROOT, "engine", "Questions.php")
+    good = open(file, encoding="latin-1", newline="").read()
+    check("const MCC_QUESTIONS_EVERY = 5;" in good, "one page in five is written down")
+    asked = lambda kind: int(one(f"SELECT COALESCE(SUM(n), 0) FROM v4_questions WHERE kind = '{kind}'"))
+    try:
+        with open(file, "w", encoding="latin-1", newline="") as f:
+            f.write(good.replace("MCC_QUESTIONS_EVERY = 5;", "MCC_QUESTIONS_EVERY = 1;"))              # here all of them, so that luck has no part in it
+        with Server(PORT) as srv:
+            s = Session(srv.base)
+            s.login("player1", "playerpass1")
+            for _ in range(50):                             # it is written after the page has been sent
+                if asked("page") > 10:
+                    break
+                time.sleep(0.1)
+            check(asked("page") > 10 and asked("live") == 0, "a page is counted", sql("SELECT * FROM v4_questions"))
+            time.sleep(0.5)
+            pages = asked("page")
+            s.get("/live.php")                              # it has news, so it goes on with the engine
+            time.sleep(0.5)
+            for _ in range(50):
+                if asked("live") > 0:
+                    break
+                time.sleep(0.1)
+            check(asked("live") > 10 and asked("page") == pages, "and so is a tab that asks for news", sql("SELECT * FROM v4_questions"))
+    finally:
+        with open(file, "w", encoding="latin-1", newline="") as f:
+            f.write(good)
+    sql("DELETE FROM v4_questions; INSERT INTO v4_questions VALUES (1, 'page', 9000000)")
+    code = re.search(r"'code' => '(\w+)'", open(CONFIG, encoding="latin-1").read()).group(1)
+    r = subprocess.run(["php", os.path.join(ROOT, "clock.php"), "code=" + code], cwd=ROOT, capture_output=True, text=True)
+    check(asked("clock") > 10 and asked("page") == 0, "the clock counts itself, and forgets what is old", (r.stdout, r.stderr, sql("SELECT * FROM v4_questions")))
+    # the database's own count of one connection: ten questions, the one that asks, and the one that writes it down
+    sql("DELETE FROM v4_questions")
+    out = php("$n = fn () => (int)$db->connection_id->query(\"SHOW SESSION STATUS LIKE 'Questions'\")->fetch_row()[1]; $a = $n(); for ($i = 0; $i < 10; $i++) { $db->value('SELECT ?', [$i]); }"
+              "questions_note($db->connection_id, 'x', 1); echo (int)$db->value(\"SELECT n FROM v4_questions WHERE kind = 'x'\") - $a;")
+    check(out == "12", "to the last one", out)
+    out = php("""$db->exec('DELETE FROM v4_questions'); $h = intdiv(time(), 3600); echo questions_health(0)[0], '|';
+        $db->run('INSERT INTO v4_questions VALUES (?, ?, 30000), (?, ?, 10000), (?, ?, 5000), (?, ?, 90000), (?, ?, 80000)', [$h - 2, 'page', $h - 2, 'clock', $h - 1, 'page', $h - 3, 'page', $h - 4, 'page']);
+        foreach ([100000, 70000, 50000, 0, null] as $most) { $s = questions_health($most); echo $s[0], ' ', (int)str_contains($s[2], '40,000 in a busy hour'), (int)str_contains($s[2], '80% of the 50,000'), '|'; }
+        // a tab that asks two: three with the one that looks. Twenty of them, one of which also writes it down
+        echo questions_weigh(3, 20), '|', var_export(questions_limit(), true), '|', questions_limit_in("GRANT USAGE ON *.* TO `a`@`%` IDENTIFIED BY PASSWORD 'x' WITH MAX_QUERIES_PER_HOUR 60"), '|',
+            questions_limit_in('CREATE USER `a`@`%` REQUIRE NONE WITH MAX_QUERIES_PER_HOUR 75 MAX_USER_CONNECTIONS 20 ACCOUNT UNLOCK'), '|', questions_limit_in('GRANT USAGE ON *.* TO `a`@`%`');""")
+    check(out == "ok|ok 10|warn 10|bad 11|ok 10|ok 10|42|0|60|75|0", "the health page warns at half of what the host allows, and again near the end", out)
+
+
 day()
 with Server(PORT) as srv:
     doors(srv)
+questions()
 print("host: all good" if not failed else f"{failed} failed")
 sys.exit(1 if failed else 0)

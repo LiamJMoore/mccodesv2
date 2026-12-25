@@ -58,7 +58,7 @@ def step(n, *statements):
 
 
 def update(wait=True):
-    p = subprocess.Popen(["bash", os.path.join(home, "copy", "tools", "update.sh")], cwd=top, env={**os.environ, "HOME": home}, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+    p = subprocess.Popen(["bash", os.path.join(home, "copy", "tools", "update.sh")], cwd=top, env={**os.environ, "HOME": home, "LC_ALL": "C.UTF-8"}, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True)
     if not wait:
         return p
     out, err = p.communicate(timeout=120)
@@ -125,6 +125,21 @@ def whole():
 
 def left_lying():
     return glob.glob(home + "/.lmcodes*") + glob.glob(site + "/.lmcodes*") + glob.glob(site + "/engine/gate-state.*[0-9n]")
+
+
+def killed():
+    """An update as it is left when the host stops everything: half of the files moved, and the old ones put by."""
+    before = {f: read(site, f) for f in ("engine/helpers.php", "whole.php")}
+    beside = os.path.join(home, ".lmcodes-new.abcdef")
+    for f in before:
+        os.makedirs(os.path.dirname(os.path.join(beside, "old", f)), exist_ok=True)
+        shutil.move(os.path.join(site, f), os.path.join(beside, "old", f))
+    write("<?php\nthrow new LogicException('half a game');\n", site, "whole.php")
+    write("<?php\n", site, "engine", "mods", "Stray.php")
+    write(before["engine/helpers.php"], site, "engine", "helpers.php")
+    write("engine/helpers.php\nwhole.php\nengine/mods/Stray.php\n", beside, "changed")
+    write(beside + "\n", home, "copy", ".git", "unfinished")
+    return before, beside
 
 
 top = tempfile.mkdtemp()
@@ -216,17 +231,7 @@ try:
     check(code == 0 and whole() == "whole 4" and one("SELECT MAX(t_half) FROM users") == "11" and one("SELECT COUNT(*) FROM t_somewhere") == "1", "a newer one that is right goes on from there", (out, err, whole(), one("SELECT MAX(t_half) FROM users")))
 
     print("One that is killed among the files, and the next does not work either")
-    # as they are left when the host stops everything: half of the files moved, and the old ones put by
-    before = {f: read(site, f) for f in ("engine/helpers.php", "whole.php")}
-    beside = os.path.join(home, ".lmcodes-new.abcdef")
-    for f in before:
-        os.makedirs(os.path.dirname(os.path.join(beside, "old", f)), exist_ok=True)
-        shutil.move(os.path.join(site, f), os.path.join(beside, "old", f))
-    write("<?php\nthrow new LogicException('half a game');\n", site, "whole.php")
-    write("<?php\n", site, "engine", "mods", "Stray.php")
-    write(before["engine/helpers.php"], site, "engine", "helpers.php")
-    write("engine/helpers.php\nwhole.php\nengine/mods/Stray.php\n", beside, "changed")
-    write(beside + "\n", home, "copy", ".git", "unfinished")
+    before, beside = killed()
     version(40)
     step(904, "ALTER TABLE t_nowhere ADD COLUMN a INT")
     commit("five and a half")
@@ -234,6 +239,37 @@ try:
     check(code != 0 and all(read(site, f) == t for f, t in before.items()) and not os.path.exists(os.path.join(site, "engine", "mods", "Stray.php")) and whole() == "whole 4", "the game goes back to what it was before both", (out, err, whole()))
     os.utime(beside, (1, 1))
     os.remove(os.path.join(repo, "engine", "schema", "904.php"))
+
+    print("One that is wrong on the face of it")
+    said = read(site, "engine", "gate-state.php")
+    version(41)
+    write("<?php\n$price = 'five' '\xa3 5';\n", repo, "engine", "mods", "Typo.php")       # PHP will quote the pound sign, which is not UTF-8
+    commit("a slip of the pen")
+    code, out, err = update()
+    check(code != 0 and "Typo.php" in err and "Nothing was changed" in err and "gate.lock" not in err, "a file PHP cannot read stops it", (code, out, err))
+    before, beside = killed()
+    git("commit", "-q", "--allow-empty", "-m", "the same slip again")
+    code, out, err = update()
+    check(code != 0 and "Typo.php" in err and "old files back" in err and all(read(site, f) == t for f, t in before.items()) and not os.path.exists(os.path.join(site, "engine", "mods", "Stray.php")) and whole() == "whole 4",
+          "after one that was killed the game goes back to what it was before both", (code, out, err, whole()))
+    said = read(site, "engine", "gate-state.php")
+    os.utime(beside, (1, 1))
+    settings = read(site, "config.php")
+    write(re.sub(r"'hostname' => '[^']*'", "'hostname' => '127.0.0.1:9'", settings), site, "config.php")
+    git("commit", "-q", "--allow-empty", "-m", "and again")
+    code, out, err = update()
+    write(settings, site, "config.php")
+    check(code != 0 and "Typo.php" in err and "Nothing was changed" in err, "it is found out as well when the database does not answer", (code, out, err))
+    os.remove(os.path.join(repo, "engine", "mods", "Typo.php"))
+    step(905, "ALTER TABLE t_nowhere ADD COLUMN a INT")
+    os.rename(os.path.join(repo, "engine", "schema", "905.php"), os.path.join(repo, "engine", "schema", "905-one.php"))
+    shutil.copy(os.path.join(repo, "engine", "schema", "905-one.php"), os.path.join(repo, "engine", "schema", "0905-two.php"))
+    commit("two of one number")
+    code, out, err = update()
+    check(code != 0 and "numbered 905\n" in err and "Nothing was changed" in err, "and so do two database steps of one number", (code, out, err))
+    check(whole() == "whole 4" and read(site, "engine", "gate-state.php") == said and left_lying() == [], "the game was not shut for either of them", (whole(), left_lying()))
+    for f in ("905-one.php", "0905-two.php"):
+        os.remove(os.path.join(repo, "engine", "schema", f))
 
     print("One that will not load at all")
     version(5)

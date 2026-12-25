@@ -5,7 +5,8 @@
 #   bash tools/deploy.sh [folder]        the folder is public_html unless you say another
 #
 # On a running site: the new files are laid ready beside it, and the database is copied if it is going to change (the last
-# three such copies are kept in ~/backups-before-updates). Then the gate is shut (engine/Gate.php), the files that differ are
+# three such copies are kept in ~/backups-before-updates). A version with two database steps of one number goes no further, nor
+# one with a file that PHP cannot read, where there is a command-line PHP of 8.1 or later to ask. Then the gate is shut (engine/Gate.php), the files that differ are
 # moved in, each in one piece, the database is brought up to date, and the gate opens: a second or two, unless a big table has
 # to change. If any of it fails everything is put back as it was, the game goes on, and you are told.
 #
@@ -65,6 +66,11 @@ main() {
         done > "$work/gone"
     fi
 
+    # two steps for the database with one number stop every page. Steps 1 to 22 are a list in engine/Schema.php
+    local twice bad=
+    twice="$(cd "$work/new/engine/schema" 2> /dev/null && ls | sed -n 's/^0*\([0-9][0-9]*\).*\.php$/\1/p' | sort -n | awk '$1 <= 22 || $1 == was { print $1 } { was = $1 }' | uniq | paste -sd ' ' -)" || true
+    if [ -n "$twice" ]; then bad="there are two database steps numbered $twice"; fi
+
     php=0
     if [ "$live" = 1 ]; then
         # what is replaced is kept until the end
@@ -79,9 +85,18 @@ main() {
         fi
         local steps=
         find_php
+        # a file this server's PHP cannot read is found out now, and not by a player. Only what PHP says of a file counts: a check the host cut short proves nothing
+        if [ -n "$MCC_PHP" ] && "$MCC_PHP" -r 'exit(PHP_VERSION_ID >= 80100 ? 0 : 1);' 2> /dev/null; then
+            (cd "$work/new" && sed -n '/\.php$/s|^|./|p' "$work/changed" | tr '\n' '\0' | xargs -0 -r -n 1 -P 2 nice -n 10 "$MCC_PHP" -d display_errors=stdout -d log_errors=0 -l > "$work/read" 2>&1) || true
+            # the game's files are not UTF-8, and PHP quotes them
+            if LC_ALL=C grep -a '\(Parse\|Fatal\) error: .* in \./' "$work/read" > "$work/unread"; then
+                head -n 5 "$work/unread" >&2
+                bad="PHP cannot read the files above"
+            fi
+        fi
         if [ -n "$MCC_PHP" ] && steps="$("$MCC_PHP" "$here/tools/upgrade.php" look "$to" "$work/new" 2> /dev/null)" && [[ "$steps" =~ ^[0-9]+$ ]]; then
             php=1
-            if [ "$steps" -gt 0 ]; then
+            if [ "$steps" -gt 0 ] && [ -z "$bad" ]; then
                 BACKUP_NAME=before BACKUP_KEEP=3 nice -n 10 bash "$here/tools/backup.sh" "$to" "$home/backups-before-updates" \
                     || echo "The database could not be copied first (see above). The update goes on without." >&2
             fi
@@ -90,6 +105,7 @@ main() {
             finished
             exit 0
         fi
+        if [ -n "$bad" ] && [ -z "$prev" ]; then echo "Nothing was changed: $bad" >&2; exit 1; fi
         plant_gate
         exec 9<> "$to/engine/clock.lock"
         flock -w 90 9 || true                                # no new clock.php begins, and the one that runs has time to finish
@@ -108,6 +124,8 @@ main() {
 
     if [ "$live" = 1 ]; then printf '%s\n' "$work" > "$git_dir/unfinished"; fi
     changing=1
+    # after one that was killed the site has half of its files: it cannot be left at that, so what was put by comes back (leave)
+    if [ -n "$bad" ]; then echo "This version cannot be used: $bad" >&2; exit 1; fi
     move_in "$work/new" "$work/changed" "$work/gone"
     if [ "$php" = 1 ]; then
         # it holds the gate as well, should this script be killed in the middle of it
