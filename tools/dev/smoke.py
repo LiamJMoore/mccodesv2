@@ -23,7 +23,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 # files that are parts of pages, not pages; or that must not be called in a test (installer, payment callbacks, logout)
 NOT_PAGES = {"config.php", "globals.php", "sglobals.php", "globals_nonauth.php", "global_func.php", "header.php", "mainmenu.php", "smenu.php",
              "installer.php", "installer_head.php", "installer_foot.php", "ipn_donator.php", "ipn_wp.php", "logout.php", "authenticate.php",
-             "captcha_verify.php", "art.php", "macro2.php"}
+             "captcha_verify.php", "art.php", "macro2.php", "cast_door.php"}
 BAD = [r"Critical Error", r"<b>(Fatal error|Warning|Notice|Deprecated|Parse error)</b>", r"Uncaught \w+", r"Stack trace:", r"QUERY ERROR", r"mysqli_sql_exception"]
 
 

@@ -560,6 +560,48 @@ if ($part === 'noproc') {
     check(cast_round() === 0 && $asked === 0 && str_contains($set['cast_hold_why'], $gone) && (int)$set['cast_hold'] > time(), 'nothing is asked, nothing is spent, and the staff page says why', [$asked, $set['cast_hold_why']]);
 }
 
+if ($part === 'doorless') {
+    $who = cast_all_here();
+    $r = cast_page_run($who['vera'], 'GET', 'gym.php', []);
+    check(!$r['ok'] && str_contains($r['why'], 'address'), 'without its address nobody can open a page, and it says so', $r['why']);
+}
+
+if ($part === 'door') {
+    $who = cast_all_here();
+    $r = cast_page_run($who['vera'], 'GET', 'gym.php', []);
+    check(cast_host_lacks() !== '' && cast_stuck() === '' && $r['ok'] && $r['status'] === 200 && str_contains($r['body'], '<main') && !str_contains($r['body'], 'MCC-CAST'), 'a page comes from the game\'s own web server, and nothing of how', [$r['why'], $r['status']]);
+    $sid = (string)cast_row('vera')['sid'];
+    $r = cast_page_run($who['vera'], 'GET', 'explore.php', []);
+    check($r['ok'] && $sid !== '' && (string)cast_row('vera')['sid'] === $sid, 'the same session goes on', $r['why']);
+    $before = (int)$db->value('SELECT `money` + `bankmoney` FROM `users` WHERE `userid` = ?', [$who['rook']]);
+    $r = cast_page_run($who['rook'], 'GET', 'gym.php', []);
+    $gym = cast_read($r['body'], $r['url']);
+    check($r['ok'] && $gym['things'] !== [], 'and there are things on it to press', $gym);
+    // stopped by an update; nobody at the address; the number it has inside; somebody else at it
+    file_put_contents('engine/gate.lock', '');
+    $f = fopen('engine/gate.lock', 'r');
+    flock($f, LOCK_EX);
+    $r = cast_door(['userid' => $who['vera'], 'door' => 0, 'sid' => '', 'method' => 'GET', 'page' => 'gym.php', 'get' => '', 'post' => '', 'press' => ''], 20);
+    check($r['told'] === null && $r['body'] === "The game is being updated\n", 'an update on its way in is known for one', $r);
+    flock($f, LOCK_UN);
+    fclose($f);
+    unlink('engine/gate.lock');
+    $home = $set['cast_home'];
+    $port = parse_url($home, PHP_URL_PORT);
+    $set['cast_home'] = 'http://nowhere.invalid:' . $port . '/';
+    $set['cast_home_ip'] = '';
+    $r = cast_page_run($who['vera'], 'GET', 'gym.php', []);
+    check(!$r['ok'] && str_contains($r['why'], 'could not reach the game'), 'nobody there: it says so', $r['why']);
+    $set['cast_home_ip'] = '127.0.0.1';
+    $r = cast_page_run($who['vera'], 'GET', 'gym.php', []);
+    check($r['ok'], 'a server that cannot see itself from outside is found by its number', $r['why']);
+    $set['cast_home'] = $home . 'css/';
+    $set['cast_home_ip'] = '';
+    $r = cast_page_run($who['vera'], 'GET', 'gym.php', []);
+    check(!$r['ok'] && str_starts_with($r['why'], 'This host answered 404'), 'and so is whoever else answers', $r['why']);
+    $set['cast_home'] = $home;
+}
+
 if ($part === 'fenced') {
     $who = cast_all_here();
     check((string)ini_get('open_basedir') !== '' && cast_php() !== '', 'a host that keeps PHP in its folders', ini_get('open_basedir'));

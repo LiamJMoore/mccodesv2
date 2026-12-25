@@ -273,7 +273,7 @@ resident_house_step('logs', 600, function (array &$m): void {
 /** Whether PHP can send the page here and go on working. */
 function clock_can_finish(): bool
 {
-    return function_exists('fastcgi_finish_request') || function_exists('litespeed_finish_request');
+    return !defined('MCC_CAST_DOOR') && (function_exists('fastcgi_finish_request') || function_exists('litespeed_finish_request'));          // cast_door.php has something to say last of all
 }
 
 /** Send what there is. The session goes first: while it is held, the same player's next page would wait for this one. */
@@ -282,6 +282,9 @@ function clock_finish(): void
     ignore_user_abort(true);
     if (session_status() === PHP_SESSION_ACTIVE) {
         session_write_close();
+    }
+    if (!clock_can_finish()) {
+        return;
     }
     if (function_exists('fastcgi_finish_request')) {
         fastcgi_finish_request();

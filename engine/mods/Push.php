@@ -290,7 +290,7 @@ function push_after(): void
 function push_maybe(): void
 {
     global $set;
-    if (time() >= (int)($set['engine_push_due'] ?? PHP_INT_MAX) && (function_exists('fastcgi_finish_request') || function_exists('litespeed_finish_request'))) {
+    if (time() >= (int)($set['engine_push_due'] ?? PHP_INT_MAX) && clock_can_finish()) {
         register_shutdown_function('push_after');
     }
 }

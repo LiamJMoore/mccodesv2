@@ -488,7 +488,7 @@ function chair_tick(?int $now = null): bool
     }
     foreach ($db->all('SELECT `gang` FROM `v4_gang_chair` WHERE `live` = 1 AND `due` <= ? ORDER BY `due` LIMIT 6', [$now]) as $c) {
         backstage(fn () => chair_step((int)$c['gang'], 0, $now));
-        if (function_exists('fastcgi_finish_request') && ($ring = backstage(fn () => chair_ring((int)$c['gang'], $now))) !== null) {
+        if (function_exists('fastcgi_finish_request') && clock_can_finish() && ($ring = backstage(fn () => chair_ring((int)$c['gang'], $now))) !== null) {
             register_shutdown_function(function () use ($ring): void {               // nobody waits for a phone (as in push_maybe())
                 fastcgi_finish_request();
                 backstage(fn () => push_send(...$ring));
