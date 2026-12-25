@@ -11,6 +11,7 @@ declare(strict_types=1);
  */
 const MCC_BIG_PULSE_EVERY = 6 * 3600;      // a city's trade is worked out this often
 const MCC_BIG_PULSE_BACK = 3 * 86400;      // from what happened in this long
+const MCC_BIG_POLICE = 12;                 // what the police in the doorways take off it
 const MCC_BIG_TURN = [35, 15];             // good or bad times begin past the first of these, and end inside the second
 const MCC_BIG_SHARE = 0.75;                // how fast one event counts for less as a city has more companies than MCC_BIG_TOWN: 1 would be by the head, 0 not at all
 const MCC_BIG_BOOST = 8;
@@ -75,7 +76,7 @@ function big_reasons(int $city): array
     $wars > 0 && $why[] = [$many($wars, 'Two gangs of residents are at war', '%s wars between gangs of residents'), -$of(15, $wars, 30)];
     $rate !== null && (float)$rate >= 7 && $why[] = ['The envelopes are heavy, and it is on the price of everything', -12];
     $rate === null && (int)$f['n'] > 0 && $why[] = ['Nobody is paying to keep their windows', 8];
-    big_cracked($city) && $why[] = ['The police are in every doorway, where the customers used to be', -12];
+    big_cracked($city) && $why[] = ['The police are in every doorway, where the customers used to be', -MCC_BIG_POLICE];
     array_push($why, ...string_reasons($city));          // a flood, a sickness, or a season somebody has arranged: Strings.php
     $why = array_values(array_filter($why, fn (array $w): bool => $w[1] !== 0));
     usort($why, fn (array $a, array $b): int => abs($b[1]) <=> abs($a[1]));
@@ -133,6 +134,9 @@ function big_pulse_take(int $city): void
     $mood = max(-100, min(100, array_sum(array_column($why, 1))));
     $old = (string)($was['state'] ?? 'even');
     $new = big_times($old, $mood);
+    if ($new !== 'boom' && big_told_police($city) && big_times($old, $mood + MCC_BIG_POLICE) === 'boom') {
+        $new = 'boom';                                   // players are paid more in one: police that somebody asked for do not take that from them
+    }
     $db->exec('UPDATE `v4_big_pulse` SET `mood` = ?, `state` = ?, `since` = IF(? = 1, ?, `since`), `at` = ?, `why` = ? WHERE `city` = ?', [$mood, $new, (int)($new !== $old), $now, $now, (string)json_encode($why), $city]);
     if ($new !== $old && $new !== 'even' && $firms) {
         $name = city_name($city);

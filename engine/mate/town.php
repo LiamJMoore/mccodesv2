@@ -391,7 +391,7 @@ function mate_a_don(array $x): array
     if ($h === null || $h['runs'] === '') {
         return ['say' => 'Nobody. The chair at City Hall is empty, and somebody is probably measuring it.', 'go' => [['cityhall.php', 'City Hall']], 'then' => ['city', 'gang']];
     }
-    return ['say' => '<b>' . e($h['runs']) . '</b> runs ' . e($h['name']) . '.' . ($h['tax'] > 0 ? ' The tax is ' . mate_n($h['tax']) . '%.' : ' There is no tax to speak of.') . ' You can vote. I cannot. I have written to them about it.', 'go' => [['cityhall.php', 'City Hall']], 'then' => ['city', 'travel', 'paper'], 'keep' => $h['don'] > 0 ? ['who' => $h['don']] : []];
+    return ['say' => '<b>' . e($h['runs']) . '</b> runs ' . e($h['name']) . '.' . ($h['own'] > 0 ? ' The tax is ' . mate_n($h['own']) . '%.' : ' There is no tax to speak of.') . ' You can vote. I cannot. I have written to them about it.', 'go' => [['cityhall.php', 'City Hall']], 'then' => ['city', 'travel', 'paper'], 'keep' => $h['don'] > 0 ? ['who' => $h['don']] : []];
 }
 
 function mate_a_order(array $x): array

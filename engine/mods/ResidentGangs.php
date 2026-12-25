@@ -128,6 +128,12 @@ function resident_gang_rent(int $members, int $near): int
     return (int)(resident_pocket($near) * MCC_RESIDENT_RENT[0] * $members * (1 + $members / MCC_RESIDENT_RENT[1]));
 }
 
+/** With more than this in the kitty a gang asks nobody for dues (resident_club_turn()), and it is all that Old Man Harrow leaves it (harrow_gang()): a month of rent, and ten more chairs. */
+function resident_gang_ample(int $members, int $near): int
+{
+    return 30 * resident_gang_rent($members, $near) + 10 * MCC_GANG_ROOM_PRICE;
+}
+
 /**
  * The books of a gang, before the president's own business: count heads, hear how the war went, pay the day's rent out of the kitty, and buy chairs when there are few left.
  * In the turn's transaction, as the president. Returns whether a day has gone by.

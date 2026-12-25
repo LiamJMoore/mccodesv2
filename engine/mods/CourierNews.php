@@ -12,6 +12,7 @@ declare(strict_types=1);
 const MCC_COURIER_RESIDENT = 14;           // a story about a resident weighs this much less than the same one about a player
 const MCC_COURIER_WIRE = 1500;             // lines of the Wire read for one edition, at most
 const MCC_COURIER_SWING = 7;               // percent a share has to move in a day to be a story
+const MCC_COURIER_HARROW = [25, 150];      // what is said of Old Man Harrow: too little ever to lead, and in the corner of the front page only on a thin day. And his name, over everything there can be
 
 /**
  * Lines of the Wire the paper knows how to tell: [what it looks like, the kind of story in engine/courier/stories.php, its weight].
@@ -178,6 +179,14 @@ function courier_gather(int $from, int $to, array $prev = []): array
         $kind === 'folk' ? $add('folk', $w, ['line' => courier_plain((string)$text)]) : null;
     }
 
+    // what is being said of Old Man Harrow (HarrowTales.php): about once a week it is an item, and otherwise it is left to the Wire. The day he says who he is there is nothing else to put first
+    $harrow = harrow_heard($from, $to);
+    $him = harrow_shown();
+    $shown = harrow()['shown'];
+    if ($him !== null && $him['at'] >= $from && $him['at'] < $to) {
+        $add('harrowname', MCC_COURIER_HARROW[1], ['who' => $who($him['userid'], $him['name'])], $him['userid'], $him['at']);
+    }
+
     // the Wire
     $told = press_said(date('Y-m-d', $to));
     $new = [];
@@ -186,7 +195,12 @@ function courier_gather(int $from, int $to, array $prev = []): array
                        WHERE `w`.`at` >= ? AND `w`.`at` < ? AND (`w`.`userid` = 0 OR (`u`.`userid` IS NOT NULL{$off})) ORDER BY `w`.`id` DESC LIMIT " . MCC_COURIER_WIRE, [$from, $to]) as $w) {
         $id = (int)$w['userid'];
         $text = (string)$w['text'];
-        if ($quiet($id) || isset($own[$text]) || in_array($text, $deeds, true) || $said($text)) {
+        if ($quiet($id) || isset($own[$text]) || in_array($text, $deeds, true) || $said($text) || $text === MCC_HARROW_IS) {
+            continue;
+        }
+        if ($id === 0 && isset($harrow[$text])) {
+            // once he is known the paper has other things to say of him, and nothing that was written before that
+            $harrow[$text] && (int)$w['at'] >= $shown ? $add($shown > 0 ? 'harrowafter' : 'harrow', MCC_COURIER_HARROW[0], ['line' => courier_plain($text)], 0, (int)$w['at']) : null;
             continue;
         }
         if ($w['kind'] === 'arrival') {

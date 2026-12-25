@@ -144,7 +144,7 @@ function view_staff_logs(): void
     }
     $who = in_int('who', 0, $_GET);
     $q = in_str('q', 60, '', $_GET);
-    $where = '1 = 1' . ($who > 0 ? ' AND `s`.`user` = ' . $who : '') . ($q !== '' ? ' AND `s`.`action` LIKE ?' : '');
+    $where = staff_log_sees() . ($who > 0 ? ' AND `s`.`user` = ' . $who : '') . ($q !== '' ? ' AND `s`.`action` LIKE ?' : '');
     $vals = $q !== '' ? ['%' . addcslashes($q, '%_\\') . '%'] : [];
     $total = (int)$db->value("SELECT COUNT(*) FROM `stafflog` AS `s` WHERE {$where}", $vals);
     $st = in_int('st', 0, $_GET);

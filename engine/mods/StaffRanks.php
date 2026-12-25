@@ -324,10 +324,25 @@ function staff_unmask(string $name): string
     return (string)preg_replace('/([a-z])\1+/', '$1', $s);
 }
 
+/** Whether a name is meant to be read as Old Man Harrow's (Harrow.php), however it is spelt. The city is called Harrow Cross, so his last name by itself has to be all of it. */
+function staff_name_harrow(string $name): bool
+{
+    $tight = str_replace(' ', '', staff_unmask($name));
+    foreach ([$tight, str_replace('l', 'i', $tight), str_replace('rn', 'm', $tight)] as $l) {
+        if (str_contains($l, 'oldmanharow') || str_contains($l, 'oidmanharow') || in_array($l, ['harow', 'mrharow', 'misterharow', 'oldharow', 'oidharow'], true)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /** Why a name, gang name or gang tag may not be used, or ''. The words, the ranks of this game, and any spelling meant to look like them. */
 function staff_name_taken(string $name): string
 {
     $why = 'That name belongs to the staff of this game. Choose another.';
+    if (staff_name_harrow($name)) {
+        return 'That name is somebody else\'s. Choose another.';
+    }
     $plain = staff_unmask($name);
     $tight = str_replace(' ', '', $plain);
     // l and I look alike in most letters, and so do rn and m
@@ -378,7 +393,7 @@ function staff_name_borrowers(int $limit = 50): array
     global $db;
     $out = [];
     $staff = staff_people();
-    $like = "REGEXP 'adm|mod|staf|gam|sup|own|help|sys|off|dev|gm|web|[0-9@\$!|]'";
+    $like = "REGEXP 'adm|harr|mod|staf|gam|sup|own|help|sys|off|dev|gm|web|[0-9@\$!|]'";
     foreach ($db->all("SELECT `userid`, `username` FROM `users` WHERE `user_level` > 0 AND `username` {$like} ORDER BY `laston` DESC LIMIT 5000") as $r) {
         if (count($out) < $limit && !($staff[(int)$r['userid']]['staff'] ?? false) && staff_name_taken((string)$r['username']) !== '') {
             $out[] = ['href' => "staff_player.php?u={$r['userid']}", 'name' => (string)$r['username'], 'what' => 'Player'];

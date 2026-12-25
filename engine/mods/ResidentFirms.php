@@ -858,6 +858,7 @@ function resident_firm_tend(array &$f, array &$p): void
 {
     $slack = !empty($f['st']['slack']);
     $head = resident_firm_head($f);
+    $days = max(1, firm_today() - (int)$f['tended']);                    // that whatever is drawn was made in
     $f['tended'] = firm_today();
     if (($key = $f['st']['event']['key'] ?? '') !== '' && isset(MCC_FIRM_EVENTS[$key])) {
         firm_answer($f, $key, random_int(0, count(MCC_FIRM_EVENTS[$key]['picks']) - 1));
@@ -890,7 +891,7 @@ function resident_firm_tend(array &$f, array &$p): void
     $over = $f['till'] - max($keep, $wages);
     if ($over >= $gross / 4) {
         $f['till'] -= $over;
-        $p['saved'] += $over;
+        $p['saved'] += harrow_firm($f, $over, $days);                    // less what goes to Old Man Harrow (engine/mods/Harrow.php): the company has parted with it already
         $f['st']['lent'] = max(0, (int)($f['st']['lent'] ?? 0) - $over);
         firm_book($f['id'], ['drawn' => $over]);
         resident_book('firms', $over);

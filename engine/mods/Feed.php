@@ -219,6 +219,17 @@ function feed_news(int $from, int $now, array &$s): array
         }
     }
 
+    // what is said of Old Man Harrow is news to talk about, whichever line it was; and so is his name (HarrowTales.php)
+    foreach (array_keys(harrow_heard($from, $now + 1)) as $text) {
+        $own[$text] = 'harrow';
+    }
+    $him = harrow_shown();
+    $shown = harrow()['shown'];
+    if ($him !== null && $him['at'] > $from && $him['at'] <= $now) {
+        $add('harrowname', 99, ['who' => $p($him['userid'])], $him['at'], $him['userid']);
+    }
+    $own[MCC_HARROW_IS] = true;
+
     // the Wire
     $lines = $db->all("SELECT `w`.`id`, `w`.`kind`, `w`.`userid`, `w`.`city`, `w`.`text`, `w`.`at`, `u`.`username` FROM `v4_wire` AS `w` LEFT JOIN `users` AS `u` ON `u`.`userid` = `w`.`userid`
                        WHERE `w`.`id` > ? AND `w`.`at` > ? AND (`w`.`userid` = 0 OR (`u`.`userid` IS NOT NULL{$off})) ORDER BY `w`.`id` DESC LIMIT 600", [(int)($s['wire'] ?? 0), $from]);
@@ -240,6 +251,9 @@ function feed_news(int $from, int $now, array &$s): array
         $s['wire'] = max((int)($s['wire'] ?? 0), (int)$w['id']);
         $id = (int)$w['userid'];
         $text = (string)$w['text'];
+        if ($id === 0 && ($own[$text] ?? '') === 'harrow') {
+            (int)$w['at'] >= $shown ? $add($shown > 0 ? 'harrowafter' : 'harrow', 46, [], (int)$w['at']) : null;       // other words for it, once he is known
+        }
         if (isset($hush[$id]) || isset($own[$text]) || $said($text)
             || preg_match('/Somebody has been talking|^(?:was in court for|was found (?:not )?guilty|has split a jury|has made a bargain with|was tried without|(?:has )?skipped bail|has been charged on)/', $text)) {
             continue;                                       // a court is not laughed about

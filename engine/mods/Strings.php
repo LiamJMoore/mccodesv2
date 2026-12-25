@@ -486,18 +486,13 @@ function string_spares(int $city, int $firm): bool
             return !string_firm_free($firm);
         }
     }
-    return false;
+    return big_told_police($city) && !string_firm_free($firm);      // or by a policy the Don was told to have
 }
 
-/** Whether a gang is to be left out of a round of the police that a string asked for: there is a player in it, and its envelopes are theirs too (BigMoney.php). */
+/** Whether a gang is to be left out of a round of the police that somebody asked for, by a string or by a policy the Don was told to have (big_told_police()): there is a player in it, and its envelopes are theirs too (BigMoney.php). */
 function string_crack_spares(int $city, int $gang): bool
 {
-    foreach (strings_on() as $s) {
-        if ($s['kind'] === 'crack' && $s['city'] === $city) {
-            return string_players_in([$gang]);
-        }
-    }
-    return false;
+    return big_told_police($city) && string_players_in([$gang]);
 }
 
 /** Whether a robbery that a string asked for must not go on: a player has come to work there, or into one of the gangs it would cost anything. Under the locks of big_job_end(). */
