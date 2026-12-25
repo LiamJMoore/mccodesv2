@@ -126,7 +126,7 @@ function pass_change(): void
             } else {
                 session_regenerate_id(true);
                 $_SESSION['door_no'] = $no;
-                $said = staff_done('Password changed. Use the new one next time you log in. Anywhere else you were logged in, you have been logged out.');
+                $said = staff_done('Password changed. Use the new one next time you log in. Anywhere else you were logged in, you have been logged out. Any API keys have stopped working, and notifications are off until you turn them on again under This phone.');
                 $tag = $code === '' ? '' : door_tag($code, 'Your new recovery code') . "<p class='dr-keep'><b>Write it on paper now.</b> The code you had went with the old password, and this one is shown only here.</p>";
             }
         }

@@ -159,6 +159,7 @@ function door_still_in(): bool
 /**
  * End every login of an account and everything that would still open it. Call it in the transaction that changes the password,
  * with the row in users locked. The caller's own session goes on once it has the new number, which is returned.
+ * API keys and the phones that get notifications go too: they work without a login, and nobody can tell whose they are.
  * A recovery code is the caller's to replace: whoever knew the old password could have made the one there is.
  */
 function door_change_locks(int $userid): int
@@ -167,6 +168,8 @@ function door_change_locks(int $userid): int
     $db->exec('UPDATE `users` SET `door_no` = `door_no` + 1, `force_logout` = 0 WHERE `userid` = ?', [$userid]);
     $db->exec('DELETE FROM `v4_door_links` WHERE `userid` = ?', [$userid]);
     $db->exec("UPDATE `v4_door_asks` SET `state` = 'gone' WHERE `userid` = ? AND `state` IN ('waiting', 'given')", [$userid]);
+    api_key_revoke($userid);
+    $db->exec('DELETE FROM `v4_push_devices` WHERE `userid` = ?', [$userid]);
     return (int)$db->value('SELECT `door_no` FROM `users` WHERE `userid` = ?', [$userid]);
 }
 

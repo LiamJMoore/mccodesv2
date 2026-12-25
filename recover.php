@@ -163,7 +163,7 @@ function recover_in(array $in): never
     [$userid, $code] = $in;
     auth_sign_in($userid);
     setcookie(RECOVER_SLIP, '', recover_cookie(1));
-    echo recover_html('You are in', "<p>Your new password works from now on. Anybody else who was logged in as you has been put out.</p>" . door_tag($code, 'Your next recovery code')
+    echo recover_html('You are in', "<p>Your new password works from now on. Anybody else who was logged in as you has been put out. Any API keys have stopped working, and notifications are off until you turn them on again.</p>" . door_tag($code, 'Your next recovery code')
         . "<p class='dr-keep'><b>Write it down before you go on.</b> Any code you had before is dead, and this one is shown only here.</p><p><a class='btn' href='loggedin.php'>I have it. Go in</a></p>", '', '');
     exit;
 }

@@ -20,7 +20,7 @@
     }
     if (Notification.permission === 'denied') { words.textContent = 'Your browser is set to refuse notifications from this game. Its settings for this site can change that.'; return; }
     words.textContent = 'Looking\u2026';
-    P.now().then(function (sub) { show(!!sub); }, function (e) { words.textContent = e.message; });
+    P.now().then(function (sub) { show(!!sub && box.dataset.push !== 'none'); }, function (e) { words.textContent = e.message; });
     function press(b, what, after) {
         b.addEventListener('click', function () {
             b.disabled = true;
