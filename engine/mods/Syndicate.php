@@ -19,7 +19,7 @@ declare(strict_types=1);
  *
  * What it pays. The pot is the crew's: for each place and day, syn_pay(), a small share of that member's own day that grows
  * with their level. The vault keeps between a fifth and seven tenths of it, whoever starts it says which, and it cannot be changed after.
- * The house money is the vault's alone: MCC_SYN_HOUSE a day for each member who has been about lately (up to 20), times the plan.
+ * The house money is the vault's alone: MCC_SYN_HOUSE a day for each person who has been about lately and done something for the gang (up to 20, syn_about()), times the plan.
  * On average a night brings about three quarters of both. With costs paid, three players of level 5 make about $3,600 a day for the
  * vault, three of level 30 about $20,000, and a gang of twenty with the biggest plan about $100,000. The jobs it replaces brought
  * a gang of three about $7,500 and one of twenty about $775,000, whatever their level.
@@ -180,15 +180,26 @@ function syn_pot(array $plan, array $crew): int
     return $levels ? (int)round(array_sum($levels) / count($levels) * count($plan['crew']) * $plan['hours'] / 24) : 0;
 }
 
+/**
+ * How many people the house money is for: members seen in the last three days who have done some work for the gang this week or last (taking a
+ * daily reward is not that, nor is a dollar in the vault: MCC_GANG_IDLE), each person once whatever they call themselves. Residents who are members count when they are about, as ever.
+ */
+function syn_about(int $gang): int
+{
+    global $db;
+    $ids = array_column($db->all("SELECT `u`.`userid` FROM `users` AS `u` LEFT JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` WHERE `u`.`gang` = ? AND `u`.`laston` > ?
+        AND (`r`.`userid` IS NOT NULL OR EXISTS (SELECT 1 FROM `v4_gang_deeds` AS `d` WHERE `d`.`gang` = `u`.`gang` AND `d`.`week` IN (?, ?) AND `d`.`userid` = `u`.`userid` AND `d`.`stat` NOT IN (" . gang_idle_sql() . ")))",
+        [$gang, time() - 3 * 86400, turf_week(), turf_week(time() - 7 * 86400)]), 'userid');
+    return min(MCC_SYN_HOUSE_MOST, max(1, count(array_unique(accounts_hands($ids)))));
+}
+
 /** What the vault makes of it besides, if nothing goes wrong: from and to. */
 function syn_house(int $gang, array $plan): array
 {
-    global $db;
     if (isset($plan['money'])) {
         return $plan['money'];
     }
-    $n = min(MCC_SYN_HOUSE_MOST, (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `gang` = ? AND `laston` > ?', [$gang, time() - 3 * 86400], 0));
-    $sum = (int)round(MCC_SYN_HOUSE * max(1, $n) * $plan['hours'] / 24 * $plan['mult'], -2);
+    $sum = (int)round(MCC_SYN_HOUSE * syn_about($gang) * $plan['hours'] / 24 * $plan['mult'], -2);
     return [$sum, $sum];
 }
 
@@ -629,14 +640,12 @@ function syn_finish(array $g, array $op, array $plan, array $crew, int $by = 0):
     }
     $out = 0;
     $link = "<a href='yourgang.php?action=crimes&amp;op={$id}'>How it went</a>";
-    $now = $db->all('SELECT `userid`, `money` FROM `users` WHERE `userid` IN (' . implode(', ', array_fill(0, max(1, count(syn_members($crew))), '?')) . ')', syn_members($crew) ?: [0]);
-    $now = array_column($now, 'money', 'userid');
     foreach ($crew as $c) {
         $uid = $c['userid'];
         $was = ['seat' => $c['seat'], 'userid' => $uid, 'who' => $c['who'], 'role' => $c['role'], 'fit' => $c['fit'], 'turns' => $c['turns'], 'votes' => $c['votes'], 'pay' => 0, 'exp' => 0, 'jail' => 0];
         if ($uid > 0) {
             $there = $c['turns'] + $c['votes'] > 0;
-            $was['pay'] = $there ? min($share, max(0, MCC_GANG_MAX - (int)($now[$uid] ?? 0))) : 0;
+            $was['pay'] = $there ? $share : 0;
             $was['exp'] = $there ? (int)bonus_apply((int)round((int)$c['level'] ** 2 * 3 * $plan['hours'] / 24 * MCC_SYN_ENDS[$end][1] / 100), $uid, 'exp_gain') : 0;
             $was['jail'] = in_array($uid, $caught, true) ? arrest_minutes($plan['jail'], $uid) : 0;
             $GLOBALS['mcc_ledger_page'] = 'operation';

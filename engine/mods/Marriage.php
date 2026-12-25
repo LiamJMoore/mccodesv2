@@ -133,7 +133,9 @@ function marriage_move_in(int $userid): ?string
 {
     global $db;
     $why = 'You are not married.';
-    $ok = $db->attempt(function () use ($db, $userid, &$why) {
+    $with = (int)(marriage_spouse($userid)['spouse'] ?? $userid);
+    $ok = $db->attempt(function () use ($db, $userid, $with, &$why) {
+        players_lock($userid, $with);              // both of them before the marriage, as whoever buys or sells a house has it
         $me = $db->row('SELECT `s`.`spouse`, `s`.`own_will`, `u`.`maxwill` FROM `v3_spouses` AS `s` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE `s`.`userid` = ? FOR UPDATE', [$userid]);
         if ($me === null) {
             return false;
@@ -181,7 +183,8 @@ function marriage_move_out(int $userid): bool
 function marriage_house_sync(int $owner): void
 {
     global $db;
-    $guest = $db->row('SELECT `g`.`userid`, `g`.`own_will` FROM `v3_spouses` AS `g` WHERE `g`.`spouse` = ? AND `g`.`own_will` IS NOT NULL', [$owner]);
+    // their row is locked: a guest who is moving out at this moment is not given the new house on the way
+    $guest = $db->row('SELECT `g`.`userid`, `g`.`own_will` FROM `v3_spouses` AS `g` WHERE `g`.`spouse` = ? AND `g`.`own_will` IS NOT NULL FOR UPDATE', [$owner]);
     if ($guest === null) {
         return;
     }
@@ -190,6 +193,47 @@ function marriage_house_sync(int $owner): void
         marriage_move_out((int)$guest['userid']);
     } else {
         $db->exec('UPDATE `users` SET `maxwill` = ?, `will` = LEAST(`will`, ?) WHERE `userid` = ?', [$will, $will, (int)$guest['userid']]);
+    }
+}
+
+/**
+ * A player is deleted: whoever they leave behind is free again. Their spouse goes home and has what is in the joint account, all of which
+ * they could have drawn the day before, and a ring they had not answered is paid back. Call it inside a transaction.
+ */
+function marriage_gone(int $gone): void
+{
+    global $db;
+    $left = array_map('intval', array_column($db->all('SELECT `userid` FROM `v3_spouses` WHERE `spouse` = ?', [$gone]), 'userid'));
+    $asked = array_map('intval', array_column($db->all('SELECT `proposer` FROM `v3_proposals` WHERE `target` = ?', [$gone]), 'proposer'));
+    players_lock($gone, ...$left, ...$asked);
+    foreach ($left as $them) {
+        marriage_move_out($them);
+        if ($db->exec('DELETE FROM `v3_spouses` WHERE `userid` = ? AND `spouse` = ?', [$them, $gone]) !== 1) {
+            continue;                              // another page was first
+        }
+        [$a, $b] = [min($gone, $them), max($gone, $them)];
+        $joint = (int)$db->value('SELECT `balance` FROM `v3_joint` WHERE `a` = ? AND `b` = ? FOR UPDATE', [$a, $b], 0);
+        $db->exec('DELETE FROM `v3_joint` WHERE `a` = ? AND `b` = ?', [$a, $b]);
+        wallet_give($them, 'money', $joint);
+        event_add($them, 'Your spouse has left the city for good, and your marriage ended with that.' . ($joint > 0 ? ' What was in the joint account, ' . money_formatter($joint) . ', is in your pocket.' : ''));
+    }
+    $db->exec('DELETE FROM `v3_spouses` WHERE `userid` = ?', [$gone]);
+    foreach ($asked as $them) {
+        if ($db->exec('DELETE FROM `v3_proposals` WHERE `proposer` = ? AND `target` = ?', [$them, $gone]) === 1) {
+            wallet_give($them, 'money', MCC_RING_PRICE);
+            event_add($them, 'Whoever you proposed to has left the city for good. The ring went back, and so did the money.');
+        }
+    }
+    $db->exec('DELETE FROM `v3_proposals` WHERE `proposer` = ?', [$gone]);
+}
+
+/** Somebody whose spouse, or whoever they proposed to, was deleted before marriage_gone() saw to it. Asked on the marriage page. */
+function marriage_tidy(int $userid): void
+{
+    global $db;
+    foreach ($db->all('SELECT `s`.`spouse` AS `gone` FROM `v3_spouses` AS `s` LEFT JOIN `users` AS `u` ON `u`.`userid` = `s`.`spouse` WHERE `s`.`userid` = ? AND `u`.`userid` IS NULL
+        UNION SELECT `p`.`target` FROM `v3_proposals` AS `p` LEFT JOIN `users` AS `u` ON `u`.`userid` = `p`.`target` WHERE `p`.`proposer` = ? AND `u`.`userid` IS NULL', [$userid, $userid]) as $r) {
+        $db->transaction(fn () => marriage_gone((int)$r['gone']));
     }
 }
 
@@ -204,6 +248,9 @@ function marriage_divorce(int $userid): ?string
     $spouse = (int)$sp['spouse'];
     $why = 'You are not married.';
     $ok = $db->attempt(function () use ($db, $userid, $spouse, &$why) {
+        // both of them first, and not only for the order: a transaction that has locked nothing yet lets go of what marriage_move_out() looked at when there is nobody to
+        // move, and somebody could move in before the marriage is struck out
+        players_lock($userid, $spouse);
         // anyone living with their spouse goes home first; if the filing fails below, this is undone with it
         marriage_move_out($userid);
         marriage_move_out($spouse);

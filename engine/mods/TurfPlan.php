@@ -182,7 +182,7 @@ function turf_tell(string $week): bool
             $mine = $held[$gang] ?? [];
             $aim = isset($cities[$aims[$gang] ?? 0]) ? $aims[$gang] : 0;
             $list = fn (array $names): string => implode(' and ', array_filter([implode(', ', array_slice($names, 0, -1)), (string)end($names)]));
-            $money = array_sum(array_map(fn (int $c): int => $cities[$c]['payout']['money'], array_keys($mine)));
+            $money = $mine ? (int)$db->value('SELECT COALESCE(SUM(`money`), 0) FROM `v3_turf_wins` WHERE `week` = ? AND `gang` = ?', [$week, $gang], 0) : 0;
             if ($aim > 0) {
                 $r = turf_race($gang, $aim, $points);
                 $other = array_values(array_diff_key($mine, [$aim => 1]));

@@ -24,7 +24,7 @@ const MCC_DEAL_OUT = 10;                   // deals one player may have started 
 const MCC_DEAL_LINES = 12;                 // different things on one side
 const MCC_DEAL_RING = 600;                 // seconds between two bells for the same player from the same other
 const MCC_DEAL_KEEP = 365 * 86400;         // how long staff can look up a finished one; one that came to nothing goes after a month
-const MCC_DEAL_PURSE = 2147483647;         // what the money column holds
+const MCC_DEAL_PURSE = 2147483647;         // the most money, or gold, on one side of a deal
 
 /** Sit down with somebody: the number of the deal you two have open, a new one if there is none, or why not. */
 function deal_open(int $me, string $who): int|string
@@ -240,10 +240,6 @@ function deal_yes(int $me, int $id, int $ver, bool &$done = false): ?string
             $no = 'They no longer have what is on their side, so nothing has changed hands. Both answers are taken back.';
         }
         foreach ([$me => $them, $them => $me] as $from => $to) {
-            foreach (['money', 'crystals'] as $purse) {
-                $in = array_sum(array_map(fn (array $l): int => $l['kind'] === $purse ? (int)$l['qty'] : 0, $sides[$from]));
-                $no ??= $in > 0 && (int)$people[$to][$purse] + $in > MCC_DEAL_PURSE ? 'Nobody can carry that much. Nothing has changed hands.' : null;
-            }
             $papers = count(array_filter($sides[$from], fn (array $l): bool => $l['kind'] === 'piece'));
             $no ??= $papers > 0 && (int)$db->value('SELECT COUNT(*) FROM `v4_arms` WHERE `owner` = ?', [$to]) + $papers > MCC_ARMS_MOST ? 'One of you has papers for as many things as Grist will write for. Nothing has changed hands.' : null;
         }
@@ -450,7 +446,7 @@ function deal_forms(array $d, int $side, array $lines, bool $own, array $ir): st
     }
     $url = "deal.php?id={$d['id']}&do=";
     $k = $own ? 'my' : 'their';
-    $box = fn (string $purse, string $words): string => "<label for='{$k}-{$purse}'>{$words}<input type='number' id='{$k}-{$purse}' name='{$purse}' min='0' max='" . ($own ? max(0, (int)$ir[$purse]) : MCC_DEAL_PURSE) . "' inputmode='numeric' value='" . ($has[$purse] ?: '') . "' placeholder='0' /></label>";
+    $box = fn (string $purse, string $words): string => "<label for='{$k}-{$purse}'>{$words}<input type='number' id='{$k}-{$purse}' name='{$purse}' min='0' max='" . ($own ? max(0, min((int)$ir[$purse], MCC_DEAL_PURSE)) : MCC_DEAL_PURSE) . "' inputmode='numeric' value='" . ($has[$purse] ?: '') . "' placeholder='0' /></label>";
     $cash = talk_form($url . 'purse', $box('money', 'Cash') . ($gold ? $box('crystals', 'Gold') : '') . "<button class='ghost'>" . ($own ? 'Put in' : 'Ask for it') . '</button>', ['side' => $side]);
     if (!$own) {
         return $cash . talk_form($url . 'ask', "<label for='ask-what' class='wide'>A thing, by its name<input type='text' id='ask-what' name='what' maxlength='80' autocomplete='off' required /></label><label for='ask-n' class='few'>How many<input type='number' id='ask-n' name='qty' min='1' max='" . MCC_ITEM_MOST . "' value='1' inputmode='numeric' required /></label><button class='ghost'>Ask for it</button>");

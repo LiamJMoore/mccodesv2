@@ -1,5 +1,8 @@
 <?php
 // Run by tests/v4/scenes.py: a chance taken apart, what would help, the best to do now, and the drawings (engine/mods/CrimeScene.php).
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 $MCC_BOOT = 'public';
 $_SERVER += ['REMOTE_ADDR' => '127.0.0.1', 'SCRIPT_NAME' => '/index.php', 'REQUEST_METHOD' => 'GET'];
 chdir(dirname(__DIR__, 2));

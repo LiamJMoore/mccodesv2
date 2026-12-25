@@ -211,6 +211,10 @@ function role_edit(int $id): void
             if (($id > 0 && !role_reach($old)) || !staff_role_reach($new, $rank['seniority'], $rank)) {
                 return 'You can only make or change roles below your own that hold nothing you do not hold yourself.';
             }
+            // nor does a rank with a daily limit make one that gives things away, out of nothing or out of a role that did not
+            if (staff_limited() !== '' && staff_role_gives($new, $rank) && ($id === 0 || !staff_role_gives(array_intersect_key($old, $new), staff_ranks()[$id]))) {
+                return 'That role could give things away, and your rank has a limit on what it gives in a day. Ask an administrator to make it.';
+            }
             if ((int)$db->value('SELECT COUNT(*) FROM `staff_roles` WHERE LOWER(`name`) = LOWER(?) AND `id` != ?', [$name, $id]) > 0) {
                 return 'Another role has that name.';
             }

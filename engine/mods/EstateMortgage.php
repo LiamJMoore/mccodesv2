@@ -98,7 +98,7 @@ function mortgage_buy(int $userid, int $will, ?int $now = null): ?string
     $db->attempt(function () use ($db, $userid, $will, $h, $now, &$why): bool {
         $level = (int)$db->value('SELECT `level` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
         $t = mortgage_terms($h['price']);
-        $why = mortgage_bars($userid, $level, $now);
+        $why = deed_gone($h['id'], $will, $h['price']) ?? mortgage_bars($userid, $level, $now);
         if ($why === null && $will > family_will_cap($level)) {
             $why = 'The bank does not lend on a house like that to somebody of your level. ' . e(deed_name(deed_reach($level))) . ' is the most.';
         }
@@ -160,17 +160,19 @@ function mortgages_tick(?int $now = null): int
     global $db;
     $now ??= time();
     $n = 0;
-    foreach ($db->all("SELECT `id`, `userid`, `deed` FROM `v4_mortgages` WHERE `state` = 'on' AND `due` <= ? ORDER BY `id`", [$now]) as $row) {
-        $n += $db->attempt(fn (): bool => mortgage_week((int)$row['id'], (int)$row['userid'], $now)) ? 1 : 0;
+    foreach ($db->all("SELECT `id`, `userid` FROM `v4_mortgages` WHERE `state` = 'on' AND `due` <= ? ORDER BY `id`", [$now]) as $row) {
+        // read before the transaction, as in deed_change(): what is read inside it must be what is true after the wait
+        $was = $db->row('SELECT `m`.`deed`, `d`.`tenant` FROM `v4_mortgages` AS `m` LEFT JOIN `v4_deeds` AS `d` ON `d`.`id` = `m`.`deed` WHERE `m`.`id` = ?', [$row['id']]);
+        $n += $db->attempt(fn (): bool => mortgage_week((int)$row['id'], (int)$row['userid'], $was, $now)) ? 1 : 0;
     }
     return $n;
 }
 
-function mortgage_week(int $id, int $userid, int $now): bool
+/** One week of one mortgage. $was: the deed it is on and that deed's tenant, as they were read before the transaction. */
+function mortgage_week(int $id, int $userid, ?array $was, int $now): bool
 {
     global $db;
     // the tenant too, in case it comes to the lock: everybody in order, as deed_change() has them
-    $was = $db->row('SELECT `m`.`deed`, `d`.`tenant` FROM `v4_mortgages` AS `m` LEFT JOIN `v4_deeds` AS `d` ON `d`.`id` = `m`.`deed` WHERE `m`.`id` = ?', [$id]);
     gang_lock('SELECT `userid` FROM `users` WHERE `userid` IN (%s) ORDER BY `userid` FOR UPDATE', 'userid', array_values(array_filter([$userid, (int)($was['tenant'] ?? 0)])));
     $m = $db->row("SELECT * FROM `v4_mortgages` WHERE `id` = ? AND `state` = 'on' AND `due` <= ? FOR UPDATE", [$id, $now]);
     $d = $was !== null && (int)$was['deed'] > 0 ? $db->row('SELECT * FROM `v4_deeds` WHERE `id` = ? FOR UPDATE', [$was['deed']]) : null;
@@ -198,14 +200,18 @@ function mortgage_week(int $id, int $userid, int $now): bool
         }
         return true;
     }
-    // the bank sells it
+    // the bank sells it, at what such a house costs now
+    $price = deed_price($will);
+    if ($price === null) {
+        return false;                              // not while nobody can say what it is worth: the next hour asks again
+    }
     if ($d !== null) {
         $d['tenant'] !== null && deed_over($d, 'bank');
         $db->exec('DELETE FROM `v4_deeds` WHERE `id` = ?', [$d['id']]);
     } else {
         deed_set_home($userid, 100);
     }
-    $got = intdiv((deed_houses()[$will]['price'] ?? 0) * MCC_MORTGAGE_SALE, 100);
+    $got = intdiv($price * MCC_MORTGAGE_SALE, 100);
     $back = max(0, $got - $m['all']);
     $back > 0 && wallet_give($userid, 'money', $back);
     $db->exec("UPDATE `v4_mortgages` SET `state` = 'taken', `since` = ?, `owed` = 0 WHERE `id` = ?", [$now, $id]);

@@ -389,6 +389,9 @@ const MCC_SCHEMA_STEPS = [
           ) ENGINE=InnoDB'],
 ];
 
+/** What a step still wants done when its statements are through and SQL cannot say it: step => [function, the files it is in]. It must be safe to do again. */
+const MCC_SCHEMA_THEN = [448 => ['accounts_homes_fill', ['helpers.php', 'mods/Accounts.php']]];
+
 /**
  * Every step, by number. Steps 1 to 22 are the list above; from engine v4 each is a file, engine/schema/NNN-name.php,
  * that returns its statements. As before: never edit a released step, add a new one.
@@ -573,6 +576,12 @@ function schema_upgrade(float $most = MCC_SCHEMA_PAGE): array
                 }
                 $told($its);
                 $keep_parts();                                   // a change to a table cannot be undone, and does no harm twice
+            }
+            if (isset(MCC_SCHEMA_THEN[$n])) {
+                foreach (MCC_SCHEMA_THEN[$n][1] as $file) {
+                    require_once __DIR__ . "/{$file}";
+                }
+                MCC_SCHEMA_THEN[$n][0]();
             }
             $had[] = $done[] = $n;
             sort($had);

@@ -122,16 +122,10 @@ function kin_gangs(int $limit = 3, int $level = 1, ?int $me = null): array
 
 // ---- mentors
 
-/** The marks two accounts could share: addresses they have used, and the mailbox behind the email ("a.b+c@x" and "ab@x" are one). */
+/** The marks two accounts could share: the homes they have played from, and the mailbox behind the email ("a.b+c@x" and "ab@x" are one). */
 function kin_marks(array $u): array
 {
-    $out = [];
-    foreach (['lastip', 'lastip_login', 'lastip_signup'] as $c) {
-        $ip = trim((string)$u[$c]);
-        if ($ip !== '' && !in_array($ip, ['127.0.0.1', '::1', '0.0.0.0'], true)) {        // what an account starts with, and what everybody has behind some proxies
-            $out[] = $ip;
-        }
-    }
+    $out = accounts_homes($u, ['lastip', 'lastip_login', 'lastip_signup']);        // and not what an account starts with, or what everybody has behind some proxies
     [$box, $host] = explode('@', strtolower(trim((string)$u['email'])), 2) + [1 => ''];
     $box = str_replace('.', '', strtok($box, '+') ?: '');
     if ($box !== '' && $host !== '') {

@@ -8,6 +8,8 @@ declare(strict_types=1);
  * everything else can be edited freely. 'stat' is a counter from engine/Progress.php. 'page' names a page that has to be
  * installed for the medal to be shown to somebody who does not have it. 'merit' => false: this one is for the wall and pays a
  * little money, no merit, so that what merits buy costs what it always did. 'hidden': not shown until its counter has moved.
+ * 'level': it waits for that level too. For the big medals that take money and patience and no work, so that an account
+ * nobody plays does not earn them.
  */
 const MCC_ACHIEVEMENTS = [
     'crimes_10' => ['name' => 'Petty Thief', 'stat' => 'crimes', 'target' => 10, 'money' => 1000, 'crystals' => 0],
@@ -24,10 +26,10 @@ const MCC_ACHIEVEMENTS = [
     'gym_100000' => ['name' => 'Living Weapon', 'stat' => 'gym', 'target' => 100000, 'money' => 1000000, 'crystals' => 100],
     'fights_1' => ['name' => 'First Blood', 'stat' => 'fights_won', 'target' => 1, 'money' => 500, 'crystals' => 1],
     'fights_25' => ['name' => 'Brawler', 'stat' => 'fights_won', 'target' => 25, 'money' => 10000, 'crystals' => 5],
-    'fights_250' => ['name' => 'Enforcer', 'stat' => 'fights_won', 'target' => 250, 'money' => 100000, 'crystals' => 25],
-    'fights_2500' => ['name' => 'Warlord', 'stat' => 'fights_won', 'target' => 2500, 'money' => 1000000, 'crystals' => 100],
+    'fights_250' => ['name' => 'Enforcer', 'stat' => 'fights_won', 'target' => 250, 'money' => 100000, 'crystals' => 25, 'level' => 10],
+    'fights_2500' => ['name' => 'Warlord', 'stat' => 'fights_won', 'target' => 2500, 'money' => 1000000, 'crystals' => 100, 'level' => 25],
     'shop_10' => ['name' => 'Window Shopper', 'stat' => 'shop_buy', 'target' => 10, 'money' => 500, 'crystals' => 0],
-    'shop_500' => ['name' => 'Big Spender', 'stat' => 'shop_buy', 'target' => 500, 'money' => 25000, 'crystals' => 10],
+    'shop_500' => ['name' => 'Big Spender', 'stat' => 'shop_buy', 'target' => 500, 'money' => 25000, 'crystals' => 10, 'level' => 10],
     'daily_7' => ['name' => 'Regular', 'stat' => 'streak', 'target' => 7, 'money' => 5000, 'crystals' => 5],
     'daily_30' => ['name' => 'Devoted', 'stat' => 'streak', 'target' => 30, 'money' => 50000, 'crystals' => 25],
     'daily_100' => ['name' => 'Never Misses', 'stat' => 'streak', 'target' => 100, 'money' => 250000, 'crystals' => 100],
@@ -41,7 +43,7 @@ const MCC_ACHIEVEMENTS = [
     'bounties_1' => ['name' => 'Bounty Hunter', 'stat' => 'bounties', 'target' => 1, 'money' => 1000, 'crystals' => 1],
     'bounties_50' => ['name' => 'Manhunter', 'stat' => 'bounties', 'target' => 50, 'money' => 100000, 'crystals' => 25],
     'crafted_1' => ['name' => 'Tinkerer', 'stat' => 'crafted', 'target' => 1, 'money' => 500, 'crystals' => 1],
-    'crafted_100' => ['name' => 'Master Craftsman', 'stat' => 'crafted', 'target' => 100, 'money' => 100000, 'crystals' => 25],
+    'crafted_100' => ['name' => 'Master Craftsman', 'stat' => 'crafted', 'target' => 100, 'money' => 100000, 'crystals' => 25, 'level' => 10],
     // the new counters of engine v4
     'heists_1' => ['name' => 'Inside Job', 'stat' => 'heists', 'target' => 1, 'money' => 2000, 'crystals' => 2, 'page' => 'heist.php'],
     'heists_25' => ['name' => 'Safe Pair of Hands', 'stat' => 'heists', 'target' => 25, 'money' => 50000, 'crystals' => 15, 'page' => 'heist.php'],
@@ -144,18 +146,19 @@ const MCC_QUIET_COUNTERS = ['prowls', 'unmasked', 'secrets', 'insides', 'inside_
 function achievement_goal(array $a): string
 {
     $n = number_format($a['target']);
+    $most = MCC_PROGRESS_DAY[$a['stat']] ?? $a['target'];
     return match ($a['stat']) {
         'crimes' => "Commit {$n} successful crimes",
         'capers' => "Do {$n} crimes properly, to the end",
         'crime_money' => 'Make ' . money_formatter($a['target']) . ' from crimes',
         'gym' => "Train {$n} times in the gym",
-        'fights_won' => $a['target'] === 1 ? 'Win a fight' : "Win {$n} fights",
-        'shop_buy' => "Buy {$n} items from shops",
+        'fights_won' => $a['target'] === 1 ? 'Win a fight' : "Win {$n} fights" . (isset($a['level']) ? ", and reach level {$a['level']}" : ''),
+        'shop_buy' => "Buy {$n} items from shops" . ($most < $a['target'] ? ", counting the first {$most} of each day" : '') . (isset($a['level']) ? ", and reach level {$a['level']}" : ''),
         'streak' => "Claim the daily reward {$n} days in a row",
         'level' => "Reach level {$n}",
         'missions' => "Complete {$n} missions",
         'bounties' => $a['target'] === 1 ? 'Collect a bounty' : "Collect {$n} bounties",
-        'crafted' => $a['target'] === 1 ? 'Craft an item' : "Craft {$n} items",
+        'crafted' => $a['target'] === 1 ? 'Craft an item' : "Craft {$n} items" . ($most < $a['target'] ? ", counting the first {$most} of each day" : '') . (isset($a['level']) ? ", and reach level {$a['level']}" : ''),
         'heists' => $a['target'] === 1 ? 'Pull off a heist' : "Pull off {$n} heists",
         'heist_money' => 'Make ' . money_formatter($a['target']) . ' from heists',
         'bosses' => $a['target'] === 1 ? 'Help take down one of the Most Wanted' : "Help take down {$n} of the Most Wanted",
@@ -205,6 +208,13 @@ function achievement_goal(array $a): string
         'secrets' => "Find {$n} things nobody mentioned",
         default => MCC_PROGRESS[$a['stat']] . ": {$n}",
     };
+}
+
+/** The highest level somebody has been, for the medals that wait for one. */
+function achievement_level(int $userid): int
+{
+    global $db;
+    return max(progress_get($userid, 'level'), (int)$db->value('SELECT `level` FROM `users` WHERE `userid` = ?', [$userid], 0));
 }
 
 /** The keys of the achievements a player has, with when: ['crimes_10' => unix time]. */
@@ -269,9 +279,11 @@ function achievements_check(int $userid, string $stat, int $added, int $total): 
 {
     global $db;
     $due = [];
+    $total = isset(MCC_PROGRESS_DAY[$stat]) ? progress_medal($userid, $stat) : $total;
     foreach (MCC_ACHIEVEMENTS as $key => $a) {
         // only those this change could have reached: the total was below the target before, or close to it
-        if ($a['stat'] === $stat && $total >= $a['target']) {
+        if ($a['stat'] === $stat ? $total >= $a['target'] && (!isset($a['level']) || achievement_level($userid) >= $a['level'])
+            : $stat === 'level' && isset($a['level']) && $total >= $a['level'] && progress_medal($userid, $a['stat']) >= $a['target']) {
             $due[$key] = $a;
         }
     }

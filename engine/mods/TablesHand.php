@@ -390,6 +390,7 @@ function tables_pots(array $s): array
     }
     $levels = array_values(array_unique(array_filter($live)));
     sort($levels);
+    $levels = $levels ?: ($live ? [0] : []);                   // whoever is left had nothing in yet: all that the others put in is theirs
     $pots = [];
     $was = 0;
     foreach ($levels as $i => $level) {

@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 /**
  * LMCodes: what night work pays (engine/mods/Nightwork.php), played out many times by the game's own rules against nothing but luck.
  * Run: php tools/dev/nightwork_sim.php [nights]

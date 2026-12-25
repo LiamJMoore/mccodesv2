@@ -139,13 +139,14 @@ def trading(s):
     s.get(page, dict(do="buy", stock=sid, shares="10", verf="wrong"))
     code, _, body = s.get(page, dict(do="collect", verf=""))
     check(one(f"SELECT shares FROM v3_stock_holdings WHERE userid = 2 AND stock = {sid}") == "1800" and code == 200, "nothing is done without the form's own token")
-    # a pocket holds 2,147,483,647 and no more, and what went over would be lost
+    # a pocket held 2,147,483,647 once, and what went over was lost
     clean()
     sql("UPDATE users SET money = 2147000000 WHERE userid = 2")
     hold("BRIX", 9000000, 9000000, due=9000000)
     text, _ = act(s, page, do="sell", stock=sid, shares="9000000")
     s.get(page, dict(do="collect", verf=re.search(r"name='verf' value='([^']+)'", s.get(page)[2]).group(1)))
-    check("more than your pocket holds" in text and money() == 2147000000 and sql(f"SELECT shares, due FROM v3_stock_holdings WHERE userid = 2 AND stock = {sid}")[0] == ["9000000", "9000000"], "what the pocket has no room for stays where it is", (text, money()))
+    value = 9000000 * price
+    check("Sold" in text and money() == 2147000000 + value - -(-value * 15 // 1000) + 9000000 and sql(f"SELECT shares, due FROM v3_stock_holdings WHERE userid = 2 AND stock = {sid}")[0] == ["0", "0"], "a big sale and its dividends are paid whole into a full pocket", (text, money()))
     clean()
     hold("BRIX", 1800, 1)
 

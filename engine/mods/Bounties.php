@@ -109,21 +109,25 @@ function bounty_place(int $placer, int $target, int $amount, bool $anonymous = f
     if ($new > 0) {
         return "{$them['username']} is new in town. Nobody will put up a poster for another " . fair_left($new - $now) . ', unless they start on somebody first.';
     }
-    if ((int)$db->value("SELECT COUNT(*) FROM `v3_bounties` WHERE `placer` = ? AND `status` = 'open'", [$placer]) >= MCC_BOUNTY_OPEN_LIMIT) {
-        return 'You already have ' . MCC_BOUNTY_OPEN_LIMIT . ' bounties out. Wait for one to be collected, or withdraw one.';
-    }
-    $over = (int)$db->value("SELECT MAX(`closed`) FROM `v3_bounties` WHERE `placer` = ? AND `target` = ? AND `status` IN ('bought', 'outlived') AND `closed` > ?", [$placer, $target, $now - MCC_BOUNTY_AGAIN * 86400], 0);
-    if ($over > 0) {
-        return "{$them['username']} has just had a price of yours taken down. You can put up another in " . fair_left($over + MCC_BOUNTY_AGAIN * 86400 - $now) . '.';
-    }
     $why = $reason === '' ? null : (bounty_reasons($placer, $target, $now)[$reason] ?? null);
     $fee = bounty_fee($amount);
-    $gone = false;
-    $placed = $db->attempt(function () use ($db, $placer, $target, $them, $amount, $anonymous, $now, $reason, $why, $fee, &$gone) {
+    $no = '';
+    $placed = $db->attempt(function () use ($db, $placer, $target, $them, $amount, $anonymous, $now, $reason, $why, $fee, &$no) {
+        $no = 'You do not have ' . money_formatter($amount + $fee) . ' (the bounty plus the ' . MCC_BOUNTY_FEE_PERCENT . '% fee) in your pocket.';
         bounty_lock($placer, $target);
+        // both of these are asked with the players held, or several at once would each find room for one more
+        if ((int)$db->value("SELECT COUNT(*) FROM `v3_bounties` WHERE `placer` = ? AND `status` = 'open'", [$placer]) >= MCC_BOUNTY_OPEN_LIMIT) {
+            $no = 'You already have ' . MCC_BOUNTY_OPEN_LIMIT . ' bounties out. Wait for one to be collected, or withdraw one.';
+            return false;
+        }
+        $over = (int)$db->value("SELECT MAX(`closed`) FROM `v3_bounties` WHERE `placer` = ? AND `target` = ? AND `status` IN ('bought', 'outlived') AND `closed` > ?", [$placer, $target, $now - MCC_BOUNTY_AGAIN * 86400], 0);
+        if ($over > 0) {
+            $no = "{$them['username']} has just had a price of yours taken down. You can put up another in " . fair_left($over + MCC_BOUNTY_AGAIN * 86400 - $now) . '.';
+            return false;
+        }
         // a resident who has left the city, or is on the way out this moment, is nobody's to find: the money would hang there for a week
-        $gone = (int)$them['user_level'] === 0 && (int)$db->value('SELECT `state` FROM `v4_residents` WHERE `userid` = ? FOR UPDATE', [$target], 1) !== 1;
-        if ($gone) {
+        if ((int)$them['user_level'] === 0 && (int)$db->value('SELECT `state` FROM `v4_residents` WHERE `userid` = ? FOR UPDATE', [$target], 1) !== 1) {
+            $no = "{$them['username']} has left the city.";
             return false;
         }
         if (!wallet_take($placer, 'money', $amount + $fee)) {
@@ -137,7 +141,7 @@ function bounty_place(int $placer, int $target, int $amount, bool $anonymous = f
         }
         return true;
     });
-    return $placed ? null : ($gone ? "{$them['username']} has left the city." : 'You do not have ' . money_formatter($amount + $fee) . ' (the bounty plus the ' . MCC_BOUNTY_FEE_PERCENT . '% fee) in your pocket.');
+    return $placed ? null : $no;
 }
 
 /** Lock some players, lower number first as everywhere, before any bounty is touched. */
@@ -180,11 +184,12 @@ function bounty_buy_off(int $userid, int $bounty_id): ?string
 {
     global $db;
     $why = 'That one is off the board already.';
-    $done = $db->attempt(function () use ($db, $userid, $bounty_id, &$why): bool {
-        $placer = (int)$db->value("SELECT `placer` FROM `v3_bounties` WHERE `id` = ? AND `target` = ? AND `status` = 'open'", [$bounty_id, $userid], 0);
-        if ($placer === 0) {
-            return false;
-        }
+    // read before the transaction, as in deed_change(): what is read inside it must be what is true after the wait
+    $placer = (int)$db->value("SELECT `placer` FROM `v3_bounties` WHERE `id` = ? AND `target` = ? AND `status` = 'open'", [$bounty_id, $userid], 0);
+    if ($placer === 0) {
+        return $why;
+    }
+    $done = $db->attempt(function () use ($db, $userid, $bounty_id, $placer, &$why): bool {
         bounty_lock($userid, $placer);
         if ($db->value("SELECT 1 FROM `v4_fights` WHERE `ended` = 0 AND `state` = 'won' AND `defender` = ? AND `acted` > ? LIMIT 1", [$userid, time() - MCC_FIGHT_IDLE]) !== null) {
             $why = 'Somebody is standing over you, waiting to be paid for it. It is too late for that.';
@@ -344,14 +349,15 @@ function bounty_hitlist(int $limit = 50, int $only = 0): array
  * paid for your own contract) and any a resident placed that is more than residents still pay the collector today:
  * those stay up. Returns ['count' => , 'total' => ], and 'left' => how many of those there were, if any. Each bounty goes from open to collected in a
  * locked step, so it is paid once. What a resident pays for teaches nothing towards missions, ladders or achievements.
+ * Everything else is paid, but one head brought in counts there once, however many prices were on it (bounty_counts()).
  */
 function bounty_collect(int $collector, int $target, string $collector_name = ''): array
 {
     global $db;
     $got = ['count' => 0, 'total' => 0];
-    $counts = 0;
-    $db->transaction(function () use ($db, $collector, $target, $collector_name, &$got, &$counts) {
-        $counts = 0;
+    $for = [];
+    $db->transaction(function () use ($db, $collector, $target, $collector_name, &$got, &$for) {
+        $for = [];
         $got = ['count' => 0, 'total' => 0];
         bounty_lock($collector, $target);
         $open = $db->all("SELECT `id`, `amount`, `placer` FROM `v3_bounties` WHERE `target` = ? AND `status` = 'open' AND `placer` <> ? FOR UPDATE", [$target, $collector]);
@@ -363,7 +369,7 @@ function bounty_collect(int $collector, int $target, string $collector_name = ''
         $target_name = (string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$target], 'someone');
         foreach ($open as $b) {
             if (!isset($residents[(int)$b['placer']])) {
-                $counts++;
+                $for[(int)$b['placer']] = (int)$b['placer'];
             } elseif (!resident_price_pays($collector, (int)$b['amount'])) {
                 $got['left'] = ($got['left'] ?? 0) + 1;
                 continue;
@@ -376,10 +382,25 @@ function bounty_collect(int $collector, int $target, string $collector_name = ''
         }
         wallet_give($collector, 'money', $got['total']);
     });
-    if ($counts > 0 && function_exists('progress_add')) {
-        progress_add($collector, 'bounties', $counts);
+    if ($for && bounty_counts($collector, $target, $for)) {
+        progress_add($collector, 'bounties');
     }
     return $got;
+}
+
+/** Whether a head brought in goes on the hunter's count: it is not a house fighter's, who gets up again, and neither it nor every price on it is the hunter's own under another name. */
+function bounty_counts(int $collector, int $target, array $placers): bool
+{
+    global $db;
+    if ($db->value('SELECT 1 FROM `users` AS `u` LEFT JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` WHERE `u`.`userid` = ? AND (`u`.`user_level` <> 0 OR `r`.`userid` IS NOT NULL)', [$target]) === null || !nw_strangers($collector, $target)) {
+        return false;
+    }
+    foreach ($placers as $id) {
+        if (nw_strangers($collector, $id)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /** The player meant by what was typed: an ID, or a name. 0 if there is nobody. */

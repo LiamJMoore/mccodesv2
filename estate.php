@@ -30,6 +30,7 @@ function estate_buy(int $userid, int $house): string
         return play_outcome('info', 'No such address', "That house doesn't exist.");
     }
     $full = false;
+    $why = null;
     $live = (int) $db->value('SELECT `maxwill` FROM `users` WHERE `userid` = ?', [$userid]);
     if ($np['hWILL'] <= $live)
     {
@@ -37,7 +38,12 @@ function estate_buy(int $userid, int $house): string
     }
     $price = (int) $np['hPRICE'];
     // paid for and moved into in one statement, which refuses if the money is not there or the house changed meanwhile
-    if (!$db->attempt(function () use ($db, $userid, $np, $price, $live, &$full): bool {
+    if (!$db->attempt(function () use ($db, $userid, $house, $np, $price, $live, &$full, &$why): bool {
+        players_lock($userid);
+        if (($why = deed_not_own($userid) ?? deed_gone($house, (int) $np['hWILL'], $price)) !== null)
+        {
+            return false;                          // a lease was signed, they moved in with their spouse, or the house was torn down, since the page looked
+        }
         if ($db->exec('UPDATE `users` SET `money` = `money` - ?, `will` = 0, `maxwill` = ? WHERE `userid` = ? AND `money` >= ? AND `maxwill` = ?', [$price, (int) $np['hWILL'], $userid, $price, $live]) !== 1)
         {
             return false;
@@ -57,7 +63,7 @@ function estate_buy(int $userid, int $house): string
         return true;
     }))
     {
-        return $full ? play_outcome('info', 'Too many houses', 'You own ' . MCC_DEEDS_MAX . ' beside this one. <a href="deeds.php">Sell one first</a>.') : play_outcome('info', 'Not enough on you', 'You do not have enough money to buy the ' . e($np['hNAME']) . '. It costs ' . money_formatter($price) . '.');
+        return $why !== null ? play_outcome('info', 'Not done', $why) : ($full ? play_outcome('info', 'Too many houses', 'You own ' . MCC_DEEDS_MAX . ' beside this one. <a href="deeds.php">Sell one first</a>.') : play_outcome('info', 'Not enough on you', 'You do not have enough money to buy the ' . e($np['hNAME']) . '. It costs ' . money_formatter($price) . '.'));
     }
     return play_outcome('win', 'Congrats, you bought the ' . e($np['hNAME']), 'Your will bar goes up to ' . number_format($np['hWILL']) . '. Moving took all the will you had.' . ($live > MCC_SHED_WILL ? ' The old house is still yours, <a href="deeds.php">to sell or to let</a>.' : '') . ' <a href="house.php">Go and look at it</a>', ['money' => -$price]);
 }
@@ -76,12 +82,23 @@ function estate_sell(int $userid): string
     {
         return play_outcome('info', 'Nothing to sell', 'You already live in the lowest property!');
     }
-    if ($db->value("SELECT 1 FROM `v4_mortgages` WHERE `userid` = ? AND `deed` = 0 AND `state` = 'on'", [$userid]) !== null)
-    {
-        return play_outcome('info', 'The bank has the deed', 'It keeps it until the mortgage is paid. <a href="deeds.php?at=bank">See what is left of it</a>');
-    }
     $price = (int) $mp['hPRICE'];
-    if (!$db->attempt(function () use ($db, $userid, $mp, $price, $live): bool {
+    $no = null;
+    if (!$db->attempt(function () use ($db, $userid, $mp, $price, $live, &$no): bool {
+        // whether it is theirs to sell is asked when nothing about it can change any more
+        players_lock($userid);
+        family_forget($userid);
+        $no = match (true) {
+            ($why = family_entail($userid)) !== null => ['Not yours to sell yet', $why],
+            ($why = deed_not_own($userid)) !== null => ['Not done', $why],
+            $db->value("SELECT 1 FROM `v4_mortgages` WHERE `userid` = ? AND `deed` = 0 AND `state` = 'on'", [$userid]) !== null
+                => ['The bank has the deed', 'It keeps it until the mortgage is paid. <a href="deeds.php?at=bank">See what is left of it</a>'],
+            default => null,
+        };
+        if ($no !== null)
+        {
+            return false;
+        }
         if ($db->exec('UPDATE `users` SET `money` = `money` + ?, `will` = 0, `maxwill` = ? WHERE `userid` = ? AND `maxwill` = ?', [$price, MCC_SHED_WILL, $userid, $live]) !== 1)
         {
             return false;
@@ -91,7 +108,7 @@ function estate_sell(int $userid): string
         return true;
     }))
     {
-        return play_outcome('info', 'Too late', 'You have already sold that house.');
+        return play_outcome('info', ...($no ?? ['Too late', 'You have already sold that house.']));
     }
     return play_outcome('win', 'You sold your ' . e($mp['hNAME']), 'You are back in ' . e(estate_first()) . '.', ['money' => $price]);
 }

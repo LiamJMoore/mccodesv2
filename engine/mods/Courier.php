@@ -500,6 +500,7 @@ function courier_untell(string $to, string $from, string $until): void
             $other = fn (mixed $s): bool => !is_array($s) || ($s['u'] ?? '') !== $to;
             if (!$other($data['lead'] ?? null)) {
                 $data['lead'] = ['h' => 'Taken out', 'p' => ['There was a story here. The paper has taken it back, and the space is left as it is.'], 'u' => ''] + $data['lead'];
+                unset($data['lead_was']);                // nor is what stood there before the AI writer had it to be put back, or written again
                 $r['head'] = 'Taken out';
             }
             foreach ([&$data['seconds'], &$data['tales']['rise'], &$data['tales']['columns']] as &$part) {
@@ -519,7 +520,7 @@ function courier_unname(int $userid, bool $out): void
     global $db;
     $out ? $db->exec("INSERT INTO `v3_perks` (`userid`, `perk`, `value`, `bought`) VALUES (?, 'unnamed', '1', ?) ON DUPLICATE KEY UPDATE `value` = '1'", [$userid, time()])
         : $db->exec("DELETE FROM `v3_perks` WHERE `userid` = ? AND `perk` = 'unnamed'", [$userid]);
-    $out ? tale_unname((string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$userid], '')) : null;
+    $out ? tale_unname((string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$userid], ''), $userid) : null;
     $GLOBALS['mcc_perks_stale'][$userid] = true;
 }
 

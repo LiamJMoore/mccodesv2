@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 /**
  * Prints one case a line, as JSON, for a run of days, so tests/v4/under.py can check them by its own reckoning.
  *     php tests/v4/under_cases.php 2026-01-01 400

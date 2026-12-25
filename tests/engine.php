@@ -1001,6 +1001,7 @@ $db->exec('UPDATE `users` SET `money` = 100, `crystals` = 10, `maxwill` = 100, `
 // the loan shark
 $db->exec('UPDATE `users` SET `money` = 0, `bankmoney` = 0, `hospital` = 0, `hp` = 100');
 $t0 = 1800000000;
+$db->exec('UPDATE `users` SET `level` = `level` + 10, `signedup` = `signedup` - 40 * 86400 WHERE `userid` IN (2, 3)');        // he does not lend to anybody new in town
 check(loan_take(2, 100, 1, $t0) !== null && loan_take(2, 5001, 1, $t0) !== null && loan_take(2, 4000, 1, $t0) === null && $bal(2)['money'] === 4000 && loan_take(2, 1000, 1, $t0) !== null && $bal(2)['money'] === 4000,
     'he lends within the limit for your level, and one loan at a time');
 $l = loan_of(2, $t0);
@@ -1023,6 +1024,7 @@ $owed = loan_of(2, $late + 86400)['owed'];
 $c = loan_collect(2, $late + 86400);
 check($c === ['took' => $owed, 'cleared' => true] && $bal(2)['money'] === 90000 - $owed && loan_of(2) === null && (int)$user(2)['hospital'] === 0, 'when there is enough they take exactly what is owed and the debt is gone');
 check((int)$db->value("SELECT COUNT(*) FROM `v3_ledger` WHERE `userid` = 2") >= 5, 'every loan movement is in the ledger');
+$db->exec('UPDATE `users` SET `level` = `level` - 10, `signedup` = `signedup` + 40 * 86400 WHERE `userid` IN (2, 3)');
 
 // support tickets
 foreach (['v3_tickets', 'v3_ticket_posts', 'events', 'v3_loans', 'v3_ledger'] as $t) {
@@ -1087,8 +1089,10 @@ check(merit_boost(2, 'daily', 1000) === 1100 && merit_boost(2, 'missions', 1000)
 $db->exec("INSERT INTO `v3_merits` (`userid`, `perk`, `level`) VALUES (4, 'loan', 99), (4, 'auction', 5)");
 check(merit_rate(4, 'loan', 50) === 25 && merit_rate(4, 'auction', 50) === 25 && merit_levels(4)['loan'] === 5, 'a rate never falls below half, whatever the table says');
 $db->exec('UPDATE `users` SET `money` = 0, `bankmoney` = 0');
+$db->exec('UPDATE `users` SET `level` = `level` + 10, `signedup` = `signedup` - 40 * 86400 WHERE `userid` IN (2, 3)');
 loan_take(2, 4000, 1, $t0);
 loan_take(3, 4000, 1, $t0);
+$db->exec('UPDATE `users` SET `level` = `level` - 10, `signedup` = `signedup` + 40 * 86400 WHERE `userid` IN (2, 3)');
 check(loan_of(2, $t0)['owed'] === 4180 && loan_of(3, $t0)['owed'] === 4200, 'the loan shark charges a Good Customer less');
 $base = daily_reward(1, 1)['money'];
 $got = daily_claim(2, 1, '2031-03-01');

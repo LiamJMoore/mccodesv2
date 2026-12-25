@@ -253,6 +253,40 @@ function hall_stand(int $userid, string $pledge, string $policy, ?int $now = nul
     return $ok ? null : $why;
 }
 
+/** Whether one of these accounts plays from the same place as this player: the same device, or an address that is not a crowd's or a household's. */
+function hall_roof(int $userid, array $others): bool
+{
+    foreach (array_keys(accounts_shared([$userid, ...$others])) as $pair) {
+        if (in_array((string)$userid, explode('-', (string)$pair), true)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Put a vote in the box, by the statement $sql, unless somebody from under the same roof is behind that name already: one hand, one vote for a name.
+ * $first locks the name on the ballot, so of two such votes at the same moment the second sees the first. Null when counted, or why not.
+ */
+function hall_cast(int $userid, string $week, int $candidate, array $first, string $sql, array $with): ?string
+{
+    global $db;
+    $why = null;
+    $ok = $db->attempt(function () use ($db, $userid, $week, $candidate, $first, $sql, $with, &$why): bool {
+        if ($db->value(...$first) === null || $db->exec($sql, $with) !== 1) {
+            return false;
+        }
+        $behind = array_map('intval', array_column($db->all('SELECT `voter` FROM `v4_hall_votes` WHERE `week` = ? AND `candidate` = ?', [$week, $candidate]), 'voter'));
+        $why = hall_roof($userid, $candidate > 0 ? [$candidate, ...$behind] : $behind) ? 'Somebody from under your roof is behind that name already. You can still vote for another.' : null;
+        return $why === null;
+    });
+    if (!$ok) {
+        return $why ?? hall_vote_no($userid, $week);
+    }
+    progress_add($userid, 'votes_cast');
+    return null;
+}
+
 /** One vote a week, in the city the player is in. Null when counted, or why not. */
 function hall_vote(int $userid, int $candidate, ?int $now = null): ?string
 {
@@ -260,14 +294,11 @@ function hall_vote(int $userid, int $candidate, ?int $now = null): ?string
     $now ??= time();
     $week = hall_next_week($now);
     // the rules are in the statement itself, and the primary key (week, voter) takes one vote however many are sent
-    if ($db->exec('INSERT IGNORE INTO `v4_hall_votes` (`week`, `voter`, `city`, `candidate`, `at`)
+    return hall_cast($userid, $week, $candidate, ['SELECT 1 FROM `v4_hall_candidates` WHERE `week` = ? AND `userid` = ? FOR UPDATE', [$week, $candidate]],
+        'INSERT IGNORE INTO `v4_hall_votes` (`week`, `voter`, `city`, `candidate`, `at`)
                    SELECT `c`.`week`, `u`.`userid`, `c`.`city`, `c`.`userid`, ? FROM `users` AS `u` INNER JOIN `v4_hall_candidates` AS `c` ON `c`.`week` = ? AND `c`.`userid` = ? AND `c`.`city` = `u`.`location`
                    WHERE `u`.`userid` = ? AND `u`.`level` >= ? AND `u`.`signedup` <= ?',
-            [$now, $week, $candidate, $userid, MCC_HALL_VOTE_LEVEL, $now - MCC_HALL_VOTE_DAYS * 86400]) === 1) {
-        progress_add($userid, 'votes_cast');
-        return null;
-    }
-    return hall_vote_no($userid, $week);
+            [$now, $week, $candidate, $userid, MCC_HALL_VOTE_LEVEL, $now - MCC_HALL_VOTE_DAYS * 86400]);
 }
 
 /** Why a vote was not counted. */
@@ -428,6 +459,10 @@ function hall_recall(int $userid, int $city): array
         }
         if ($db->exec('INSERT IGNORE INTO `v4_hall_recall` (`week`, `voter`, `city`, `at`) VALUES (?, ?, ?, ?)', [$week, $userid, $city, time()]) !== 1) {
             $why = 'You have signed once this week already.';
+            return false;
+        }
+        if (hall_roof($userid, array_map('intval', array_column($db->all('SELECT `voter` FROM `v4_hall_recall` WHERE `week` = ? AND `city` = ?', [$week, $city]), 'voter')))) {
+            $why = 'Somebody from under your roof has signed already. One roof, one name.';
             return false;
         }
         if ((int)$db->value('SELECT COUNT(*) FROM `v4_hall_recall` WHERE `week` = ? AND `city` = ?', [$week, $city]) >= hall_recall_need((int)$t['votes'])) {

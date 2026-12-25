@@ -37,7 +37,7 @@ $clean = function () use ($db): void {
         $db->exec("DELETE FROM `{$t}`");
     }
     $db->exec('DELETE FROM `v4_deeds` WHERE `owner` > 0');
-    $db->exec('UPDATE `users` SET `money` = 50000, `bankmoney` = 0, `cybermoney` = -1, `crystals` = 40, `maxwill` = 100, `level` = 30, `gang` = 0, `new_events` = 0, `jail` = 0, `hospital` = 0 WHERE `userid` IN (2, 3)');
+    $db->exec('UPDATE `users` SET `money` = 50000, `bankmoney` = 0, `cybermoney` = -1, `crystals` = 40, `maxwill` = 100, `level` = 30, `signedup` = 1, `gang` = 0, `new_events` = 0, `jail` = 0, `hospital` = 0 WHERE `userid` IN (2, 3)');
 };
 $clean();
 $now = time();

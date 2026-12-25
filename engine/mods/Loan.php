@@ -20,11 +20,16 @@ declare(strict_types=1);
  *                    them together take off no more than half of what he added.
  * Somebody who has been away a week is told he has heard, and gets a day to come and talk before anybody calls.
  *
+ * He lends to somebody he has heard of: level MCC_LOAN_LEVEL, and no longer new in town (MCC_FAIR_NEW_DAYS). And one loan to a person, whatever
+ * names he goes by: an account that looks like the player's own (accounts_others()) and owes him already is an answer. An address that a crowd uses
+ * says nothing about who is who, so there he has money out to MCC_ACCT_BUSY of them at a time (loan_roof()).
+ *
  * More always comes back than went out, so the loan shark takes money out of the game: every price here is on top of a loan
  * that has already cost more than paying it on time.
  */
 const MCC_LOAN_MAX_PER_LEVEL = 5000;
 const MCC_LOAN_MIN = 500;
+const MCC_LOAN_LEVEL = 5;
 const MCC_LOAN_DAILY_PERMILLE = 50;       // 5% of the amount borrowed, added each day
 const MCC_LOAN_TERM_DAYS = 7;
 const MCC_LOAN_HOSPITAL = 60;             // minutes, when the collectors leave unpaid
@@ -78,19 +83,75 @@ function loan_sums(array $l, int $userid, int $now): array
     return $l;
 }
 
+/** Why he does not know somebody well enough to lend to them, or null. $u: level and signedup. */
+function loan_bar(array $u, ?int $now = null): ?string
+{
+    $known = (int)$u['signedup'] + MCC_FAIR_NEW_DAYS * 86400 - ($now ?? time());
+    return match (true) {
+        (int)$u['level'] < MCC_LOAN_LEVEL => 'He has never heard of you. He lends to people of level ' . MCC_LOAN_LEVEL . ' or higher.',
+        $known > 0 => 'You are new in town, and he likes to know where people sleep. Ask him again in ' . fair_left($known) . '.',
+        default => null,
+    };
+}
+
+/** Why he will not lend to somebody, with who else is where they are, or null. $others: accounts_others(). $lock: asked for with their own loan written. */
+function loan_roof(int $userid, array $others, bool $lock = false): ?string
+{
+    global $db;
+    if ($others && $db->all('SELECT `userid` FROM `v3_loans` WHERE `userid` IN (' . implode(', ', array_fill(0, count($others), '?')) . ')' . ($lock ? ' FOR UPDATE' : ''), $others)) {
+        return 'He has money out at your address already. That comes back first.';
+    }
+    foreach (loan_crowds($userid) as $home) {
+        $out = (int)$db->value('SELECT COUNT(*) FROM `v3_loans` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`userid` WHERE `l`.`userid` <> ? AND `u`.`laston` > ? AND (`u`.`lasthome` = ? OR (`u`.`lasthome_login` = ? AND `u`.`last_login` > ?))
+            AND `l`.`userid` NOT IN (SELECT `y`.`userid` FROM `v4_household_members` AS `x` INNER JOIN `v4_household_members` AS `y` ON `y`.`house` = `x`.`house` WHERE `x`.`userid` = ?)', [$userid, time() - MCC_ACCT_DAYS * 86400, $home, $home, time() - MCC_ACCT_SIGNIN, $userid], 0);      // whoever has left the game is not coming back with it
+        if ($out >= MCC_ACCT_BUSY) {
+            return 'He has as much money out at your address as he likes to have in one place. Ask him again when some of it has come back.';
+        }
+    }
+    return null;
+}
+
+/** The homes of this player's that a crowd uses. */
+function loan_crowds(int $userid): array
+{
+    global $db;
+    $homes = accounts_homes($db->row('SELECT `lastip`, `lastip_login`, `last_login` FROM `users` WHERE `userid` = ?', [$userid]) ?? ['lastip' => '', 'lastip_login' => '', 'last_login' => 0]);
+    return $homes ? array_map('strval', array_keys(accounts_crowds($homes))) : [];
+}
+
 function loan_take(int $userid, int $amount, int $level, ?int $now = null): ?string
 {
     global $db;
     $now ??= time();
+    $terms = fn (int $level): string => 'He will lend you between ' . money_formatter(MCC_LOAN_MIN) . ' and ' . money_formatter(loan_max($level)) . '.';
     if ($amount < MCC_LOAN_MIN || $amount > loan_max($level)) {
-        return 'He will lend you between ' . money_formatter(MCC_LOAN_MIN) . ' and ' . money_formatter(loan_max($level)) . '.';
+        return $terms($level);
     }
-    $ok = $db->attempt(function () use ($db, $userid, $amount, $now) {
-        // one loan a player: the primary key refuses a second
-        return $db->exec('INSERT IGNORE INTO `v3_loans` (`userid`, `principal`, `repaid`, `taken`, `due`, `chased`) VALUES (?, ?, 0, ?, ?, 0)', [$userid, $amount, $now, $now + MCC_LOAN_TERM_DAYS * 86400]) === 1
-            && wallet_give($userid, 'money', $amount);
+    $why = loan_bar($db->row('SELECT `level`, `signedup` FROM `users` WHERE `userid` = ?', [$userid]) ?? ['level' => 0, 'signedup' => 0], $now);
+    if ($why !== null) {
+        return $why;
+    }
+    $others = accounts_others($userid);
+    // everybody at a crowd's address waits behind one of them, the same one for all, so that each sees the loans before theirs
+    $first = loan_crowds($userid) ? accounts_first($userid) : [];
+    $why = 'You already owe him. Pay that back first.';
+    $ok = $db->attempt(function () use ($db, $userid, $amount, $now, $level, $others, $first, $terms, &$why) {
+        $first && players_lock($userid, ...$first);
+        // whoever retired while we waited is level 1 now, and whoever retires next must see this loan
+        $live = (int)$db->value('SELECT `level` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid], 0);
+        if ($live < $level && $amount > loan_max($live)) {
+            $why = $terms($live);
+            return false;
+        }
+        // one loan a player: the primary key refuses a second. The others are looked at once ours is written, so that of two who ask together one sees the other
+        $got = $db->exec('INSERT IGNORE INTO `v3_loans` (`userid`, `principal`, `repaid`, `taken`, `due`, `chased`) VALUES (?, ?, 0, ?, ?, 0)', [$userid, $amount, $now, $now + MCC_LOAN_TERM_DAYS * 86400]) === 1;
+        if ($got && ($no = loan_roof($userid, $others, true)) !== null) {
+            $why = $no;
+            return false;
+        }
+        return $got && wallet_give($userid, 'money', $amount);
     });
-    return $ok ? null : 'You already owe him. Pay that back first.';
+    return $ok ? null : $why;
 }
 
 /** Pay some or all of it back from the pocket. Returns what was paid, or 0. Never takes more than is owed. */

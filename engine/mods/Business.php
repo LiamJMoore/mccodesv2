@@ -303,6 +303,12 @@ function firm_close(int $id, int $userid, int $ver): array|string
             firm_pay_owed($f);
             $total = $f['till'];
         }
+        $rent = min((int)($f['st']['arrears'] ?? 0), $total);     // then the rent that is behind, as when money is drawn
+        if ($rent > 0) {
+            $total -= $rent;
+            firm_book($f['id'], ['fees' => $rent]);
+        }
+        $f['st']['arrears'] = 0;
         firm_book($f['id'], ['drawn' => $total]);
         firm_note($f['id'], ['The doors closed for the last time.']);
         $f['till'] = 0;
@@ -461,6 +467,7 @@ function firm_sell_now(array &$f): array|string
     }
     $got = (int)floor($n * firm_prices()[$good] * MCC_FIRM_CITY_PAYS);
     $f['st']['stock'][$good] -= $n;
+    firm_hand_sold($f, $n);
     $f['till'] += $got;
     firm_book($f['id'], ['sales' => $got]);
     return ['got' => $got, 'qty' => $n, 'good' => $good];
@@ -775,6 +782,9 @@ function firm_hire(array $f, array $ask): array|string
 {
     global $db;
     $uid = (int)$ask['userid'];
+    if ($uid === (int)$f['owner']) {                           // they asked, or were asked, before it was theirs
+        return 'You own the place. You are already working too hard.';
+    }
     if ($db->exec('DELETE FROM `v4_firm_asks` WHERE `id` = ?', [$ask['id']]) !== 1) {
         return 'That has been settled already.';
     }

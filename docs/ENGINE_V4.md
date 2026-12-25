@@ -26,6 +26,8 @@ the last v2 code is gone. `ENGINE_V3.md` still describes the core (money, input,
 | A script for one page | `js/page/<page>.js`: linked by itself |
 | A script for every page | `js/shell/<name>.js` |
 | Tests | `tests/v4/<name>.py`: found by `python3 tests/run.py` |
+| A script for the command line | `tests/` or `tools/`, with `if (PHP_SAPI !== 'cli') { exit(...); }` before anything else |
+| A folder visitors do not open | An `.htaccess` in it that says so, as `engine/` has. Never one in the game's own folder: that file is the host's |
 
 ## Putting a new version on a running site
 

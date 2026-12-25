@@ -41,7 +41,7 @@ function digest_span(int $seconds): string
     return $seconds >= 86400 ? kin_span($seconds) : "{$h} hour" . ($h === 1 ? '' : 's');
 }
 
-/** What players and the city did, best first and then in the order it happened: rows for wire_items(). Not their own lines, nor anybody who has asked to be left out. $new gets the players who have come to town since then, newest first: [number => name]. One query. */
+/** What players and the city did, best first and then in the order it happened: rows for wire_items(). Not their own lines, nor anybody who has asked to be left out. $new gets the players who have come to town since then, newest first: [number => name]. One query, and one more if anybody is to be left out. */
 function digest_players(int $since, int $me, int $most, int $each, ?array &$new = null): array
 {
     global $db;
@@ -52,7 +52,7 @@ function digest_players(int $since, int $me, int $most, int $each, ?array &$new 
         . staff_off_boards() . ' ORDER BY `w`.`id` DESC LIMIT 100)', [$since, $me, $since, $me]);
     $hush = array_column(array_filter($rows, fn (array $w): bool => (int)$w['id'] === 0 && $w['kind'] === ''), 'username', 'userid');
     $new = array_diff_key(array_column(array_filter($rows, fn (array $w): bool => (int)$w['id'] === 0 && $w['kind'] === 'arrival'), 'username', 'userid'), $hush);
-    $said = courier_hushed($hush);
+    $said = courier_hushed(courier_hush_had($hush));
     $deeds = array_column(DIRT_DEEDS, 6);
     $all = [];
     foreach ($rows as $w) {
@@ -102,7 +102,7 @@ function digest_arrivals(array $new): string
     return "<p class='arrivals'>" . ($names ? implode(', ', $names) . ' and ' : '') . $last . (count($new) === 1 ? ' has' : ' have') . " got off the train. <a href='" . (count($new) === 1 ? 'mailbox.php?with=' . array_key_first($new) : 'chat.php?room=all') . "'>Say hello</a></p>";
 }
 
-/** The residents' biggest stories, as rows for wire_items(), and how much of each there was, in words. First those of residents this player knows, or of their gang. One query. */
+/** The residents' biggest stories, as rows for wire_items(), and how much of each there was, in words. First those of residents this player knows, or of their gang. Not one about a player who is not to be named. One query. */
 function digest_residents(int $since, int $most, int $each, int $alike, int $me = 0): array
 {
     global $db;
@@ -110,7 +110,9 @@ function digest_residents(int $since, int $most, int $each, int $alike, int $me 
             (SELECT MAX(`id`) FROM `v4_resident_news`) AS `last`, (SELECT `at` FROM `v4_resident_news` WHERE `big` < 2 ORDER BY `at` LIMIT 1) AS `oldest`) AS `c`
         LEFT JOIN (SELECT `n`.`id`, `n`.`at`, `n`.`big`, `n`.`kind` AS `sort`, `n`.`a` AS `userid`, `n`.`text`, `u`.`username`, `n`.`b` AS `them`, `v`.`username` AS `them_name`,
                 (EXISTS (SELECT 1 FROM `v4_resident_bonds` WHERE `resident` = `n`.`a` AND `userid` = ?) OR (`n`.`gang` > 0 AND `n`.`gang` = (SELECT `gang` FROM `users` WHERE `userid` = ?))) AS `known` FROM `v4_resident_news` AS `n` INNER JOIN `users` AS `u` ON `u`.`userid` = `n`.`a`
-            LEFT JOIN `users` AS `v` ON `v`.`userid` = `n`.`b` AND `n`.`b` > 0 WHERE `n`.`at` > ? AND `n`.`big` >= 2 ORDER BY `known` DESC, `n`.`big` DESC, `n`.`id` DESC LIMIT 200) AS `s` ON 1 = 1 ORDER BY `s`.`known` DESC, `s`.`big` DESC, `s`.`id` DESC', [$since, $me, $me, $since]);
+            LEFT JOIN `users` AS `v` ON `v`.`userid` = `n`.`b` AND `n`.`b` > 0 WHERE `n`.`at` > ? AND `n`.`big` >= 2
+            AND NOT (COALESCE(`v`.`user_level`, 0) <> 0 AND (`v`.`fedjail` > 0 OR EXISTS (SELECT 1 FROM `v3_perks` AS `p` WHERE `p`.`userid` = `v`.`userid` AND `p`.`perk` = \'unnamed\')))
+            ORDER BY `known` DESC, `n`.`big` DESC, `n`.`id` DESC LIMIT 200) AS `s` ON 1 = 1 ORDER BY `s`.`known` DESC, `s`.`big` DESC, `s`.`id` DESC', [$since, $me, $me, $since]);
     $all = array_map(fn (array $n): array => $n + ['kind' => resident_news_kind((string)$n['sort'])], array_filter($rows, fn (array $n): bool => $n['id'] !== null));
     // scuffles are cleared out of the book from the oldest on, so if the oldest there is happened since, there may have been more
     $over = (int)$rows[0]['last'] >= MCC_RESIDENT_NEWS_KEEP[0] && (int)$rows[0]['oldest'] > $since;
@@ -135,7 +137,7 @@ function digest_count(string $counts, bool $over): string
     return $last === null ? '' : ($out ? implode(', ', $out) . ' and ' : '') . $last;
 }
 
-/** All of it under a heading of its own, short or in full: who is new, what players did, then the city, then a few of the residents. Two queries. */
+/** All of it under a heading of its own, short or in full: who is new, what players did, then the city, then a few of the residents. Two queries, or three. */
 function city_digest(int $since, int $me, string $title, bool $all = false): string
 {
     $since = max($since, time() - MCC_DIGEST_BACK);

@@ -288,12 +288,16 @@ function power_count_folk(): array
         'head' => $g['name'], 'head_id' => $g['head'], 'top_gang' => $first(power_gangs(1)), 'top_firm' => $first(power_firms(1)), 'top' => $first(power_people(1))];
 }
 
-/** The last count, from the settings every page has already read. Before the first one it is made on the spot. */
+/** The last count, from the settings every page has already read. Before the first one it is made on the spot, and kept for the next page. */
 function power_counted(): array
 {
     global $set;
     $c = json_decode((string)($set['resident_power'] ?? ''), true);
-    return is_array($c) && isset($c['here'], $c['rich']) ? $c : once('power_count', power_count(...));
+    return is_array($c) && isset($c['here'], $c['rich']) ? $c : once('power_count', function (): array {
+        $c = power_count();
+        power_keep($c);
+        return $c;
+    });
 }
 
 /* ---- Monday ---- */

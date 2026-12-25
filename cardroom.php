@@ -23,8 +23,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($do === 'leave') {
         $why = tables_leave($userid, $id);
         if ($why === null) {
-            $said = tables_parting(tables_person($userid)) ?: play_outcome('info', 'You get up', 'Your entry is back in your pocket.');
-            $id = 0;
+            if (tables_chair_of(tables_get($id)['s'] ?? ['seats' => []], $userid) >= 0) {
+                $said = play_outcome('info', 'When this hand is over', 'There is nothing left in it for you to decide. As soon as the pot is paid you are up, and your chips are in your pocket with whatever you win.');
+            } else {
+                $said = tables_parting(tables_person($userid)) ?: play_outcome('info', 'You get up', 'Your entry is back in your pocket.');
+                $id = 0;
+            }
         }
     } elseif ($do === 'call') {
         [$ask, $why] = tables_call_named(in_str('names', 400, '', $_POST));

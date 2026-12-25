@@ -105,7 +105,10 @@ function resident_gang_due(array $x, array &$m): void
         return;
     }
     $u = $db->row('SELECT * FROM `users` WHERE `userid` = ?', [(int)$x['boss']]);
-    [$day, $did] = $db->transaction(fn (): array => resident_as($u, fn (): array => [resident_gang_keep($x), resident_gang_turn($x, $u)]));
+    [$day, $did] = $db->transaction(function () use ($db, $gang, $x, $u): array {
+        $db->value('SELECT 1 FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$gang]);         // before anything is read: what is in the vault and who put it there have to be of the same moment
+        return resident_as($u, fn (): array => [resident_gang_keep($x), resident_gang_turn($x, $u)]);
+    });
     if ($did && (int)$u['hospital'] === 0 && (int)$u['jail'] === 0) {
         resident_did((int)$u['userid'], 'gang');
     }
@@ -388,22 +391,38 @@ function resident_gang_room(int $gang, int $by, int $player): void
     }
 }
 
+/** The president makes the vault up to this much, as far as their own pocket goes. */
+function resident_gang_puts(int $gang, int $by, int $to): void
+{
+    global $db;
+    $short = $to - (int)$db->value('SELECT `gangMONEY` FROM `gangs` WHERE `gangID` = ?', [$gang], 0);
+    if ($short > 0) {
+        gang_donate($gang, $by, min($short, (int)$db->value('SELECT `money` FROM `users` WHERE `userid` = ?', [$by], 0)), 0);
+    }
+}
+
 /** Something small for the players in it: a job with a place free, begun with a hired hand once one of them has taken it. Whether there was anything to do. */
 function resident_gang_job(int $gang, int $by): bool
 {
     global $db;
     $op = syn_now($gang);
     if ($op !== null) {
-        return $op['state'] === 'crew' && (int)$op['made'] < time() - 1800 && $db->value('SELECT 1 FROM `v4_op_crew` WHERE `op` = ? LIMIT 1', [(int)$op['id']]) !== null && syn_go($gang, $by)['ok'];
+        $plan = syn_plan($op['plan']);
+        if ($op['state'] !== 'crew' || $plan === null || (int)$op['made'] >= time() - 1800 || $db->value('SELECT 1 FROM `v4_op_crew` WHERE `op` = ? LIMIT 1', [(int)$op['id']]) === null) {
+            return false;
+        }
+        $fee = syn_hire_cost($plan, syn_crew($op, $plan));                                     // a hand beside somebody of a high level asks for more
+        if ($fee > (int)$db->value('SELECT `gangMONEY` FROM `gangs` WHERE `gangID` = ?', [$gang], 0) + (int)$db->value('SELECT `money` FROM `users` WHERE `userid` = ?', [$by], 0)) {
+            return syn_off($gang, $by)['ok'];                                                  // more than they have: nobody is kept waiting for it
+        }
+        resident_gang_puts($gang, $by, $fee);
+        return syn_go($gang, $by)['ok'];
     }
     if ($db->value('SELECT 1 FROM `users` WHERE `gang` = ? AND `user_level` <> 0 AND `laston` > ? LIMIT 1', [$gang, time() - 2 * 86400]) === null
         || $db->value('SELECT 1 FROM `v4_gang_ops` WHERE `gang` = ? AND `made` > ? LIMIT 1', [$gang, time() - MCC_RESIDENT_GANG_JOB_REST]) !== null) {
         return false;
     }
-    $short = MCC_RESIDENT_GANG_JOB_PURSE - (int)$db->value('SELECT `gangMONEY` FROM `gangs` WHERE `gangID` = ?', [$gang], 0);
-    if ($short > 0) {
-        gang_donate($gang, $by, min($short, (int)$db->value('SELECT `money` FROM `users` WHERE `userid` = ?', [$by], 0)), 0);
-    }
+    resident_gang_puts($gang, $by, MCC_RESIDENT_GANG_JOB_PURSE);
     return syn_start($gang, $by, MCC_RESIDENT_GANG_JOB, MCC_SYN_CUT[0])['ok'];
 }
 

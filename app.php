@@ -107,9 +107,10 @@ foreach (PUSH_PER_DAY as $n) {
     $many .= "<label class='app-pick'><input type='radio' name='per_day' value='{$n}'" . ((int)($p['per_day'] ?? 3) === $n ? ' checked' : '') . " /><span>" . ($n === 1 ? 'One' : ($n === 3 ? 'Three' : 'Five')) . '</span></label>';
 }
 $zone = (string)($p['zone'] ?? 'UTC');
+$devices = $db->all('SELECT `id`, `name`, `made`, `mark` FROM `v4_push_devices` WHERE `userid` = ? ORDER BY `id`', [$me]);
 echo "<section class='card app-part' id='tell'><h4>When the game is closed</h4>
 <p class='quiet'>A notification when something happens to you. Off until you turn it on. What happens close together comes as one, and never while you are playing.</p>
-<div class='app-push' data-push><p data-push-now>Turning this on needs JavaScript.</p><div class='row'><button type='button' data-push-on hidden>Turn on for this device</button><button type='button' class='ghost' data-push-test hidden>Send one now</button><button type='button' class='ghost' data-push-off hidden>Turn off</button></div></div>"
+<div class='app-push' data-push='" . ($devices ? '' : 'none') . "'><p data-push-now>Turning this on needs JavaScript.</p><div class='row'><button type='button' data-push-on hidden>Turn on for this device</button><button type='button' class='ghost' data-push-test hidden>Send one now</button><button type='button' class='ghost' data-push-off hidden>Turn off</button></div></div>"
     . $form('tell', "<fieldset><legend>Tell me when</legend>{$ticks}</fieldset>
 <fieldset class='app-rounds'><legend>And when it is time again for</legend>{$rounds}</fieldset>
 <fieldset><legend>At most, in a day</legend><div class='app-picks'>{$many}</div></fieldset>
@@ -117,7 +118,6 @@ echo "<section class='card app-part' id='tell'><h4>When the game is closed</h4>
 <div class='app-hours'><label>From" . $hours('from', $quiet ? (int)($p['quiet_from'] ?? 22) : 22) . '</label><label>Until' . $hours('to', $quiet ? (int)($p['quiet_to'] ?? 8) : 8) . "</label></div>
 <p class='quiet'>By the clock in <span data-zone>" . e(str_replace('_', ' ', $zone)) . "</span>.<input type='hidden' name='zone' value='" . e($zone) . "' /></p>
 <button>Keep it like this</button><p class='quiet'>These go for every device of yours.</p>");
-$devices = $db->all('SELECT `id`, `name`, `made`, `mark` FROM `v4_push_devices` WHERE `userid` = ? ORDER BY `id`', [$me]);
 if ($devices) {
     $rows = '';
     foreach ($devices as $d) {

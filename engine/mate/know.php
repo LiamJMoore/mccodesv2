@@ -215,6 +215,7 @@ function mate_a_mission(array $x): array
 function mate_a_daily(array $x): array
 {
     $d = once('daily', fn (): array => daily_status($x['id'], (int)$x['ir']['level']));
+    $d['reward'] = daily_worth($x['id'], (int)$x['ir']['level'], $d);
     $what = mate_m($d['reward']['money']) . ($d['reward']['crystals'] > 0 ? ' and ' . mate_n($d['reward']['crystals']) . ' gold' : '');
     if ($d['claimed']) {
         return ['say' => 'Claimed. That is ' . mate_n($d['streak'], 'day') . ' in a row. Tomorrow it is ' . $what . '.', 'mood' => 'pleased', 'pool' => 'good', 'go' => [['daily.php', 'Look at it']], 'then' => ['mission', 'season', 'next']];
@@ -633,7 +634,7 @@ function mate_a_loan(array $x): array
     $l = loan_of($x['id'], $x['now']);
     $max = loan_max((int)$x['ir']['level']);
     if ($l === null) {
-        return ['say' => 'Nothing, to anybody. The loan shark would lend you up to ' . mate_m($max) . '. He would also like to know where you sleep. I would not.', 'go' => [['loanshark.php', 'The loan shark']], 'mood' => 'pleased', 'pool' => 'good', 'then' => ['money', 'invest', 'earn']];
+        return ['say' => 'Nothing, to anybody. ' . (loan_bar($x['ir'], $x['now']) !== null ? 'The loan shark does not know you well enough to lend to you yet. I would leave it that way.' : 'The loan shark would lend you up to ' . mate_m($max) . '. He would also like to know where you sleep. I would not.'), 'go' => [['loanshark.php', 'The loan shark']], 'mood' => 'pleased', 'pool' => 'good', 'then' => ['money', 'invest', 'earn']];
     }
     return ['say' => 'You owe the loan shark ' . mate_m($l['owed']) . '. ' . ($l['overdue'] ? 'It was due ' . talk_ago((int)$l['due'], $x['now']) . '. He has noticed.' : 'It is due <b>' . mate_in((int)$l['due'], $x['now']) . '</b>, and it grows every day.') . (mate_purse($x['ir']) >= $l['owed'] ? ' You have enough to be rid of him today.' : ''),
         'go' => [['loanshark.php', 'Pay him']], 'mood' => $l['overdue'] ? 'cross' : 'thinking', 'pool' => 'warn', 'then' => ['money', 'earn', 'safe']];
@@ -673,7 +674,7 @@ function mate_a_bounty(array $x): array
 
 function mate_a_medal(array $x): array
 {
-    $did = once('mate_progress', fn (): array => progress_all($x['id']));
+    $did = progress_for_medals($x['id'], once('mate_progress', fn (): array => progress_all($x['id'])));
     $have = achievements_earned($x['id']);
     $near = [];
     foreach (MCC_ACHIEVEMENTS as $k => $a) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 /**
  * LMCodes: tenders. The city and its powers want large things done, and ask for sealed offers: a price, a pace and a promise.
  * Any company of the right trade may put one in, alone or with one or two others who share the stake and the profit alike.
+ * Names on one envelope are different people: two accounts that share a device or an address (accounts_shared()) cannot both be on it.
  * The house's own companies (engine/firms/tenders.php) always bid too, so that one player alone has rivals with names.
  *
  * What a client cares about is the same for everybody and changes each quarter (tender_wants). The notice says the second
@@ -27,6 +28,7 @@ const MCC_TENDER_HANDS = 2;                     // tenders a company may stand b
 const MCC_TENDER_PACES = ['fast' => ['Six days', 'Dear to do, and nobody sleeps.', 6, 89, 100], 'usual' => ['Ten days', 'As it is usually done.', 10, 82, 55], 'slow' => ['Two weeks', 'The cheapest way to do anything.', 14, 75, 15]];     // name, words, days, cost in % of the worth, how it scores
 const MCC_TENDER_WEIGHTS = [40, 28, 20, 12];
 const MCC_TENDER_GRADES = [1 => ['Botched', 0.40, -20], 2 => ['Poor', 0.75, -8], 3 => ['Sound', 1.0, 6], 4 => ['Splendid', 1.04, 12]];   // name, share of the rest of the price that is paid, what it does to the client's trust
+const MCC_TENDER_KEYED = 229;                   // the first quarter whose wants cannot be worked out from this file: it begins on 21 January 2027
 const MCC_TENDER_COLD = -2;                     // a house company never comes to the desk in person
 const MCC_TENDER_CLERK = ['tea' => 1.0, 'ask' => 0.0, 'lean' => 4.0];    // cost in % of the worth
 
@@ -58,10 +60,16 @@ function tender_quarter(int $day): int
     return intdiv($day, 91);
 }
 
-/** What a client cares about this quarter: ['order' => the four cares, dearest first, 'word' => the promise they would like]. */
+/**
+ * What a client cares about this quarter: ['order' => the four cares, dearest first, 'word' => the promise they would like].
+ * Worked out with the game's own secret, so that nobody has it by reading this file. A quarter that was already running keeps
+ * what it had: owners had paid the clerk to hear it, and had bids in.
+ */
 function tender_wants(string $client, int $day): array
 {
-    $h = md5("tender|{$client}|" . tender_quarter($day));
+    global $_CONFIG;
+    $what = "tender|{$client}|" . tender_quarter($day);
+    $h = tender_quarter($day) < MCC_TENDER_KEYED ? md5($what) : hash_hmac('md5', $what, (string)($_CONFIG['code'] ?? ''));
     $lean = tender_words()['clients'][$client][5];
     $rank = [];
     foreach (['price', 'speed', 'name', 'word'] as $i => $care) {
@@ -497,6 +505,10 @@ function tender_bid(int $userid, int $firm, int $tender, int $price, string $pac
                 $out = 'You can only share it with companies that belong to other players, one each.';
                 return false;
             }
+            if (accounts_shared([...$owners, (int)$x['owner']]) !== []) {
+                $out = "{$x['name']}: the clerk knows that handwriting. Whoever shares an offer has to be somebody else.";
+                return false;
+            }
             $why = tender_unfit($x, $t, false);
             if ($why !== null) {
                 $out = "{$x['name']}: {$why}";
@@ -591,6 +603,10 @@ function tender_answer(int $userid, int $firm, int $tender, bool $yes): array|st
         }
         if (tender_hands($firm) >= MCC_TENDER_HANDS) {
             $out = 'It has its hands full: two at a time is all.';
+            return false;
+        }
+        if (array_filter(array_keys(accounts_shared(array_column($db->all('SELECT `userid` FROM `v4_tender_sides` WHERE `bid` = ?', [(int)$s['bid']]), 'userid'))), fn (string $pair): bool => in_array((string)$userid, explode('-', $pair), true))) {
+            $out = 'The clerk knows that handwriting. Whoever shares an offer has to be somebody else.';
             return false;
         }
         if ($f['till'] < (int)$s['stake']) {

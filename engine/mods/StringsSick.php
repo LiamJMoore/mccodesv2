@@ -144,7 +144,7 @@ function string_sick_step(array &$s, int $now): int
         return $now;
     }
     foreach ($s['st']['part'] as $c => $part) {
-        if (string_feed($s['st'], (int)$c, -min(25, 2 * (int)$part), $now)) {
+        if (string_feed($s, (int)$c, -min(25, 2 * (int)$part), $now)) {
             return $now;
         }
     }
@@ -188,14 +188,14 @@ function string_sick_town(array &$s, array $k, int $city, array $towns, float $h
     $s['st']['peak'] = max((int)($s['st']['peak'] ?? 0), array_sum(array_column($towns, 1)));
     if ($part >= intdiv($k['most'], 2) && empty($s['st']['beds'][$city]) && count($s['st']['beds'] ?? []) < 4) {
         $s['st']['beds'][$city] = 1;
-        power_note('city', 'sick', string_line('sick_beds', "{$s['id']}/{$city}", ['city' => city_name($city), 'n' => $part]), ['weight' => 2, 'city' => $city, 'amount' => $bed]);
+        string_told($s, fn () => power_note('city', 'sick', string_line('sick_beds', "{$s['id']}/{$city}", ['city' => city_name($city), 'n' => $part]), ['weight' => 2, 'city' => $city, 'amount' => $bed]));
     }
     if ($s['phase'] !== 'spread') {
         return;
     }
     if ($now >= $s['began'] + $k['days'] * 86400) {
         $s['phase'] = 'fading';
-        power_note('city', 'sick', string_line('sick_fades', (string)$s['id'], ['city' => city_name($s['city'])]), ['weight' => 2, 'city' => $s['city']]);
+        string_told($s, fn () => power_note('city', 'sick', string_line('sick_fades', (string)$s['id'], ['city' => city_name($s['city'])]), ['weight' => 2, 'city' => $s['city']]));
         return;
     }
     $can = array_values(array_filter($crowd, fn (int $id): bool => string_sick_can($s['id'], $id, $s['strength'])));
@@ -217,7 +217,7 @@ function string_sick_town(array &$s, array $k, int $city, array $towns, float $h
             if (string_sick_give($s['id'], $to, string_sick_fit($s['id'], $to, array_slice($there, 0, 40), 1), $now) > 0 && empty($s['st']['went'][$to])) {
                 $s['st']['went'][$to] = $now;
                 if (count($s['st']['went']) <= 7) {
-                    power_note('city', 'sick', string_line('sick_spreads', "{$s['id']}/{$to}", ['city' => city_name($to), 'from' => city_name($city)]), ['weight' => 2, 'city' => $to]);
+                    string_told($s, fn () => power_note('city', 'sick', string_line('sick_spreads', "{$s['id']}/{$to}", ['city' => city_name($to), 'from' => city_name($city)]), ['weight' => 2, 'city' => $to]));
                 }
             }
         }

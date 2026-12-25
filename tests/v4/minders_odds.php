@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 /**
  * Thousands of fights against somebody with a guard (engine/mods/Minders.php), and the same fights without. No database: the rules are
  * the game's own, fight_round() and minder_worth().

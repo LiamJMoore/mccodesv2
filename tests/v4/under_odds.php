@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 /**
  * What the Underground pays, played sensibly: the same code the game runs, thousands of trips, no database.
  *     php tests/v4/under_odds.php [trips]        run by tests/v4/under.py, which checks the figures it prints

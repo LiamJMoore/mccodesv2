@@ -34,7 +34,7 @@ function forum_posted(int $id = 0): array|string
     global $db;
     $name = in_str('name', 100, '', $_POST);
     $desc = strip_tags(in_str('desc', 255, '', $_POST));
-    if (!preg_match("/^[a-z0-9_]+([\\s]{1}[a-z0-9_]|[a-z0-9_])+$/i", $name) || $desc === '') {
+    if (!preg_match(MCC_NAME_RULE, $name) || $desc === '') {
         return 'Give a name of letters, digits and single spaces, and a description.';
     }
     if ((int)$db->value('SELECT COUNT(*) FROM `forum_forums` WHERE `ff_name` = ? AND `ff_id` != ?', [$name, $id]) > 0) {

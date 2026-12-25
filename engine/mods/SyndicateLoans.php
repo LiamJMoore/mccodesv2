@@ -185,7 +185,6 @@ function debt_answer(int $gang, int $by, int $id, bool $yes): array
         if ($t['open'] !== 1 || $out + $sum > $t['total']) {
             gang_refuse($t['open'] !== 1 ? 'The gang does not lend money any more.' : 'That would put more on loan than the president allows. ' . money_formatter(max(0, $t['total'] - $out)) . ' is left.');
         }
-        gang_check_room((int)$people[$who]['money'], $sum, 'They');
         gang_spend($gang, $by, $powers, $sum, 0);
         vault_why('loan', $by, $who);
         if (!vault_take($gang, $sum)) {

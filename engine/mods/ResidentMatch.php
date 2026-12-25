@@ -144,7 +144,7 @@ function resident_matches(array $me): array
 }
 
 /**
- * Players of about this level who have been in lately, for the same list: those who could be started on first, then the nearest. Nobody who has blocked this player or been blocked.
+ * Players of about this level who have been in lately, for the same list: those who could be started on first, then the nearest. Nobody whom real_shown_sql() leaves out.
  * 'no' is why they are left alone for now, as words, or null; 'here' and the city are only told of whoever the search would tell it of. One query, and one more for whoever may be at war with them.
  */
 function match_players(array $me): array
@@ -158,8 +158,8 @@ function match_players(array $me): array
             ' . seek_unseen_sql('u', $now) . ' OR ' . seek_away_sql('u', $now) . " AS `unknown`, EXISTS (SELECT 1 FROM `v4_peace` AS `p` WHERE {$two('p')} AND `p`.`state` = 'on') OR EXISTS (SELECT 1 FROM `v4_dirt_truces` AS `t` WHERE {$two('t')}) AS `truce`
         FROM `users` AS `u` LEFT JOIN `v4_fair` AS `f` ON `f`.`userid` = `u`.`userid` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location`
         WHERE `u`.`user_level` <> 0 AND `u`.`laston` > ? AND `u`.`userid` <> ? AND `u`.`level` BETWEEN ? AND ?
-            AND NOT EXISTS (SELECT 1 FROM `blacklist` AS `b` WHERE (`b`.`bl_ADDER` = ? AND `b`.`bl_ADDED` = `u`.`userid`) OR (`b`.`bl_ADDER` = `u`.`userid` AND `b`.`bl_ADDED` = ?))
-        ORDER BY ABS(CAST(`u`.`level` AS SIGNED) - {$level}), `u`.`laston` DESC, `u`.`userid` LIMIT 12", [$now - MCC_MATCH_PLAYERS[1] * 86400, $id, max(1, $level - $near), $level + $near, $id, $id]);
+            AND " . real_shown_sql('u', $id) . "
+        ORDER BY ABS(CAST(`u`.`level` AS SIGNED) - {$level}), `u`.`laston` DESC, `u`.`userid` LIMIT 12", [$now - MCC_MATCH_PLAYERS[1] * 86400, $id, max(1, $level - $near), $level + $near]);
     foreach ($rows as &$r) {
         $known = (int)$r['unknown'] === 0;
         $r['here'] = $known && (int)$r['location'] === (int)$me['location'];

@@ -78,6 +78,9 @@ function staff_roles_change(callable $work): ?string
     }
 }
 
+/** How old an account has to be before a rank with a daily limit may give it a role that gives things away. */
+const MCC_STAFF_GIVER_DAYS = 30;
+
 /** Give somebody a role, with a trial if $days is not 0, and take their other ones away if $instead. Null when done, or why not. Rights are checked here. */
 function staff_give_role(array $target, int $role, int $days = 0, bool $instead = false): ?string
 {
@@ -96,6 +99,10 @@ function staff_give_role(array $target, int $role, int $days = 0, bool $instead 
     }
     if (!staff_may_touch($id)) {
         return 'That player stands level with you or higher.';
+    }
+    // a daily limit counts for one person, so a rank that has one does not hand another day's worth to an account made for it
+    if (staff_limited() !== '' && staff_role_gives(array_fill_keys($rank['may'], 1), $rank) && (int)$db->value('SELECT `signedup` FROM `users` WHERE `userid` = ?', [$id], 0) > time() - MCC_STAFF_GIVER_DAYS * 86400) {
+        return 'That account is younger than ' . MCC_STAFF_GIVER_DAYS . ' days, and this role can give things away. Choose another role, or ask an administrator.';
     }
     $why = staff_roles_change(function () use ($db, $id, $target, $role, $rank, $ranks, $days, $instead, $userid): ?string {
         $has = array_map(intval(...), array_column($db->all('SELECT `staff_role` FROM `users_roles` WHERE `userid` = ? AND `staff_role` > 0', [$id]), 'staff_role'));

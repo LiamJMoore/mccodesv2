@@ -411,8 +411,9 @@ function tables_cup_round(array $t): void
     $day = $won[1] === 'u' ? (string)$db->value('SELECT `day` FROM `v4_table_entries` WHERE `cup` = ? AND `userid` = ?', [$t['cup'], $won[2]]) : '';
     $alive[] = [$won[1], $won[2], $day];
     $db->exec('UPDATE `v4_table_cups` SET `alive` = ? WHERE `cup` = ?', [tables_pack($alive), $t['cup']]);
-    // this table is only marked closed when the caller saves it, so it does not count itself
-    if ($db->value("SELECT 1 FROM `v4_tables` WHERE `cup` = ? AND `room` = 'final' AND `status` = 'open' AND `id` <> ? LIMIT 1", [$t['cup'], $t['id']]) === null) {
+    // this table is only marked closed when the caller saves it, so it does not count itself. Another that is ending at this moment
+    // is waited for: an ordinary look would call it open, it would say the same of us, and nobody would lay the next round
+    if ($db->value("SELECT 1 FROM `v4_tables` WHERE `cup` = ? AND `room` = 'final' AND `status` = 'open' AND `id` <> ? LIMIT 1 FOR UPDATE", [$t['cup'], $t['id']]) === null) {
         tables_cup_lay($t['cup'], (int)$row['round'] + 1, $alive);
     }
 }

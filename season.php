@@ -90,7 +90,7 @@ $each = ['crimes' => 'A crime that comes off', 'gym' => 'A gym session', 'shop_b
 foreach (['' => array_filter($fares, fn (string $k): bool => counter_level($k) <= (int)$ir['level'], ARRAY_FILTER_USE_KEY), 'Later on' => array_filter($fares, fn (string $k): bool => counter_level($k) > (int)$ir['level'], ARRAY_FILTER_USE_KEY)] as $head => $list) {
     echo ($head === '' || $list === [] ? '' : "<h5>{$head}</h5>") . ($list === [] ? '' : "<ul class='fares" . ($head === '' ? '' : ' later') . "'>");
     foreach ($list as $stat => $points) {
-        echo "<li><b>{$points}</b> <span>" . ($each[$stat] ?? e(MCC_PROGRESS[$stat])) . ($stat === 'gym' ? ', up to ' . MCC_SEASON_GYM_DAILY_CAP . ' a day' : '') . ($head === '' ? '' : ' <small>from level ' . counter_level($stat) . '</small>') . '</span></li>';
+        echo "<li><b>{$points}</b> <span>" . ($each[$stat] ?? e(MCC_PROGRESS[$stat])) . (($most = $stat === 'gym' ? MCC_SEASON_GYM_DAILY_CAP : $points * (MCC_PROGRESS_DAY[$stat] ?? 0)) > 0 ? ', up to ' . $most . ' a day' : '') . ($head === '' ? '' : ' <small>from level ' . counter_level($stat) . '</small>') . '</span></li>';
     }
     echo $list === [] ? '' : '</ul>';
 }

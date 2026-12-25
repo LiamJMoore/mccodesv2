@@ -16,7 +16,6 @@ declare(strict_types=1);
 const MCC_STOCK_TICK = 900;                 // seconds between price moves
 const MCC_STOCK_FEE_PERMILLE = 15;          // 1.5% of every trade, each way; it leaves the game
 const MCC_STOCK_DEAL = 2000000000;          // most shares in one deal or one order: what the order book has room to write down
-const MCC_STOCK_PURSE = 2147483647;         // what a money column holds: more would be cut off, and lost
 const MCC_STOCK_CATCHUP = 672;              // if nobody has been on for a while, replay at most this many ticks (a week)
 const MCC_STOCK_KEEP = 7 * 86400;           // price history kept move by move; the days after that (v4_share_days)...
 const MCC_STOCK_KEEP_DAYS = 400;            // ...for this many
@@ -177,10 +176,6 @@ function stock_sell(int $userid, int $stock_id, int $shares): array|string
         $part = (int)round((int)$h['cost'] * $shares / (int)$h['shares']);      // what those shares cost to buy
         $value = (int)$s['price'] * $shares;
         $fee = stock_fee($value);
-        if ((int)$db->value('SELECT `money` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid], 0) + $value - $fee > MCC_STOCK_PURSE) {
-            $out = 'That is more than your pocket holds: ' . money_formatter(MCC_STOCK_PURSE) . ' is the most. Sell fewer, or put some money away first.';
-            return false;
-        }
         $big = share_big((int)$db->value('SELECT `level` FROM `users` WHERE `userid` = ?', [$userid], 1));
         if ($db->exec('UPDATE `v3_stock_holdings` SET `shares` = `shares` - ?, `cost` = `cost` - ?, `made` = `made` + ?, `big_since` = IF(`shares` >= ?, `big_since`, 0) WHERE `userid` = ? AND `stock` = ? AND `shares` >= ?',
                 [$shares, $part, $value - $fee - $part, $big, $userid, $stock_id, $shares]) !== 1) {

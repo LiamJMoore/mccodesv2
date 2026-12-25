@@ -218,7 +218,7 @@ function table_fx(int $gang, string $fx, array $t, array $h, int $share = 100): 
             if ($m[1] === 'v') {
                 $vault = (int)$db->value('SELECT `gangMONEY` FROM `gangs` WHERE `gangID` = ?', [$gang], 0);
                 $sum = table_round(abs($n) * (int)$t['day'] / 100 * ($n > 0 ? $share / 100 * (1 + .04 * (int)$h['books_mood']) : 1));        // a bookkeeper who thinks well of you finds more in the same figures
-                $sum = $n > 0 ? min($sum, max(0, MCC_GANG_MAX - $vault)) : min($sum, intdiv($vault * MCC_GTABLE_LOSS_MOST, 100));
+                $sum = $n > 0 ? $sum : min($sum, intdiv($vault * MCC_GTABLE_LOSS_MOST, 100));
                 if ($sum > 0) {
                     vault_why('house');
                     $n > 0 ? vault_give($gang, $sum) : vault_take($gang, $sum);

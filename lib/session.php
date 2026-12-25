@@ -58,7 +58,7 @@ function mcc_login_table($db): void
 function mcc_login_try($db, string $ip): int
 {
     mcc_login_table($db);
-    $ip = substr($ip, 0, 45);
+    $ip = substr(mcc_address($ip), 0, 45);
     $since = time() - MCC_LOGIN_WINDOW;
     $db->run('DELETE FROM `login_attempts` WHERE `at` < ?', [$since]);
     $try = $db->insert('login_attempts', ['ip' => $ip, 'at' => time()]);

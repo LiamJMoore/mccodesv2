@@ -83,7 +83,7 @@ if ($m['n'] < MCC_CATCH_PLAYERS || $m['level'] < MCC_CATCH_FROM) {
 }
 echo "</section><details id='l-points'><summary>What earns points</summary><ul class='worth'>";
 foreach (MCC_LADDER_POINTS as $stat => $n) {
-    echo '<li><b>' . $n . '</b> ' . e(MCC_PROGRESS[$stat]) . (counter_level($stat) > $level ? ' <small>from level ' . counter_level($stat) . '</small>' : '') . '</li>';
+    echo '<li><b>' . $n . '</b> ' . e(MCC_PROGRESS[$stat]) . (isset(MCC_PROGRESS_DAY[$stat]) ? ', up to ' . $n * MCC_PROGRESS_DAY[$stat] . ' a day' : '') . (counter_level($stat) > $level ? ' <small>from level ' . counter_level($stat) . '</small>' : '') . '</li>';
 }
 echo '</ul><p class="quiet">For each one. A place is worth nothing but the place, and the week, if you win it, your name on the roll.</p></details>';
 $h->endpage();

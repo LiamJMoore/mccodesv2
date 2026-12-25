@@ -70,15 +70,19 @@ function api_key_make(int $userid, string $name, array $scopes): array
     }
     $key = bin2hex(random_bytes(20));
     $id = 0;
-    $ok = $db->attempt(function () use ($db, $userid, $name, $scopes, $key, &$id): bool {
+    $over = false;
+    $ok = $db->attempt(function () use ($db, $userid, $name, $scopes, $key, &$id, &$over): bool {
         $db->value('SELECT `userid` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
+        if ($over = !door_still_in()) {              // the password was changed while this waited: that ended every key
+            return false;
+        }
         if ((int)$db->value('SELECT COUNT(*) FROM `v4_api_keys` WHERE `userid` = ?', [$userid]) >= MCC_API_KEYS) {
             return false;
         }
         $id = $db->insert('v4_api_keys', ['userid' => $userid, 'name' => $name, 'key_hash' => hash('sha256', $key), 'scopes' => implode(',', $scopes), 'created' => time()]);
         return true;
     });
-    return $ok ? ['id' => $id, 'key' => $key] : ['why' => 'You have ' . MCC_API_KEYS . ' keys already. Take one back first.'];
+    return $ok ? ['id' => $id, 'key' => $key] : ['why' => $over ? 'You have been logged out. Log in again.' : 'You have ' . MCC_API_KEYS . ' keys already. Take one back first.'];
 }
 
 /** A player's keys, newest first: [['id', 'name' (print with text_show()), 'scopes' => [...], 'created', 'last_used', 'calls'], ...]. */

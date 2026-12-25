@@ -9,6 +9,8 @@ const MCC_BAIL_PER_LEVEL = 2000;
 const MCC_BUST_ENERGY = 10;
 /** Residents whose bust teaches a player anything in a day: they are always in there, and each of these is worth a player's own level at most. */
 const MCC_BUST_RESIDENTS = 3;
+/** And players: each teaches what they always did, but not without end, and nobody learns from letting themselves out by another name. */
+const MCC_BUST_PLAYERS = 5;
 /** From this chance on a bust is worth recommending; and under the second a resident is not worth the guard's trouble, and there is no button for it. */
 const MCC_BUST_FAIR = [40, 5];
 /** Residents in the cells for company, when there is nobody this player could get out. */
@@ -100,10 +102,12 @@ function jail_bust(int $userid, int $who): string
             $learned = $level * 5;
             if ((int)$r['user_level'] === 0) {
                 $learned = perk_use($userid, 'bust_resident', MCC_BUST_RESIDENTS) ? min($level, max(1, (int)$now['level'])) * 5 : 0;
+            } elseif (!nw_strangers($userid, $who) || !perk_use($userid, 'bust_player', MCC_BUST_PLAYERS)) {
+                $learned = 0;
             }
             $db->exec('UPDATE `users` SET `crimexp` = `crimexp` + ? WHERE `userid` = ?', [$learned, $userid]);
             event_add($who, "{$me} busted you out of jail.");
-            return play_outcome('win', "You successfully busted {$name} out of jail", $learned > 0 ? 'Crime EXP up by ' . $learned . '.' : 'They will remember it. You have learned all that residents can teach you today.', ['energy' => -MCC_BUST_ENERGY]);
+            return play_outcome('win', "You successfully busted {$name} out of jail", $learned > 0 ? 'Crime EXP up by ' . $learned . '.' : 'They will remember it. ' . ((int)$r['user_level'] === 0 ? 'You have learned all that residents can teach you today.' : 'You learned nothing new from it.'), ['energy' => -MCC_BUST_ENERGY]);
         }
         $time = arrest_first($userid, min($level * $level, 100));
         $db->exec('UPDATE `users` SET `jail` = ?, `jail_reason` = ? WHERE `userid` = ?', [$time, "Caught trying to bust out {$r['username']}", $userid]);

@@ -45,6 +45,12 @@ function member_tier(int $userid): int
     return $days > 0 ? max(1, min(count(MCC_TIERS), (int)(perks_of($userid)['member'] ?? 1))) : 0;
 }
 
+/** Days of one tier counted in another, at what they are worth: never less than one. */
+function member_change(int $days, int $from, int $to): int
+{
+    return $from === $to ? $days : max(1, (int)round($days * MCC_TIERS[$from]['worth'] / MCC_TIERS[$to]['worth']));
+}
+
 /**
  * What adding days would come to: ['tier', 'days' => the total then, 'added', 'changed' => days already held, counted in
  * the new tier]. The higher tier always wins and the other days are changed at what they are worth, so nothing is lost.
@@ -54,10 +60,9 @@ function member_would(int $tier_now, int $days_now, int $tier, int $days): array
     if ($days_now <= 0) {
         return ['tier' => $tier, 'days' => $days, 'added' => $days, 'changed' => 0];
     }
-    $w = fn (int $t): int => MCC_TIERS[$t]['worth'];
     $top = max($tier_now, $tier);
-    $held = $tier_now === $top ? $days_now : max(1, (int)round($days_now * $w($tier_now) / $w($top)));
-    $more = $tier === $top ? $days : max(1, (int)round($days * $w($tier) / $w($top)));
+    $held = member_change($days_now, $tier_now, $top);
+    $more = member_change($days, $tier, $top);
     return ['tier' => $top, 'days' => $held + $more, 'added' => $more, 'changed' => $held];
 }
 
@@ -67,7 +72,11 @@ function member_add(int $userid, int $tier, int $days): int
     global $db;
     $GLOBALS['mcc_perks_stale'][$userid] = true;
     $now = (int)$db->value('SELECT `donatordays` FROM `users` WHERE `userid` = ?', [$userid], 0);
-    $r = member_would(member_tier($userid), $now, $tier, $days);
+    $was = member_tier($userid);
+    $r = member_would($was, $now, $tier, $days);
+    if ($r['tier'] > $was) {
+        store_days_moved($userid, $was, $now, $r['tier'], $r['changed']);
+    }
     $db->run('UPDATE `users` SET `donatordays` = ? WHERE `userid` = ?', [$r['days'], $userid]);
     perk_set($userid, 'member', (string)$r['tier']);
     unset($GLOBALS['mcc_tier'][$userid]);
@@ -134,9 +143,10 @@ function member_stop(int $userid, string $sub, bool $stop): ?string
 function pass_item(): int
 {
     global $db;
+    static $sure = 0;                      // looked up once: a plain read inside a transaction would come before its locks
     $id = (int)store_opt('pass_item');
-    if ($id > 0 && $db->value('SELECT `itmid` FROM `items` WHERE `itmid` = ?', [$id]) !== null) {
-        return $id;
+    if ($id > 0 && ($id === $sure || $db->value('SELECT `itmid` FROM `items` WHERE `itmid` = ?', [$id]) !== null)) {
+        return $sure = $id;
     }
     // asked for before any transaction starts (store_credit, code_redeem), so two at once cannot each make one
     if ((int)$db->value("SELECT GET_LOCK(CONCAT('mcc_register', '_', LEFT(MD5(DATABASE()), 16)), 10)") !== 1) {

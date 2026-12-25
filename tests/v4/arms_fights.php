@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 /**
  * Thousands of fights with pieces from the gunsmith (engine/mods/Arms.php) against the same things off the stack. No
  * database: the rules are the game's own, fight_round() and arms_kit().

@@ -26,10 +26,18 @@ if (staff_sent('staff_contests', $said)) {
         $typed = ['name' => in_str('name', 60, '', $_POST), 'words' => in_str('words', 400, '', $_POST), 'stat' => in_choice('stat', array_keys(MCC_PROGRESS), '', $_POST), 'starts' => in_str('starts', 20, '', $_POST), 'ends' => in_str('ends', 20, '', $_POST), 'prizes' => $prizes,
             'kind' => in_choice('kind', array_keys(MCC_CONTEST_KINDS), 'one', $_POST), 'mark' => in_int('mark', 0, $_POST), 'mark_cap' => in_int('mark_cap', 0, $_POST),
             'mark_prize' => ['money' => in_int('mark_money', 0, $_POST), 'crystals' => in_int('mark_crystals', 0, $_POST), 'item' => in_int('mark_item', 0, $_POST), 'qty' => in_int('mark_qty', 0, $_POST)]];
-        $made  = contest_make($typed['name'], $typed['words'], $typed['stat'], $typed['starts'] === '' ? time() : contest_when($typed['starts']), contest_when($typed['ends']), $prizes, (int)$userid, null, $typed);
+        $made  = staff_prizes($typed, fn (): int|string => contest_make($typed['name'], $typed['words'], $typed['stat'], $typed['starts'] === '' ? time() : contest_when($typed['starts']), contest_when($typed['ends']), $prizes, (int)$userid, null, $typed));
     } elseif ($do === 'again') {
         // one of the ready ones, or one there has been, as it is: now, or on Friday evening
-        $made = contest_again(in_str('from', 12, '', $_POST), (int)$userid, (int)in_choice('hours', array_map('strval', array_keys(MCC_CONTEST_DAYS)), '0', $_POST), in_choice('when', ['now', 'friday'], 'now', $_POST) === 'friday' ? contest_friday() : 0);
+        $from = in_str('from', 12, '', $_POST);
+        $make = fn (): int|string => contest_again($from, (int)$userid, (int)in_choice('hours', array_map('strval', array_keys(MCC_CONTEST_DAYS)), '0', $_POST), in_choice('when', ['now', 'friday'], 'now', $_POST) === 'friday' ? contest_friday() : 0);
+        // unless one that counts the same was called off after its mark had paid somebody, and would still be on: that is paying twice
+        $twice = isset(MCC_CONTEST_READY[$from]) && $db->value("SELECT 1 FROM `v4_contests` WHERE `status` = 'cancelled' AND `mark_paid` > 0 AND `stat` = ? AND `ends` > ? LIMIT 1", [MCC_CONTEST_READY[$from]['stat'], time()]) !== null;
+        // or unless it is to be over sooner than it was made for: the prizes of five days are not for one night
+        $hours = (int)in_choice('hours', array_map('strval', array_keys(MCC_CONTEST_DAYS)), '0', $_POST);
+        $short = $hours > 0 && $hours < (MCC_CONTEST_READY[$from]['hours'] ?? 0);
+        $was  = isset(MCC_CONTEST_READY[$from]) && !$twice && !$short ? null : contest_pattern($from);
+        $made = $was === null ? $make() : staff_prizes($was, $make);         // what the game came with is for every rank that runs contests
     }
     if (isset($made)) {
         if (is_int($made)) {

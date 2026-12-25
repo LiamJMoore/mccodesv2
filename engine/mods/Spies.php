@@ -326,7 +326,8 @@ function spy_recall(int $gang, int $by, int $id): array
     $r = $db->row("SELECT * FROM `v4_spies` WHERE `id` = ? AND `home` = ? AND `role` <> 'plain' AND `handler` > 0 AND `state` <> 'over'", [$id, $gang]);
     if ($r === null || ($r['state'] !== 'asked' && ($r = spy_sync($r)) === null)) {
         spy_refunds();
-        return $over;
+        $may = gang_act($gang, $by, 'war', fn (): array => []);            // whoever may not ask hears that, and never whether there was somebody to ask about
+        return $may['ok'] ? $over : $may;
     }
     [$who, $target] = [(int)$r['userid'], (int)$r['target']];
     $out = gang_act($gang, $by, 'war', function (array $g, array $people, array $gangs) use ($db, $by, $id, $r, $who, $target): array {
@@ -558,7 +559,8 @@ function spy_place(array $m, array $me): bool
         return false;
     }
     $g = $db->row('SELECT * FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$home]);
-    if ($g === null || (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `gang` = ?', [$home]) >= (int)$g['gangCAPACITY'] || $db->exec('UPDATE `v4_spies` SET `back` = 1 WHERE `id` = ? AND `back` = 0', [(int)$m['id']]) !== 1) {
+    // a locking read: whoever came in while we waited for the gang is counted, however early this transaction first looked at anything
+    if ($g === null || (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `gang` = ? LOCK IN SHARE MODE', [$home]) >= (int)$g['gangCAPACITY'] || $db->exec('UPDATE `v4_spies` SET `back` = 1 WHERE `id` = ? AND `back` = 0', [(int)$m['id']]) !== 1) {
         return false;
     }
     $userid = (int)$m['userid'];

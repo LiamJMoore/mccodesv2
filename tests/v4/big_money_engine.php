@@ -504,7 +504,7 @@ echo "\n# one of the family\n";
 $same = fn (int $u, array $o): bool => accounts_shares($u, $o);
 $db->exec('DELETE FROM `v4_marks`');
 $db->exec('DELETE FROM `v4_household_members`');
-$ip = fn (int $u, string $a, string $b): mixed => $db->exec('UPDATE `users` SET `lastip` = ?, `lastip_login` = ? WHERE `userid` = ?', [$a, $b, $u]);
+$ip = fn (int $u, string $a, string $b): mixed => $db->exec('UPDATE `users` SET `lastip` = ?, `lastip_login` = ?, `last_login` = UNIX_TIMESTAMP() WHERE `userid` = ?', [$a, $b, $u]);
 $ip(2, '10.1.0.2', '10.1.0.9');
 $ip(3, '10.1.0.3', '10.1.0.9');
 $ip(4, '10.1.0.4', '127.0.0.1');
@@ -515,7 +515,7 @@ $db->run("INSERT INTO `v4_marks` (`mark`, `userid`, `first_at`, `last_at`) VALUE
 check($same(2, [3]) && !$same(2, [4]), 'a computer is a computer, household or not, unless it was long ago');
 $db->exec('DELETE FROM `v4_marks`');
 $db->exec('DELETE FROM `v4_household_members`');
-$db->exec("UPDATE `users` SET `lastip` = '10.1.0.9' WHERE `user_level` = 0 ORDER BY `userid` LIMIT 15");
+$db->exec("UPDATE `users` SET `lastip` = '10.1.0.9', `lasthome` = '10.1.0.9', `level` = GREATEST(`level`, 5), `laston` = UNIX_TIMESTAMP() WHERE `user_level` = 0 ORDER BY `userid` LIMIT 15");
 check(!$same(2, [3, 4]), 'and an address that a crowd has says nothing');
 foreach ([2, 3, 4] as $u) {
     $ip($u, "10.0.0.{$u}", "10.0.0.{$u}");

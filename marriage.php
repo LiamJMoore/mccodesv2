@@ -7,6 +7,7 @@ global $db, $ir, $userid, $h;
 require_once('globals.php');
 $said = '';
 $wedding = false;
+marriage_tidy($userid);
 $plain = fn (string $why): string => e(html_entity_decode($why, ENT_QUOTES, 'ISO-8859-1'));
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $do = in_choice('do', ['propose', 'withdraw', 'accept', 'decline', 'deposit', 'draw', 'movein', 'moveout', 'divorce'], '', $_POST);

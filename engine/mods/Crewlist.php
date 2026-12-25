@@ -233,7 +233,7 @@ function crew_known(array $gangs): array
             $out[$g]['say'][] = [44 + min(30, 2 * $n), $n === 1 ? 'Pulled off a big job together.' : "Pulled off {$n} big jobs together."];
         } elseif ($r['k'] === 'room' && isset(MCC_HQ_ROOMS[$r['what']]) && $n > ($room[$g][0] ?? 0)) {
             $room[$g] = [$n, strtolower(MCC_HQ_ROOMS[$r['what']][0])];
-        } elseif ($r['k'] === 'did' && isset(MCC_GANG_DEEDS[$r['what']]) && !in_array($r['what'], ['vault', 'goods', 'armoury', 'daily'], true)) {          // what is in the vault is their own business
+        } elseif ($r['k'] === 'did' && isset(MCC_GANG_DEEDS[$r['what']]) && !in_array($r['what'], MCC_GANG_IDLE, true)) {          // what is in the vault is their own business
             $points = $n / MCC_GANG_DEEDS[$r['what']][0];
             if ($points > ($did[$g][0] ?? 9)) {
                 $did[$g] = [$points, number_format($n) . ' ' . MCC_GANG_DEEDS[$r['what']][$n === 1 ? 2 : 3]];
