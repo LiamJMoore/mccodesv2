@@ -126,7 +126,7 @@ function resident_gangs_form(int $here): void
         if ((int)$g['n'] >= (int)$g['size'] || random_int(1, 4) !== 1) {
             continue;
         }
-        $id = resident_gang_pool(['cityid' => $g['city'], 'cityminlevel' => (int)$g['cityminlevel']], (int)$g['level'], 1)[0] ?? 0;
+        $id = great_recruit((int)$g['gang'], (int)$g['cityminlevel']) ?: resident_gang_pool(['cityid' => $g['city'], 'cityminlevel' => (int)$g['cityminlevel']], (int)$g['level'], 1)[0] ?? 0;
         if ($id === 0) {
             continue;
         }

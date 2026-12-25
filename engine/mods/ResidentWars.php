@@ -43,7 +43,7 @@ function resident_wars(): int
     return (int)$db->value('SELECT COUNT(*) FROM `gangwars` AS `w` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `w`.`warDECLARER` INNER JOIN `v4_resident_gangs` AS `y` ON `y`.`gang` = `w`.`warDECLARED`', [], 0);
 }
 
-/** Pick somebody to be at war with: another gang of residents near their own strength, mostly. Never two wars at once, and never a stake. */
+/** Pick somebody to be at war with: another gang of residents near their own strength, mostly; not one led by a house they are kin to, and sooner one led by a house they have a feud with. Never two wars at once, and never a stake. */
 function resident_gang_feud(int $g, int $id): bool
 {
     global $db;
@@ -54,19 +54,21 @@ function resident_gang_feud(int $g, int $id): bool
     }
     $free = 'NOT EXISTS (SELECT 1 FROM `gangwars` AS `w` WHERE `w`.`warDECLARER` = `g`.`gangID` OR `w`.`warDECLARED` = `g`.`gangID`)';
     $on = $theirs = [];
+    $kin = great_gangs($g);                              // engine/mods/ResidentHouses.php
     if (random_int(1, 3) === 1) {                        // a players' gang that can look after itself
         $on = array_column($db->all("SELECT `g`.`gangID` FROM `gangs` AS `g` WHERE `g`.`gangRESPECT` >= ? AND {$free} AND NOT EXISTS (SELECT 1 FROM `v4_resident_gangs` AS `x` WHERE `x`.`gang` = `g`.`gangID`) AND NOT " . MCC_RESIDENT_WAR_LATELY . '
             AND (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID` AND `u`.`laston` > ? AND `u`.`level` >= ?) >= 3 ORDER BY RAND() LIMIT 8', [MCC_RESIDENT_FEUD_RESPECT, resident_war_since(), time() - 2 * 86400, MCC_RESIDENT_FAIR_LEVEL]), 'gangID');
     }
     if (resident_wars() < MCC_RESIDENT_WARS) {
         $theirs = array_column($db->all("SELECT `g`.`gangID` FROM `gangs` AS `g` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` WHERE `g`.`gangID` <> ? AND `g`.`gangRESPECT` >= ? AND {$free} ORDER BY RAND()", [$g, MCC_RESIDENT_WAR_FIT]), 'gangID');
+        $theirs = array_values(array_filter($theirs, fn (string|int $o): bool => !in_array($kin[(int)$o] ?? '', ['own', 'kin'], true)));
     } elseif (!$on) {
         $next(time() + random_int(6 * 3600, 2 * 86400));  // enough going on: they wait for one to be over
         return false;
     }
     $all = array_map('intval', [...$on, ...$theirs]);
     $bars = $all ? war_bars($g, $all) : [];
-    $far = fn (string|int $o): float => isset($bars[(int)$o]) ? abs(log($bars[(int)$o]['strength'] / $bars[(int)$o]['mine'])) + random_int(0, 40) / 100 : INF;
+    $far = fn (string|int $o): float => isset($bars[(int)$o]) ? abs(log($bars[(int)$o]['strength'] / $bars[(int)$o]['mine'])) + random_int(0, 40) / 100 - (($kin[(int)$o] ?? '') === 'feud' ? 0.4 : 0) : INF;
     $by = array_combine($theirs, array_map($far, $theirs));
     asort($by);
     foreach ([...$on, ...array_keys($by)] as $o) {       // the first of them it would be fair to start on
