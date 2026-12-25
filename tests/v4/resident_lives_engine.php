@@ -78,6 +78,15 @@ check(life_last('Ada Alder (resident)') === 'Alder' && life_last("Ann O'Dell (re
 foreach (['is closing Smith and Daughter, and leaving the trade to others' => 'closed Smith and Daughter, and left the trade to others', 'opened The Long Pan, a garage, and is looking for people' => 'opened The Long Pan, a garage', 'is wanted on every street in the city' => 'was wanted on every street in the city'] as $new => $old) {
     check(life_past($new) === $old, "\"{$old}\"", life_past($new));
 }
+$odd = [];
+foreach (['out', 'petition', 'survives'] as $kind) {
+    foreach (hall_stump()[$kind] as $line) {
+        $said_so = life_past(trim(strtr($line, ['{who}' => '', '{city}' => 'Old Quay'])));
+        preg_match('/^(is|has|been|given|gone|says)\b/', $said_so) ? $odd[] = $said_so : null;
+    }
+}
+check(!$odd, 'whatever is said of a Don reads as something that happened', $odd);
+check(life_past('is ' . MCC_DONS_HEAD . ' no longer. Ada Vale (resident) is out in Old Quay.') === 'stopped being ' . MCC_DONS_HEAD, 'and a line of a life does not speak of its owner by name');
 check(life_past('and Bert Birchall (resident) have a feud on. 5 fights so far') === 'fell out with Bert Birchall for good' && life_past('has beaten Bert (resident) for the third time running. It stands at 3 to 1') === 'beat Bert for the third time running. It stood at 3 to 1', 'news is told as something that happened', life_past('has beaten Bert (resident) for the third time running. It stands at 3 to 1'));
 for ($n = 0; $n < 30; $n++) {
     life_note($olga, $n === 3 ? 'wed' : 'want', "line {$n}");
@@ -328,8 +337,14 @@ check(life_retire() === 0 && $one('SELECT `gangPRESIDENT` FROM `gangs` WHERE `ga
 $db->exec("UPDATE `v4_firms` SET `kind` = 'stand' WHERE `id` = ?", [$firm]);
 $db->exec('DELETE FROM `v4_firm_staff` WHERE `userid` = 2');
 $db->exec('UPDATE `v4_residents` SET `home` = 2 WHERE `userid` = ?', [$heir]);
+foreach ([$ada => 700000, $heir => 20000] as $id => $sum) {
+    resident_means_keep(['userid' => $id, 'saved' => $sum, 'worth' => $sum, 'at' => time(), 'next' => time() + 12 * 86400, 'opened' => 0, 'failed' => 0]);
+}
 check(life_retire() === $ada && (int)$row($ada)['state'] === 2 && (int)$life($ada)['gone'] > 0 && (int)$life($ada)['house'] === $A, 'after all these years she hangs up her coat, and her picture stays on the wall');
 check($one('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?', [$gang]) === $heir && $one('SELECT `gang` FROM `users` WHERE `userid` = ?', [$heir]) === $gang && $one('SELECT `owner` FROM `v4_firms` WHERE `id` = ?', [$firm]) === $heir && $one("SELECT COUNT(*) FROM `v4_firms` WHERE `id` = ? AND `state` <> 'closed'", [$firm]) === 1 && (int)$row($heir)['home'] === 1, 'the gang and the company are the heir\'s, as they stood, and they live where the gang does');
+$has = resident_means($heir, (int)$user($heir)['level']);
+check(abs($has['saved'] - 720000) < 5000 && $one('SELECT COUNT(*) FROM `v4_resident_means` WHERE `userid` = ?', [$ada]) === 0, 'with what she had put by, once', $has);
+check($has['next'] < time() + 2 * 86400, 'and is in to see to the place the next day', $has['next'] - time());
 check(str_contains($said($heir), 'was left') && str_contains($said($heir), 'by Ada Alder') && str_contains($said($ada), 'hung up their coat'), 'and both lives say so', [$said($ada), $said($heir)]);
 check($one('SELECT SUM(`money`) FROM `users` WHERE `user_level` > 0') === $rich, 'no player is a cent better off for it');
 great_turn($A);
@@ -430,6 +445,22 @@ $db->exec("DELETE FROM `v4_great_ties` WHERE `kind` = 'kin'");
 $was = $said($tom);
 lives_hall($m);
 check($said($tom) === $was, 'and all of it once');
+$fame = (int)$house($D)['fame'];
+life_heard('firm', $tom, 'closed Blue Air after 40 days', 3);
+check($said($tom) === $was && (int)$house($D)['fame'] === $fame, 'a company is closed once, and nobody is thought more of for it');
+resident_means_keep(['userid' => $tom, 'saved' => 900000000, 'worth' => 900000000, 'at' => time(), 'next' => 1, 'opened' => 0, 'failed' => 0]);
+$db->exec('UPDATE `users` SET `hospital` = 0, `jail` = 0 WHERE `userid` = ?', [$tom]);
+resident_firm_think($tom);
+check($one('SELECT COUNT(*) FROM `v4_firms` WHERE `owner` = ?', [$tom]) === 0, 'a Don does not open another shop, however much they have put by');
+$two = $db->row('SELECT `level`, `location`, `signedup` FROM `users` WHERE `userid` = 2');
+$db->exec('UPDATE `users` SET `level` = 20, `location` = 1, `signedup` = ? WHERE `userid` = 2', [time() - 60 * 86400]);
+$need = hall_recall_need((int)$one('SELECT `votes` FROM `v4_hall_terms` WHERE `week` = ? AND `city` = 1', [$week]));
+for ($n = 1; $n < $need; $n++) {
+    $db->run('INSERT IGNORE INTO `v4_hall_recall` (`week`, `voter`, `city`, `at`) VALUES (?, ?, 1, 1)', [$week, 900000 + $n]);
+}
+$out = hall_recall(2, 1);
+$db->exec('UPDATE `users` SET `level` = ?, `location` = ?, `signedup` = ? WHERE `userid` = 2', array_values($two));
+check($out['out'] && str_contains($said($tom), 'was thrown out of City Hall in') && (int)$house($D)['fame'] === max(MCC_GREAT_FAME[0], $fame + MCC_GREAT_DEEDS['fell']), 'thrown out by petition is a line too, and the family hears about it', [$out, $said($tom)]);
 check($one('SELECT COUNT(*) FROM `v4_resident_sway` AS `s` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE `u`.`user_level` > 0') === 0, 'no player has any clout');
 
 echo "A round\n";

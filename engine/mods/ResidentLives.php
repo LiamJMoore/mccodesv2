@@ -37,7 +37,7 @@ function life_past(string $text): string
     $text = preg_replace('/ \(residents?\)/', '', $text);
     $text = preg_replace('/^and (.+?) have a feud on\b.*$/s', 'fell out with $1 for good', $text);
     $text = strtr((string)$text, ['has their name over' => 'got their name over', 'is known for their' => 'came to be known for their', ', and leaving the trade to others' => ', and left the trade to others', ', and is looking for people' => '', '. It stands at ' => '. It stood at ', 'has been to the end of every line and come back' => 'went to the end of every line and came back', 'says the dividends will do' => 'said the dividends would do', 'is somebody to step aside for now: level' => 'became somebody to step aside for, at level']);
-    $text = preg_replace(['/^has beaten /', '/^has put an? /', '/^has gone /', '/^has /', '/^is closing /', '/^is (.+?) now, with /', '/^is (.+?) no longer\b/', '/^is out in /', '/^is still /', '/^says that /', '/^is wanted /', '/^is in a cell /', '/^was /'], ['beat ', 'put an ', 'went ', '', 'closed ', 'became $1, with ', 'stopped being $1', 'was out in ', 'was still ', 'said that ', 'was wanted ', 'went to a cell ', 'was '], $text);
+    $text = preg_replace(['/^has beaten /', '/^has put an? /', '/^has gone /', '/^has been /', '/^has given /', '/^has /', '/^is closing /', '/^is (.+?) now, with /', '/^is no longer /', '/^is (.+?) no longer\b.*$/s', '/^is out in /', '/^is still /', '/^says that /', '/^is wanted /', '/^is in a cell /', '/^was /'], ['beat ', 'put an ', 'went ', 'was ', 'gave ', '', 'closed ', 'became $1, with ', 'stopped being ', 'stopped being $1', 'was out in ', 'was still ', 'said that ', 'was wanted ', 'went to a cell ', 'was '], $text);
     return rtrim((string)$text, '. ');
 }
 
@@ -56,6 +56,9 @@ function life_note(int $id, string $kind, string $text, int $other = 0, int $hou
 /** resident_news() has been told something: it is part of a life if it is big enough, and of a kind lives are made of. */
 function life_heard(string $kind, int $id, string $text, int $big, int $b = 0): void
 {
+    if ($kind === 'firm' && str_starts_with($text, 'closed ')) {
+        return;                                                          // the last day of a company: 'is closing' was a line of theirs already
+    }
     if (($big >= 2 || $kind === 'gang') && isset(MCC_LIFE_BIG[$kind]) && !in_array($kind, ['wed', 'parted', 'heir', 'house', 'fell'], true)) {       // those write their own, to both sides
         life_note($id, $kind, life_past($text), $b);
         // nobody thinks more of a family for what it has lost; and what is said of City Hall may be anything (lives_hall() sees to that, and hall_scandal())
@@ -435,7 +438,9 @@ function life_hand_over(int $id, string $only = ''): array
             firm_save($f);
         }
         if ($went) {                                                     // what they have put by themselves is what they run it on
-            resident_means_keep(resident_means($heir, (int)$two[$heir]['level']));
+            $p = resident_means($heir, (int)$two[$heir]['level']);
+            $p['next'] = min($p['next'], resident_firm_next((int)$db->value('SELECT `starts` FROM `v4_residents` WHERE `userid` = ?', [$heir], 0), 1));          // and they are in tomorrow, not in a fortnight
+            resident_means_keep($p);
         }
         if ($left) {
             sway_give($heir, 6);
@@ -454,6 +459,24 @@ function life_hand_over(int $id, string $only = ''): array
     });
 }
 
+/**
+ * What they had put by goes to whoever comes after them, all of it, and none is made: it is in no pocket and no bank (v4_resident_means), so no player can come by it, and living costs a rich heir more
+ * than a poor one, as it does anybody. In the transaction that they leave in.
+ */
+function life_leave_savings(int $id, int $heir): int
+{
+    global $db;
+    $level = array_map('intval', array_column($db->all('SELECT `userid`, `level` FROM `users` WHERE `userid` IN (?, ?)', [$id, $heir]), 'level', 'userid'));
+    [$theirs, $mine] = [resident_means($id, $level[$id]), resident_means($heir, $level[$heir])];
+    $sum = $theirs['saved'];
+    $mine['worth'] += $theirs['worth'];                                  // with the companies they have come into. It is counted again when they next look round
+    $mine['saved'] += $sum;
+    [$theirs['saved'], $theirs['worth']] = [0, 0];
+    resident_means_keep($theirs);
+    resident_means_keep($mine);
+    return $sum;
+}
+
 /** One who runs something, has been here long enough and has somebody to leave it to hangs up their coat. Returns who, or 0. */
 function life_retire(?int $now = null): int
 {
@@ -468,10 +491,14 @@ function life_retire(?int $now = null): int
         if (!life_fit((int)$r['heir']) || !resident_may_retire($id)) {
             continue;
         }
-        if ($db->attempt(function () use ($id): bool {                   // all of it or nothing: whoever cannot go yet keeps the chair
+        if ($db->attempt(function () use ($id, $r): bool {                   // all of it or nothing: whoever cannot go yet keeps the chair
             life_hand_over($id);
             $still = life_holds($id);
-            return $still['gang'] === 0 && $still['firm'] === 0 && resident_retire($id) > 0;
+            if ($still['gang'] !== 0 || $still['firm'] !== 0) {
+                return false;
+            }
+            life_leave_savings($id, (int)$r['heir']);
+            return resident_retire($id) > 0;
         })) {
             return $id;
         }
