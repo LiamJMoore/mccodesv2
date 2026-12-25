@@ -25,7 +25,7 @@ const MCC_LIFE_RING = [1000, 10];          // what it costs: no more than a play
 const MCC_LIFE_LINES = 14;                 // lines kept of one life: the smallest and oldest go first
 const MCC_LIFE_SHOWN = 6;
 const MCC_LIFE_BATCH = 50;                 // old stories made into lines in one step
-const MCC_LIFE_BIG = ['jail' => 1, 'hot' => 1, 'want' => 2, 'rose' => 2, 'feud' => 2, 'taken' => 2, 'picked' => 2, 'firm' => 3, 'parted' => 3, 'heir' => 3, 'house' => 4, 'gang' => 4, 'wed' => 4, 'hall' => 5, 'fell' => 5, 'gone' => 6];      // how long each kind is worth keeping. A kind that is not here is not part of a life
+const MCC_LIFE_BIG = ['jail' => 1, 'hot' => 1, 'want' => 2, 'rose' => 2, 'pray' => 2, 'feud' => 2, 'taken' => 2, 'picked' => 2, 'firm' => 3, 'parted' => 3, 'heir' => 3, 'house' => 4, 'gang' => 4, 'wed' => 4, 'prophet' => 4, 'hall' => 5, 'fell' => 5, 'gone' => 6];      // how long each kind is worth keeping. A kind that is not here is not part of a life
 const MCC_LIFE_FALL = [12, 25, 480];       // one time in so many, at every look (four a day), whoever runs a gang is sent down, from this level, for so many minutes
 const MCC_LIFE_OLD = [70, 45];             // whoever has a chair, a company or a house and somebody to leave it to retires from this level, after so many days here
 
