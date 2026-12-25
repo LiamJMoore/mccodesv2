@@ -164,6 +164,7 @@ function paypal_handle(string $raw): string
         }
         return true;
     });
+    store_shut_later();
     return $done ? $said : 'already credited';
 }
 

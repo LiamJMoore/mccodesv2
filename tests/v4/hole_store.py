@@ -192,6 +192,26 @@ def pages(a, owner):
     check("Paid, and held" in x and "Staff have been told" in x and "To pay" not in x and "Held for staff" in words(a.get("/purchases.php")[2]), "the player is told that it is held, not that nothing was paid", x[-500:])
 
 
+def dealt_with(owner):
+    print("A note that came after the page was opened")
+    clean()
+    sql("INSERT INTO v4_orders (ref, buyer, receiver, good, kind, title, contents, currency, list_pence, pence, worth, provider, state, look, created, paid_at)"
+        " VALUES ('abcabcabcabcabcabcabcabc', 2, 2, 1, 'crystals', 'A twist', '{}', 'gbp', 199, 199, 199, 'paypal', 'paid', 'Part of it was refunded.', 1700000000, 1700000000)")
+    i = one("SELECT MAX(id) FROM v4_orders")
+
+    def button():
+        x = owner.get(f"/staff_store.php?v=orders&o={i}")[2]
+        form = next((f for f in re.findall(r"<form.*?</form>", x, re.S) if "I have dealt with it" in f), "")
+        return {m[1]: (re.search(r"value=['\"]([^'\"]*)", m[0]) or [0, ""])[1] for m in re.finditer(r"<input[^>]*?name=['\"](\w+)['\"][^>]*>", form)}
+    old = button()
+    play("flag", i, "It was paid for twice.")()
+    x = words(owner.get(f"/staff_store.php?v=orders&o={i}", old)[2])
+    left = one(f"SELECT look FROM v4_orders WHERE id = {i}")
+    check("Part of it" in left and "paid for twice" in left and "Read it again" in x, "the button of an old page does not take away a note nobody has read", (left, x[-300:]))
+    x = words(owner.get(f"/staff_store.php?v=orders&o={i}", button())[2])
+    check(one(f"SELECT COUNT(*) FROM v4_orders WHERE id = {i} AND look = ''") == "1" and "off the list" in x, "and that of the new one takes both", x[-300:])
+
+
 def main():
     with Server(int(os.environ.get("MCC_TEST_PORT", 8198))) as srv:
         was = one("SELECT conf_value FROM settings WHERE conf_name = 'paypal'")
@@ -205,6 +225,7 @@ def main():
         side_by_side(a, b)
         many_codes(srv)
         pages(a, owner)
+        dealt_with(owner)
         print("What Stripe and PayPal say, in any order")
         r = subprocess.run(ENGINE + ["play"], cwd=ROOT, capture_output=True, text=True)
         print((r.stdout + r.stderr).strip(), flush=True)
