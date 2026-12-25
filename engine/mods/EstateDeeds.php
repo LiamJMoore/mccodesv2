@@ -51,6 +51,17 @@ function deed_name(int $will): string
     return deed_houses()[$will]['name'] ?? 'A house';
 }
 
+/**
+ * What a house of this size costs now, or null when there is none. For whoever holds the rows and is about to pay by it: staff may have
+ * changed the houses while the page waited, and deed_houses() is still what they were when it began.
+ */
+function deed_price(int $will): ?int
+{
+    global $db;
+    $price = $db->value('SELECT `hPRICE` FROM `houses` WHERE `hWILL` = ? LIMIT 1', [$will]);
+    return $price === null ? null : (int)$price;
+}
+
 /** The least, a fair and the most rent a day for a house of this price. */
 function deed_rents(int $price): array
 {
@@ -189,11 +200,11 @@ function deed_buy(int $userid, int $will): ?string
     return $why;
 }
 
-/** Sell a deed for what the house costs. */
-function deed_sell(int $userid, int $id): ?string
+/** Sell a deed for what the house costs. $got is what was paid for it. */
+function deed_sell(int $userid, int $id, int &$got = 0): ?string
 {
     global $db;
-    return deed_change($id, $userid, function (array $d) use ($db, $userid): ?string {
+    return deed_change($id, $userid, function (array $d) use ($db, $userid, &$got): ?string {
         family_forget($userid);                    // they may have retired while we waited
         if (($entail = family_entail($userid)) !== null) {
             return $entail;
@@ -207,9 +218,13 @@ function deed_sell(int $userid, int $id): ?string
         if ($db->value("SELECT 1 FROM `v4_mortgages` WHERE `userid` = ? AND `deed` = ? AND `state` = 'on'", [$userid, $d['id']]) !== null) {
             return 'The bank has the deed until the mortgage is paid.';
         }
+        $price = deed_price($d['will']);
+        if ($price === null) {
+            return 'Nobody can say what that house is worth just now. Nothing was signed.';
+        }
         lodger_out($d, 'sold');
         $db->exec('DELETE FROM `v4_deeds` WHERE `id` = ?', [$d['id']]);
-        wallet_give($userid, 'money', deed_houses()[$d['will']]['price'] ?? 0);
+        wallet_give($userid, 'money', $got = $price);
         return null;
     });
 }
@@ -248,7 +263,7 @@ function deed_list(int $userid, int $id, int $rent, int $days): ?string
             lodger_board($d['id'], false);
             return null;
         }
-        [$low, , $high] = deed_rents(deed_houses()[$d['will']]['price'] ?? 0);
+        [$low, , $high] = deed_rents(deed_price($d['will']) ?? 0);
         if ($d['tenant'] !== null) {
             return 'Somebody lives there, on the terms they signed.';
         }

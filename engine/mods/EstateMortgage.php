@@ -200,14 +200,18 @@ function mortgage_week(int $id, int $userid, ?array $was, int $now): bool
         }
         return true;
     }
-    // the bank sells it
+    // the bank sells it, at what such a house costs now
+    $price = deed_price($will);
+    if ($price === null) {
+        return false;                              // not while nobody can say what it is worth: the next hour asks again
+    }
     if ($d !== null) {
         $d['tenant'] !== null && deed_over($d, 'bank');
         $db->exec('DELETE FROM `v4_deeds` WHERE `id` = ?', [$d['id']]);
     } else {
         deed_set_home($userid, 100);
     }
-    $got = intdiv((deed_houses()[$will]['price'] ?? 0) * MCC_MORTGAGE_SALE, 100);
+    $got = intdiv($price * MCC_MORTGAGE_SALE, 100);
     $back = max(0, $got - $m['all']);
     $back > 0 && wallet_give($userid, 'money', $back);
     $db->exec("UPDATE `v4_mortgages` SET `state` = 'taken', `since` = ?, `owed` = 0 WHERE `id` = ?", [$now, $id]);
