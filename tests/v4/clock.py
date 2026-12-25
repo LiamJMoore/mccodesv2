@@ -187,10 +187,10 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
         a.get("/staff_residents.php", {"do": "target", "target": n, "verf": re.search(r"name=['\"]verf['\"] value=['\"]([^'\"]+)", form).group(1)})
         return setting("resident_target"), re.sub(r"<[^>]+>", " ", page)
     got = ask(2000)
-    check(got[0] == "1000" and "0 to 1000." in got[1] and "Up to 2,000 can be set while clock.php runs every minute" in got[1], "while clock.php is not running the staff page sets no more, and says what would let it", got[0])
+    check(got[0] == "1000" and "0 to 1000." in got[1] and "Up to 2,000 can be set while clock.php runs by itself" in got[1], "while clock.php is not running the staff page sets no more, and says what would let it", got[0])
     setting("engine_clock_at", int(time.time()))
     got = ask(9999)
-    check(got[0] == "2000" and "0 to 2000." in got[1] and "only for a host that runs clock.php every minute" in got[1], "while it runs two thousand can be set, and no more", got[0])
+    check(got[0] == "2000" and "0 to 2000." in got[1] and "only for a host that runs clock.php by itself" in got[1], "while it runs two thousand can be set, and no more", got[0])
     setting("engine_clock_at", int(time.time()) - 7200)
     check([ask(2000)[0], ask(1500)[0], ask(1800)[0], ask(900)[0], ask(1500)[0]] == ["2000", "1500", "1500", "900", "1000"], "when it stops the number there is stays, and can only come down")
     # a host whose timer comes round every five minutes
