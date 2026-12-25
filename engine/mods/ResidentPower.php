@@ -6,7 +6,7 @@ declare(strict_types=1);
  * shows it, PowerView.php draws it, and tools/dev/society.php prints it.
  *
  * It only reads. The government, the gangs and the companies are run by their own files, and their lists are asked for by name when they are there
- * (hall_government, resident_gangs_top, resident_firms_top, resident_richest). Where one is not, the same is worked out here from the tables.
+ * (hall_government, resident_richest). Where one is not, the same is worked out here from the tables.
  *
  * WHAT IT DOES TO PLAYERS: nothing. Clout is a score among residents: it pays nobody, buys nothing, and no player can win it, lose it or be charged for it.
  * Nothing here moves money, takes an office, or writes to a player. A player who holds a city or leads the government is shown first in their place, in gold,
@@ -105,20 +105,16 @@ function power_government(): array
 function power_gangs(int $n = MCC_POWER_TOPS): array
 {
     global $db;
-    $top = power_ids('resident_gangs_top', $n, ['gang', 'gangID', 'id']);
-    $from = $top ? '`gangs`' : "(SELECT `o`.* FROM `v4_resident_gangs` AS `y` INNER JOIN `gangs` AS `o` ON `o`.`gangID` = `y`.`gang` ORDER BY `o`.`gangRESPECT` DESC, `o`.`gangID` LIMIT {$n})";
+    // in the order of resident_gangs_top(), and in one question
+    $from = "(SELECT `o`.* FROM `v4_resident_gangs` AS `y` INNER JOIN `gangs` AS `o` ON `o`.`gangID` = `y`.`gang` ORDER BY `o`.`gangRESPECT` + 4 * `y`.`members` DESC, `o`.`gangID` LIMIT {$n})";
     $rows = array_column($db->all("SELECT `g`.`gangID`, `g`.`gangNAME`, `g`.`gangPREF`, `g`.`gangRESPECT`, `g`.`gangPRESIDENT`, `u`.`username`, `x`.`city`, `c`.`cityname`, (SELECT COUNT(*) FROM `users` AS `m` WHERE `m`.`gang` = `g`.`gangID`) AS `n`, COALESCE(`h`.`held`, 0) AS `held`
         FROM {$from} AS `g` LEFT JOIN `users` AS `u` ON `u`.`userid` = `g`.`gangPRESIDENT` LEFT JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `x`.`city`
         LEFT JOIN (SELECT `w`.`gang`, COUNT(*) AS `held` FROM (SELECT MIN(`t`.`gang`) AS `gang` FROM `v3_turf` AS `t` INNER JOIN (SELECT `city`, MAX(`points`) AS `most` FROM `v3_turf` WHERE `week` = ? GROUP BY `city`) AS `b` ON `b`.`city` = `t`.`city` AND `b`.`most` = `t`.`points`
-            WHERE `t`.`week` = ? AND `t`.`points` >= ? GROUP BY `t`.`city`) AS `w` GROUP BY `w`.`gang`) AS `h` ON `h`.`gang` = `g`.`gangID`" . ($top ? ' WHERE `g`.`gangID` IN (' . implode(',', array_keys($top)) . ')' : '') . ' ORDER BY `g`.`gangRESPECT` DESC, `g`.`gangID`', [turf_week(), turf_week(), MCC_TURF_MIN_POINTS]), null, 'gangID');
-    $ids = array_keys($top ?: $rows);
+            WHERE `t`.`week` = ? AND `t`.`points` >= ? GROUP BY `t`.`city`) AS `w` GROUP BY `w`.`gang`) AS `h` ON `h`.`gang` = `g`.`gangID` ORDER BY `g`.`gangRESPECT` + 4 * `x`.`members` DESC, `g`.`gangID`", [turf_week(), turf_week(), MCC_TURF_MIN_POINTS]), null, 'gangID');
     $out = [];
-    foreach ($ids as $id) {
-        if (isset($rows[$id])) {
-            $r = $rows[$id];
-            $out[$id] = ['name' => gang_plain($r['gangNAME']), 'pref' => gang_plain($r['gangPREF']), 'members' => (int)$r['n'], 'respect' => (int)$r['gangRESPECT'], 'city' => (int)$r['city'], 'city_name' => (string)$r['cityname'],
-                'boss' => $r['username'] === null ? 0 : (int)$r['gangPRESIDENT'], 'boss_name' => (string)$r['username'], 'turf' => (int)$r['held']];
-        }
+    foreach ($rows as $id => $r) {
+        $out[$id] = ['name' => gang_plain($r['gangNAME']), 'pref' => gang_plain($r['gangPREF']), 'members' => (int)$r['n'], 'respect' => (int)$r['gangRESPECT'], 'city' => (int)$r['city'], 'city_name' => (string)$r['cityname'],
+            'boss' => $r['username'] === null ? 0 : (int)$r['gangPRESIDENT'], 'boss_name' => (string)$r['username'], 'turf' => (int)$r['held']];
     }
     return $out;
 }
@@ -127,13 +123,12 @@ function power_gangs(int $n = MCC_POWER_TOPS): array
 function power_firms(int $n = MCC_POWER_TOPS): array
 {
     global $db;
-    $top = power_ids('resident_firms_top', $n, ['firm', 'id']);
     $base = array_combine(array_keys(MCC_FIRMS), array_column(MCC_FIRMS, 'price'));
     arsort($base);
     // worth is worked out from the kind, the size and the works (firm_worth), so the dearest are fetched in about the right order and put right here
     $dear = 'ELT(FIELD(`f`.`kind`, ' . implode(', ', array_map(fn (string $k): string => "'{$k}'", array_keys($base))) . '), ' . implode(', ', $base) . ') * (`f`.`size` * 2 + `f`.`wa` + `f`.`wb`)';
     $rows = $db->all('SELECT `f`.*, `u`.`username`, `c`.`cityname`, (SELECT COUNT(*) FROM `v4_firm_staff` AS `s` WHERE `s`.`firm` = `f`.`id`) AS `staff` FROM `v4_firms` AS `f`
-        INNER JOIN `users` AS `u` ON `u`.`userid` = `f`.`owner` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `f`.`city` WHERE ' . ($top ? '`f`.`id` IN (' . implode(',', array_keys($top)) . ')' : "`f`.`state` <> 'closed' AND `u`.`user_level` = 0 ORDER BY {$dear} DESC, `f`.`stars` DESC, `f`.`id` LIMIT " . $n * 4));
+        INNER JOIN `users` AS `u` ON `u`.`userid` = `f`.`owner` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `f`.`city` WHERE ' . "`f`.`state` <> 'closed' AND `u`.`user_level` = 0 ORDER BY {$dear} DESC, `f`.`stars` DESC, `f`.`id` LIMIT " . $n * 4);
     $out = [];
     foreach ($rows as $r) {
         if (isset(MCC_FIRMS[$r['kind']])) {
@@ -141,11 +136,7 @@ function power_firms(int $n = MCC_POWER_TOPS): array
                 'staff' => (int)$r['staff'], 'size' => (int)$r['size'], 'stars' => (int)$r['stars'], 'worth' => firm_worth($r), 'row' => $r];
         }
     }
-    if ($top) {
-        $out = array_filter(array_replace(array_fill_keys(array_keys($top), null), $out));
-    } else {
-        uasort($out, fn (array $a, array $b): int => [$b['worth'], $b['stars']] <=> [$a['worth'], $a['stars']]);
-    }
+    uasort($out, fn (array $a, array $b): int => [$b['worth'], $b['stars']] <=> [$a['worth'], $a['stars']]);
     return array_slice($out, 0, $n, true);
 }
 

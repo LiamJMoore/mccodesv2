@@ -1177,7 +1177,7 @@ function resident_firms_top(int $n): array
 {
     global $db;
     $rows = $db->all("SELECT `f`.`id`, `f`.`name`, `f`.`kind`, `f`.`size`, `f`.`wa`, `f`.`wb`, `f`.`till`, `f`.`city`, `f`.`owner`, `f`.`stars`, `f`.`opened`, `u`.`username`, (SELECT COUNT(*) FROM `v4_firm_staff` AS `s` WHERE `s`.`firm` = `f`.`id`) AS `staff`
-        FROM `v4_firms` AS `f` INNER JOIN `users` AS `u` ON `u`.`userid` = `f`.`owner` WHERE `f`.`npc` = 1 AND `f`.`state` = 'open'");
+        FROM `v4_firms` AS `f` INNER JOIN `users` AS `u` ON `u`.`userid` = `f`.`owner` WHERE `f`.`npc` = 1 AND `f`.`state` = 'open' AND `u`.`user_level` = 0");
     $out = [];
     foreach ($rows as $f) {
         $out[] = ['id' => (int)$f['id'], 'name' => $f['name'], 'kind' => $f['kind'], 'trade' => MCC_FIRMS[$f['kind']]['name'] ?? '', 'size' => (int)$f['size'], 'city' => (int)$f['city'], 'owner' => (int)$f['owner'], 'username' => $f['username'], 'staff' => (int)$f['staff'],
