@@ -123,6 +123,42 @@ check(resident_prices()[(int)$r['item']]['made'] === 0, 'a recipe staff have put
 $db->exec('UPDATE `v3_recipes` SET `enabled` = 1, `min_level` = 0, `cost` = ? WHERE `id` = ?', [resident_cap(10), $r['id']]);
 check(resident_prices()[(int)$r['item']]['made'] === 0, 'and they do not ask for what the people who can make it could not sell');
 $db->exec('UPDATE `v3_recipes` SET `min_level` = ?, `cost` = ? WHERE `id` = ?', [$r['min_level'], $r['cost'], $r['id']]);
+$under = [];
+$seen = 0;
+foreach ([10, 20, 50, 100] as $level) {
+    for ($night = 0; $night < 60; $night++) {
+        foreach (landmark_stock(2, $level, time() + $night * 86400) as $id => $i) {
+            $seen += isset($made[$id]) ? 1 : 0;
+            if ($i['ask'] <= max((int)($prices[$id]['bid'] ?? 0), (int)($prices[$id]['made'] ?? 0))) {
+                $under[$i['itmname']] = [$i['ask'], $prices[$id]['bid'], $prices[$id]['made']];
+            }
+        }
+    }
+}
+check($seen > 0 && $under === [], 'what the night market has costs more than any of them pays for it', [$seen, $under]);
+
+// ---- all of it together: goods and prices on heads up to the limit, the day's job with its shopping done cheaply, a post, rent, and a race that is won
+$most = [0, 0];
+$steps = true;
+for ($level = 1; $level <= 150; $level++) {
+    $day = ordinary_day($level);
+    $sum = resident_cap($level) + $day * (MCC_RESIDENT_JOB_PAY + MCC_RESIDENT_WORK_MAKE / 5 + MCC_RESIDENT_POST_PAY + MCC_LODGE_CAP) / 100 + resident_race_most($level);
+    $most = max($most, [round($sum / $day, 3), $level]);
+    $steps = $steps && resident_cap($level) > resident_cap($level - 1);
+}
+check($most[0] < 0.45 && $steps, 'everything residents hand one player in a day is under half of an ordinary day at every level, and no level makes it less', $most);
+$db->exec("DELETE FROM `itemmarket`");
+$db->exec("DELETE FROM `v4_resident_sales`");
+$db->exec('UPDATE `users` SET `level` = 100, `money` = 0 WHERE `userid` = 2');
+$rich();
+$dear = $named['Good Umbrella'];
+foreach ([1, 0] as $left) {                                // the search for a listing knows the limit as well as the till does
+    $db->exec('DELETE FROM `itemmarket`');
+    $db->run('REPLACE INTO `v4_resident_sales` (`userid`, `day`, `spent`) VALUES (2, ?, ?)', [date('Y-m-d'), resident_cap(100) - $left * (int)$prices[$dear]['bid']]);
+    $im = $db->insert('itemmarket', ['imITEM' => $dear, 'imADDER' => 2, 'imPRICE' => (int)$prices[$dear]['bid'], 'imCURRENCY' => 'money', 'imQTY' => 1]);
+    $as($folk[0], fn () => resident_market($user($folk[0]), ['seen' => [$im, 0, 0]]));
+    check($one('SELECT COUNT(*) FROM `itemmarket` WHERE `imID` = ?', [$im]) === 1 - $left, $left ? 'at level 100 they buy up to the limit' : 'and not past it');
+}
 
 // ---- selling to them
 $list = fn (int $item, int $price, int $qty, int $who = 2): int => $db->insert('itemmarket', ['imITEM' => $item, 'imADDER' => $who, 'imPRICE' => $price, 'imCURRENCY' => 'money', 'imQTY' => $qty]);
@@ -162,6 +198,22 @@ $fresh(3);
 $im = $list($umbrella, $bid, 2);
 $as($folk[0], fn () => resident_buys($user($folk[0]), $db->row('SELECT `m`.*, 3 AS `level` FROM `itemmarket` AS `m` WHERE `imID` = ?', [$im])));
 check($spent(2) === resident_charge($bid, $sell, 2), 'the same sum when the caller does not say what a shop gives');
+
+// a bid that is beaten was not spent
+$rich();
+$fresh(5);
+$lot = $db->insert('v3_auctions', ['seller' => 2, 'item' => $umbrella, 'qty' => 10, 'start_bid' => 9 * $bid, 'bid' => 0, 'bidder' => 0, 'ends' => time() + 3000, 'status' => 'open', 'created' => time()]);
+$db->exec("DELETE FROM `v4_resident_book` WHERE `kind` = 'bids'");
+$as($folk[0], fn () => resident_auction($user($folk[0])));
+$took = $spent(2);
+$db->run('UPDATE `v4_resident_sales` SET `spent` = `spent` + 7 WHERE `userid` = 2');
+$db->exec('UPDATE `users` SET `money` = 1000000 WHERE `userid` = 3');
+$no = auction_bid(3, $lot, 10 * $bid);
+check($no === null && $took > 0 && $spent(2) === 7 && $one("SELECT SUM(`money`) FROM `v4_resident_book` WHERE `kind` = 'bids'") === 0, 'a resident who is outbid leaves the seller the room their bid had taken', [$no, $took, $spent(2)]);
+$db->exec('UPDATE `users` SET `money` = 1000000 WHERE `userid` = 2');
+auction_bid(2, $db->insert('v3_auctions', ['seller' => 3, 'item' => $umbrella, 'qty' => 1, 'start_bid' => 1, 'bid' => 0, 'bidder' => 0, 'ends' => time() + 3000, 'status' => 'open', 'created' => time()]), 100);
+auction_bid($folk[3], $one('SELECT MAX(`id`) FROM `v3_auctions`'), 200);
+check($spent(2) === 7 && $spent(3) === 0, 'and one player outbidding another, or a resident a player, changes nothing', [$spent(2), $spent(3)]);
 
 // a lot, an order and a listing share the one limit
 $rich();

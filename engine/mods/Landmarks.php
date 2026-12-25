@@ -631,17 +631,20 @@ function landmark_market_next(?int $now = null): int
     return (int)strtotime(date('Y-m-d', $now) . ' ' . MCC_MARKET_HOURS[0] . ':00:00');
 }
 
-/** Tonight's three things, for somebody of a level: rows of items with 'ask'. Things that can be made and are in no shop. */
+/**
+ * Tonight's three things, for somebody of a level: rows of items with 'ask'. Things that can be made and are in no shop. A resident who
+ * wants one pays what it costs to make, which can be more than the rate here, so it is always dearer than that: see pawn_asks().
+ */
 function landmark_stock(int $city, int $level, ?int $now = null): array
 {
     global $db;
-    $all = $db->all('SELECT i.*, t.`itmtypename` FROM `items` AS i INNER JOIN (SELECT `result_item`, MIN(`min_level`) AS `at` FROM `v3_recipes` WHERE `enabled` = 1 GROUP BY `result_item`) AS r ON r.`result_item` = i.`itmid` LEFT JOIN `itemtypes` AS t ON t.`itmtypeid` = i.`itmtype`
+    $all = $db->all('SELECT i.*, t.`itmtypename`, GREATEST(COALESCE(p.`bid`, 0), COALESCE(p.`made`, 0)) AS `pays` FROM `items` AS i LEFT JOIN `v4_resident_prices` AS p ON p.`item` = i.`itmid` INNER JOIN (SELECT `result_item`, MIN(`min_level`) AS `at` FROM `v3_recipes` WHERE `enabled` = 1 GROUP BY `result_item`) AS r ON r.`result_item` = i.`itmid` LEFT JOIN `itemtypes` AS t ON t.`itmtypeid` = i.`itmtype`
         WHERE i.`itmsellprice` BETWEEN 1 AND ? AND r.`at` <= ? AND NOT EXISTS (SELECT 1 FROM `shopitems` AS s WHERE s.`sitemITEMID` = i.`itmid`) ORDER BY i.`itmsellprice`, i.`itmid` LIMIT 90', [(int)(ordinary_day($level) * MCC_MARKET_MOST / MCC_MARKET_ASK), max(10, $level)]);
     $r = art_random(crc32($city . landmark_night($now)));
     $out = [];
     foreach (array_chunk($all, max(1, (int)ceil(count($all) / 3))) as $shelf) {         // one cheap, one fair, one dear
         $i = $shelf[$r(0, count($shelf) - 1)];
-        $out[(int)$i['itmid']] = $i + ['ask' => (int)ceil((int)$i['itmsellprice'] * MCC_MARKET_ASK)];
+        $out[(int)$i['itmid']] = $i + ['ask' => max((int)ceil((int)$i['itmsellprice'] * MCC_MARKET_ASK), (int)$i['pays'] + 1)];
     }
     return $out;
 }

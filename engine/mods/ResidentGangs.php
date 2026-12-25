@@ -288,6 +288,10 @@ function resident_gang_fold(int $gang, bool $fall = false): void
         }
         $x = $db->row('SELECT `city`, `week`, `turf` FROM `v4_resident_gangs` WHERE `gang` = ?', [$gang]) ?? ['city' => 0, 'week' => '', 'turf' => 0];
         $city = (int)$x['city'];
+        // whoever is left has a gang of their own and not the residents' war: nobody wins it, and what they staked is back in the vault before it is trimmed
+        foreach ($players ? $db->all('SELECT `warID` FROM `gangwars` WHERE `warDECLARER` = ? OR `warDECLARED` = ? ORDER BY `warID`', [$gang, $gang]) : [] as $w) {
+            gang_war_finish((int)$w['warID'], 'off');
+        }
         $may = resident_gang_vault_trim($gang);
         resident_charter_rest($gang, $fall ? 'fell' : 'left');
         if (!$players) {
