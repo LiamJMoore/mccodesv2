@@ -108,7 +108,7 @@ foreach ([901, 902] as $id) {
 }
 $gang = $db->insert('gangs', ['gangNAME' => 'The Clerks', 'gangPREF' => 'CL', 'gangDESC' => '', 'gangPRESIDENT' => 901, 'gangVICEPRES' => 902, 'gangCAPACITY' => 20, 'gangRESPECT' => 100]);
 $db->exec('UPDATE `users` SET `gang` = ? WHERE `userid` IN (2, 901, 902)', [$gang]);
-$db->exec('UPDATE `users` SET `money` = 1000000, `crystals` = 500, `jail` = 0, `hospital` = 0 WHERE `userid` = 2');
+$db->exec('UPDATE `users` SET `money` = 1000000, `crystals` = 500, `jail` = 0, `hospital` = 0, `laston` = ? WHERE `userid` = 2', [time() - 3 * 86400]);       // not about lately, or the president plans a job for them and pays for it into the same vault
 $db->insert('v4_resident_gangs', ['gang' => $gang, 'charter' => 'none', 'city' => 1, 'made' => time(), 'week' => '2020-W01', 'due' => 1, 'feud' => time() + 86400, 'rent_at' => time(), 'chair_at' => time(), 'members' => 3, 'near' => 5]);
 $beside = null;
 $came = false;
