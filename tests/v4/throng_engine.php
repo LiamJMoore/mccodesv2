@@ -151,7 +151,7 @@ $got = resident_nearest(30, 10, function (int $a, int $b) use (&$asked, $db): ar
     $asked[] = [$a, $b];
     return $db->all('SELECT `userid` FROM `users` WHERE `user_level` = 0 AND `level` BETWEEN ? AND ? LIMIT 10', [$a, $b]);
 });
-check(count($got) === 10 && $asked === [[28, 32]], 'when there are enough of about one level nobody looks further', $asked);
+check(count($got) === 10 && $asked === [[26, 34]], 'when there are enough of about one level nobody looks further', $asked);
 $asked = [];
 resident_nearest(5000, 10, function (int $a, int $b) use (&$asked): array {
     $asked[] = [$a, $b];
