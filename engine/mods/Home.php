@@ -100,6 +100,11 @@ function home_suggestions(array $ir): array
     } elseif ((int)$ir['money'] >= 25000) {
         $add(50, 'bank.php', 'bank', 'Open a bank account', money_formatter((int)$ir['money']) . ' in your pocket can be mugged.', 'Open one', 'open one');
     }
+    if ($has['work'] > time()) {
+        $add(58, 'residents.php', 'briefcase', 'You have a job on', 'You said yes to a resident, and they pay when it is done. ' . ucfirst(fair_left($has['work'] - time())) . ' left.', 'What it was');
+    } elseif ($has['work'] < 0 && $level >= MCC_RESIDENT_WORK_LEVELS[0] && $level <= MCC_RESIDENT_WORK_LEVELS[1]) {
+        $add(48, 'residents.php#work', 'briefcase', 'Somebody has work for you', 'One small job a day for a resident, paid when it is done.', 'See who is asking');
+    }
     if ((int)$ir['gang'] === 0 && $level >= 3) {
         $add(20, 'gangcentral.php', 'users', 'Join a gang', 'Gangs hold territory and get paid for it every Monday.', 'Meet the gangs');
     }
@@ -116,19 +121,20 @@ function home_facts(array $ir): array
     return once('home_facts', function () use ($ir) {
         global $db;
         $id = (int)$ir['userid'];
+        [$work, $asked] = resident_work_home_sql($ir);
         $r = $db->row("SELECT (SELECT COALESCE(SUM(`amount`), 0) FROM `v3_bounties` WHERE `target` = ? AND `status` = 'open') AS `bounty`, (SELECT `gangNAME` FROM `gangs` WHERE `gangID` = ?) AS `gang`,
             EXISTS (SELECT 1 FROM `v4_firms` WHERE `owner` = ? OR `manager` = ?) AS `business`, EXISTS (SELECT 1 FROM `jobs`) AS `jobs`,
-            (SELECT CONCAT(`rest_from`, ' ', `rest_to`) FROM `v4_fair` WHERE `userid` = ? AND `dare_to` <= ?) AS `rest`, " . MCC_CAREER_WAITING . ' AS `shift`, `p`.`name`, `p`.`level`, `p`.`last_fed`, `p`.`last_trained`,
+            (SELECT CONCAT(`rest_from`, ' ', `rest_to`) FROM `v4_fair` WHERE `userid` = ? AND `dare_to` <= ?) AS `rest`, " . MCC_CAREER_WAITING . " AS `shift`, {$work} AS `work`, " . '`p`.`name`, `p`.`level`, `p`.`last_fed`, `p`.`last_trained`,
             `l`.`principal`, `l`.`repaid`, `l`.`taken`, `l`.`due`, `l`.`chased`, `i`.`amount`, `i`.`rate`, `i`.`started`, `i`.`matures`
             FROM (SELECT ? AS `id`) AS `w` LEFT JOIN `v3_pets` AS `p` ON `p`.`userid` = `w`.`id` LEFT JOIN `v3_loans` AS `l` ON `l`.`userid` = `w`.`id` LEFT JOIN `v3_investments` AS `i` ON `i`.`userid` = `w`.`id`',
-            [$id, (int)$ir['gang'], $id, $id, $id, time(), $id, career_day(), MCC_CAREER_FREE, $id]);
+            [$id, (int)$ir['gang'], $id, $id, $id, time(), $id, career_day(), MCC_CAREER_FREE, ...$asked, $id]);
         [$from, $to] = array_map('intval', explode(' ', (string)$r['rest'])) + [1 => 0];
         $rest = fair_rest_until(fair_up(['rest_from' => $from, 'rest_to' => $to, 'dare_to' => 0], $id, (int)$ir['hospital'], time()), (int)$r['bounty'] >= fair_price((int)$ir['level']), time());
         $of = fn (string ...$cols): array => array_intersect_key($r, array_flip($cols));
         return ['bounty' => (int)$r['bounty'], 'gang' => (string)$r['gang'], 'business' => (bool)$r['business'], 'rest' => $rest,
             'loan' => $r['principal'] === null ? null : array_map('intval', $of('principal', 'repaid', 'taken', 'due', 'chased')),
             'investment' => $r['matures'] === null ? null : invest_sums($of('amount', 'rate', 'started', 'matures'), time()),
-            'pet' => $r['last_fed'] === null ? null : pet_now($r, time()), 'jobs' => (bool)$r['jobs'], 'shift' => (bool)$r['shift']];
+            'pet' => $r['last_fed'] === null ? null : pet_now($r, time()), 'jobs' => (bool)$r['jobs'], 'shift' => (bool)$r['shift'], 'work' => (int)$r['work']];
     });
 }
 

@@ -101,10 +101,9 @@ function resident_panel(array $u, array $me): string
         . '<div><dt>Fights</dt><dd>' . number_format((int)$r['wins']) . ' won, ' . number_format((int)$r['losses']) . " lost</dd></div><div class='rp-wide'><dt>Ambition</dt><dd>" . e(ucfirst($want[0])) . "<span class='bar' style='--v:{$far}%'><i></i></span><small>" . number_format((int)$r['got']) . ' of ' . number_format((int)$r['goal']) . ' ' . e($want[1]) . '</small></dd></div>'
         . "<div class='rp-wide'><dt>You</dt><dd>" . e(resident_feels((int)$bond['standing'])) . '<small>' . e($w['notes'][$bond['note']] ?? 'You have not had dealings.') . ((int)$bond['beaten'] > 1 ? ' You have put them down ' . number_format((int)$bond['beaten']) . ' times.' : '')
         . ((int)$bond['revenge'] > 0 && resident_covered($me) === '' ? ' Keep an eye on the door.' : '') . '</small></dd></div></dl>';
-    $offer = resident_offer($r, $u, $me);
+    $offer = resident_offer($r + ['standing' => $bond['standing']], $u, $me);
     if ($offer !== null) {
-        $what = $offer['what'];
-        $out .= "<div class='rp-job'><h4>They have a job for somebody</h4><p>" . e(str_replace('{what}', $what, $offer['said'])) . '</p>' . play_form('residents.php', 'residents', '<button>Take it, for ' . money_formatter($offer['pay']) . '</button>', ['do' => 'take', 'who' => $id])
+        $out .= "<div class='rp-job'><h4>They have a job for somebody</h4><p>" . resident_offer_text($offer) . '</p>' . play_form('residents.php', 'residents', '<button>Take it, for ' . money_formatter($offer['pay']) . '</button>', ['do' => 'take', 'who' => $id, 'job' => $offer['is']])
             . '<small>One job a day, whoever it is for. You have ' . MCC_RESIDENT_JOB_HOURS . ' hours.</small></div>';
     }
     if ((int)$r['cars'] > 0) {
@@ -113,12 +112,21 @@ function resident_panel(array $u, array $me): string
     return $out . '</section>';
 }
 
+/** What they say about the job they have, made safe. */
+function resident_offer_text(array $offer): string
+{
+    return e(str_replace('{what}', $offer['what'], $offer['said']));
+}
+
 /** The job this player has on, as a card with its buttons. */
 function resident_job_card(array $j, string $token): string
 {
     $what = match ($j['kind']) {
         'fetch' => 'Bring ' . number_format((int)$j['qty']) . ' &times; ' . e((string)$j['itmname']) . '. You have ' . number_format(min((int)$j['has'], (int)$j['qty'])) . '.',
         'carry' => 'Go to ' . text_show($j['cityname']) . '. Be there when you say it is done.',
+        'make' => 'Make ' . e((string)$j['itmname']) . " at the <a href='craft.php'>workbench</a>, and bring it here. You have " . number_format(min((int)$j['has'], (int)$j['qty'])) . '.',
+        'race' => "Run one of the day's courses at the <a href='motors.php?v=race'>lock-ups</a>. Any of them, and any place.",
+        'house' => "Do a house on <a href='prowl.php'>your street</a>. Come away with something, and not with a policeman.",
         default => "Win a fight with <a href='viewuser.php?u={$j['ref']}'>" . e(resident_plain((string)$j['target'])) . '</a>.',
     };
     $left = max(0, (int)$j['ends'] - time());

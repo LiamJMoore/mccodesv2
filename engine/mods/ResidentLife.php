@@ -7,7 +7,7 @@ declare(strict_types=1);
  *
  * Money: they are paid for shifts and spend it on stock and living; what is over resident_pocket() is gone. Jobs pay
  * players MCC_RESIDENT_JOB_PAY percent of an ordinary day (phone_day), one job a day: about $650 at level 5, $2,800 at
- * level 20, $8,400 at level 50, plus the shop price of what was fetched. A race with one of them is for at most
+ * level 20, $8,400 at level 50, plus the shop price of what was fetched or of what went into making it. A race with one of them is for at most
  * resident_race_most(), one a day.
  */
 const MCC_RESIDENT_FAIR_LEVEL = 5;         // they do not attack anybody below this level...
@@ -560,44 +560,57 @@ function resident_duels(int $id, array $u): bool
 function resident_offer(array $r, array $u, array $me): ?array
 {
     global $db;
-    [$id, $level] = [(int)$r['userid'], (int)$me['level']];
+    [$id, $level, $player] = [(int)$r['userid'], (int)$me['level'], (int)$me['userid']];
     $n = hexdec(substr(hash('sha256', date('Y-m-d') . "/{$id}/" . (int)$me['userid']), 0, 7));
-    if ((int)$r['state'] !== 1 || (int)resident_bond_of($id, (int)$me['userid'])['standing'] < -2) {
+    if ((int)$r['state'] !== 1 || (int)($r['standing'] ?? resident_bond_of($id, $player)['standing']) < -2) {
         return null;
     }
     $pay = (int)round(phone_day($level) * MCC_RESIDENT_JOB_PAY / 100 / 5) * 5;
-    $kind = ['fetch', 'settle', 'carry', 'fetch'][$n % 4];
+    $kind = MCC_RESIDENT_WORK_KINDS[$n % count(MCC_RESIDENT_WORK_KINDS)];
+    $n = intdiv($n, count(MCC_RESIDENT_WORK_KINDS));             // the rest of the number says which of its kind
     $lines = resident_words()['jobs'];
+    $offer = fn (string $kind, int $ref, int $qty, int $pay, string $what): array => ['kind' => $kind, 'ref' => $ref, 'qty' => $qty, 'pay' => $pay, 'what' => $what, 'said' => $lines[$kind][$n % count($lines[$kind])], 'is' => "{$kind}-{$ref}-{$qty}"];
     if ($kind === 'settle') {
-        $them = $db->row('SELECT `r`.`userid`, `u`.`username`, `u`.`level` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`userid` = ? AND `r`.`state` = 1', [(int)$r['rival']]);
+        $them = array_key_exists('rival_name', $r) ? ($r['rival_name'] === null ? null : ['userid' => $r['rival'], 'username' => $r['rival_name'], 'level' => $r['rival_level']])
+            : $db->row('SELECT `r`.`userid`, `u`.`username`, `u`.`level` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`userid` = ? AND `r`.`state` = 1', [(int)$r['rival']]);
         if ($them !== null && (int)$them['level'] <= $level * 1.15 + 1) {
-            return ['kind' => 'settle', 'ref' => (int)$them['userid'], 'qty' => 1, 'pay' => $pay, 'what' => resident_plain($them['username']), 'said' => $lines['settle'][$n % 3]];
+            return $offer('settle', (int)$them['userid'], 1, $pay, resident_plain((string)$them['username']));
         }
     }
     if ($kind === 'carry') {
-        $to = $db->all('SELECT `cityid`, `cityname` FROM `cities` WHERE `cityminlevel` <= ? AND `cityid` <> ? ORDER BY `cityid`', [$level, (int)$u['location']]);
+        $to = array_values(array_filter(resident_work_cities($level), fn (array $c): bool => !in_array((int)$c['cityid'], [(int)$u['location'], (int)($me['location'] ?? 0)], true)));      // not where either of them is standing
         if ($to) {
             $c = $to[$n % count($to)];
-            return ['kind' => 'carry', 'ref' => (int)$c['cityid'], 'qty' => 1, 'pay' => $pay + ($level > 2 ? MCC_TRAVEL_FARE : 0), 'what' => text_from_html($c['cityname']), 'said' => $lines['carry'][$n % 3]];
+            return $offer('carry', (int)$c['cityid'], 1, $pay + ($level > 2 ? MCC_TRAVEL_FARE : 0), text_from_html($c['cityname']));
         }
     }
-    $goods = $db->all('SELECT `p`.`item`, `p`.`cost`, `i`.`itmname` FROM `v4_resident_prices` AS `p` INNER JOIN `items` AS `i` ON `i`.`itmid` = `p`.`item` WHERE `i`.`itmbuyable` = 1 AND `p`.`cost` BETWEEN 1 AND ? ORDER BY `p`.`cost` DESC, `p`.`item` LIMIT 25', [40 + $level * 60]);
+    if ($kind === 'make' && ($makes = resident_work_makes($level))) {
+        $g = $makes[$n % count($makes)];
+        return $offer('make', (int)$g['item'], 1, $pay + (int)$g['making'], (string)$g['itmname']);
+    }
+    if (($kind === 'race' || $kind === 'house') && resident_work_can($player, $level)[$kind]) {
+        return $offer($kind, 0, 1, $pay, '');
+    }
+    $goods = resident_work_goods($level);
     if (!$goods) {
         return null;
     }
     $g = $goods[$n % count($goods)];
     $qty = 1 + $n % 3;
-    return ['kind' => 'fetch', 'ref' => (int)$g['item'], 'qty' => $qty, 'pay' => $pay + $qty * (int)$g['cost'], 'what' => $qty === 1 ? "one {$g['itmname']}" : ['', '', 'two', 'three'][$qty] . " of {$g['itmname']}", 'said' => $lines['fetch'][$n % 3]];
+    return $offer('fetch', (int)$g['item'], $qty, $pay + $qty * (int)$g['cost'], $qty === 1 ? "one {$g['itmname']}" : ['', '', 'two', 'three'][$qty] . " of {$g['itmname']}");
 }
 
-/** Say yes. One job a day, whoever it is from: the table's key sees to that however many times it is sent. Null when taken, or why not. */
-function resident_job_take(array $me, int $id): ?string
+/** Say yes. One job a day, whoever it is from: the table's key sees to that however many times it is sent. Null when taken, or why not. $is is the offer the player was looking at ('is' of resident_offer), so that nobody says yes to another one. */
+function resident_job_take(array $me, int $id, string $is = ''): ?string
 {
     global $db;
     $r = $db->row('SELECT `r`.*, `u`.`location` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`userid` = ? AND `r`.`state` = 1', [$id]);
     $o = $r === null ? null : resident_offer($r, $r, $me);
     if ($o === null) {
         return 'They have nothing for you.';
+    }
+    if ($is !== '' && $is !== $o['is']) {
+        return 'They want something else by now. Look again before you say yes.';
     }
     $player = (int)$me['userid'];
     return $db->transaction(function () use ($db, $player, $id, $o): ?string {
@@ -618,8 +631,8 @@ function resident_job_take(array $me, int $id): ?string
 function resident_job(int $player): ?array
 {
     global $db;
-    return $db->row("SELECT `j`.*, `u`.`username`, `i`.`itmname`, `c`.`cityname`, `t`.`username` AS `target`, (SELECT COALESCE(SUM(`v`.`inv_qty`), 0) FROM `inventory` AS `v` WHERE `j`.`kind` = 'fetch' AND `v`.`inv_userid` = `j`.`userid` AND `v`.`inv_itemid` = `j`.`ref`) AS `has`
-        FROM `v4_resident_jobs` AS `j` INNER JOIN `users` AS `u` ON `u`.`userid` = `j`.`resident` LEFT JOIN `items` AS `i` ON `j`.`kind` = 'fetch' AND `i`.`itmid` = `j`.`ref` LEFT JOIN `cities` AS `c` ON `j`.`kind` = 'carry' AND `c`.`cityid` = `j`.`ref`
+    return $db->row("SELECT `j`.*, `u`.`username`, `i`.`itmname`, `c`.`cityname`, `t`.`username` AS `target`, (SELECT COALESCE(SUM(`v`.`inv_qty`), 0) FROM `inventory` AS `v` WHERE `j`.`kind` IN ('fetch', 'make') AND `v`.`inv_userid` = `j`.`userid` AND `v`.`inv_itemid` = `j`.`ref`) AS `has`
+        FROM `v4_resident_jobs` AS `j` INNER JOIN `users` AS `u` ON `u`.`userid` = `j`.`resident` LEFT JOIN `items` AS `i` ON `j`.`kind` IN ('fetch', 'make') AND `i`.`itmid` = `j`.`ref` LEFT JOIN `cities` AS `c` ON `j`.`kind` = 'carry' AND `c`.`cityid` = `j`.`ref`
         LEFT JOIN `users` AS `t` ON `j`.`kind` = 'settle' AND `t`.`userid` = `j`.`ref` WHERE `j`.`userid` = ? AND `j`.`state` = 'open' AND `j`.`ends` >= ? ORDER BY `j`.`day` DESC LIMIT 1", [$player, time()]);
 }
 
@@ -629,7 +642,9 @@ function resident_job_missing(array $j): string
     global $db;
     $player = (int)$j['userid'];
     return match ($j['kind']) {
-        'fetch' => (int)$j['has'] >= (int)$j['qty'] ? '' : 'You do not have it yet.',
+        'fetch', 'make' => (int)$j['has'] >= (int)$j['qty'] ? '' : 'You do not have it yet.',
+        'race' => resident_work_done($j) ? '' : 'Nobody has seen you on a start line since.',
+        'house' => resident_work_done($j) ? '' : 'No house has been done since. A night that ended with the law, or with nothing in the bag, was not one.',
         'carry' => (int)$db->value('SELECT `location` FROM `users` WHERE `userid` = ?', [$player], 0) === (int)$j['ref'] && travel_of($player) === null && !island_there($player) ? '' : 'You have to be there.',
         default => $db->value("SELECT 1 FROM `attacklogs` WHERE `attacker` = ? AND `attacked` = ? AND `result` = 'won' AND `time` >= ? LIMIT 1", [$player, (int)$j['ref'], (int)$j['taken']]) !== null ? '' : 'They are still on their feet.',
     };
@@ -655,7 +670,7 @@ function resident_job_done(int $player): int|string
         if ($db->exec("UPDATE `v4_resident_jobs` SET `state` = 'done' WHERE `userid` = ? AND `day` = ? AND `state` = 'open'", [$player, $j['day']]) !== 1) {
             return false;
         }
-        if ($j['kind'] === 'fetch' && !item_take($player, (int)$j['ref'], (int)$j['qty'])) {
+        if (in_array($j['kind'], ['fetch', 'make'], true) && !item_take($player, (int)$j['ref'], (int)$j['qty'])) {
             $why = 'You do not have it yet.';
             return false;
         }
