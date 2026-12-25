@@ -33,6 +33,20 @@
 .row{display:flex;gap:8px}
 .row select,.row input{flex:1;min-width:0;min-height:40px}
 
+/* the Dons between them: one chair each, and the party's colour on its back */
+.upper{margin-top:30px}
+.upper h4{margin:0 0 2px;font-size:30px;overflow-wrap:anywhere}.upper h4 a{color:var(--ink)}
+.upper .who-runs p{margin:0;color:var(--mute)}
+.seats{display:flex;gap:5px;margin:16px 0 8px}
+.seats i{flex:1;max-width:52px;height:30px;border-radius:6px 6px 2px 2px;border:2px solid var(--p);box-sizing:border-box;opacity:.6}
+.seats .in{background:var(--p);opacity:1}
+.upper .desk{margin:14px 0}.upper .desk span{display:block}.upper .desk select{box-sizing:border-box;width:100%;min-height:42px}.upper .desk button{margin-top:14px}
+.upper .desk form>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px 24px}
+.parties,.over{list-style:none;margin:0;padding:0}
+.parties li{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:4px 32px;padding:12px 0 12px 14px;border-left:5px solid var(--p);border-bottom:1px solid var(--line)}
+.parties b{margin-right:10px;font:900 21px/1.1 var(--disp)}.parties li>p{color:var(--ink)}.parties .on{font-weight:700}
+.over li{padding:7px 0;border-bottom:1px solid var(--line);color:var(--mute)}.over b{color:var(--ink)}
+
 /* the race */
 .race{margin-top:34px}
 .race header{display:flex;justify-content:space-between;align-items:end;gap:16px 28px;flex-wrap:wrap}
@@ -105,6 +119,7 @@
 .policies p{margin:0 0 4px;color:var(--mute)}
 
 .poster .portrait{border:3px solid var(--ink2);filter:saturate(.55) contrast(1.05)}
+.poster res-mark{color:#5B4F3A;border-color:#8A7B5C}
 .poster.folk h5{color:var(--ink2)}
 .poster .own,.poster .past{margin:0;font-size:14px;line-height:1.35;color:#5B4F3A}.poster .own{margin-top:-4px}.poster .past{font-style:italic}
 .tally small{display:block;color:#5B4F3A!important;margin:0!important;font-weight:600}
