@@ -281,11 +281,13 @@ function hall_vote_folk(int $userid, string $who, ?int $now = null): ?string
     if ($p === null || !hall_is_new($week) || !isset(hall_race($p['city'], 0, $now)['posters'][$who])) {
         return $p !== null && hall_is_new($week) && isset(hall_ticket($p['city'], $week)[$who]) ? $p['name'] . ' has stepped back. Pick somebody who is standing.' : 'That name is not on the ballot in the city you are in.';
     }
-    if ($db->exec('INSERT IGNORE INTO `v4_hall_votes` (`week`, `voter`, `city`, `candidate`, `at`) SELECT ?, `userid`, `location`, ?, ? FROM `users` WHERE `userid` = ? AND `location` = ? AND `level` >= ? AND `signedup` <= ?',
-            [$week, -$p['n'], $now, $userid, $p['city'], MCC_HALL_VOTE_LEVEL, $now - MCC_HALL_VOTE_DAYS * 86400]) !== 1) {
-        return hall_vote_no($userid, $week);
+    // they have no row on the ballot to hold, so the city's is held
+    $why = hall_cast($userid, $week, -$p['n'], ['SELECT 1 FROM `cities` WHERE `cityid` = ? FOR UPDATE', [$p['city']]],
+        'INSERT IGNORE INTO `v4_hall_votes` (`week`, `voter`, `city`, `candidate`, `at`) SELECT ?, `userid`, `location`, ?, ? FROM `users` WHERE `userid` = ? AND `location` = ? AND `level` >= ? AND `signedup` <= ?',
+        [$week, -$p['n'], $now, $userid, $p['city'], MCC_HALL_VOTE_LEVEL, $now - MCC_HALL_VOTE_DAYS * 86400]);
+    if ($why !== null) {
+        return $why;
     }
-    progress_add($userid, 'votes_cast');
     souls_nudge($userid, $who, 3, 1);                      // they hear about it
     return null;
 }

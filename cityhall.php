@@ -28,7 +28,7 @@ if (isset($_POST['verf'])) {
         $why = hall_stand($userid, in_str('pledge', MCC_HALL_PLEDGE_LENGTH, '', $_POST), $policy);
         $said = $why === null ? play_outcome('win', 'Your poster is up', 'You promised ' . e(MCC_HALL_POLICIES[$policy]['name']) . '. The count is on Monday.', ['money' => -MCC_HALL_DEPOSIT]) : play_outcome('info', 'No poster', $why);
     } elseif ($do === 'give') {
-        $amount = in_int('amount', 0, $_POST);
+        $amount = str_starts_with(in_str('amount', 20, '', $_POST), '-') ? 0 : in_int('amount', 0, $_POST);     // in_int() would read -500 as 500
         $why = hall_give($userid, $city, $amount);
         $said = $why === null ? play_outcome('win', 'In the city fund', 'The clerk writes your name in the book.', ['money' => -$amount]) : play_outcome('info', 'Nothing given', $why);
     } elseif ($do === 'build') {

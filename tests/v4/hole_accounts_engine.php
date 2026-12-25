@@ -220,5 +220,76 @@ check($pay([[$x, 90, 2], [$y, 15, 0]]) === $worth($x) + $worth($y), 'and a night
 $db->run("INSERT INTO `v4_resident_gangs` (`gang`, `charter`, `city`, `made`) VALUES (1, 'lost', 1, 1)");
 check($pay([[$x, 12, 2], [$y, 11, 2]]) === $worth($x) + $worth($y), 'residents\' gangs are paid as they were');
 
+echo "The box at City Hall\n";
+$votes = function () use ($db, $fresh): void {
+    $fresh();
+    foreach (['v4_hall_votes', 'v4_hall_candidates', 'v4_hall_recall', 'v4_hall_terms'] as $t) {
+        $db->exec("DELETE FROM `{$t}`");
+    }
+};
+$votes();
+$noon = strtotime('2031-03-05 12:00');                       // a Wednesday
+$next = hall_next_week($noon);
+foreach ([2, 6] as $id) {
+    $db->insert('v4_hall_candidates', ['week' => $next, 'userid' => $id, 'city' => 1, 'pledge' => 'Lamps for everybody', 'policy' => 'fights', 'deposit' => 0, 'at' => $noon]);
+}
+$for = fn (int $who): int => $one('SELECT COUNT(*) FROM `v4_hall_votes` WHERE `candidate` = ?', [$who]);
+$roof(2, 4);
+$mark(5, 7);
+check(hall_vote(2, 2, $noon) === null && $for(2) === 1, 'somebody who stands votes for themselves');
+$why = hall_vote(3, 2, $noon);
+check(is_string($why) && str_contains($why, 'under your roof') && $for(2) === 1 && progress_get(3, 'votes_cast') === 0, 'their other account does not do it again', [$why, $for(2)]);
+check(hall_vote(5, 2, $noon) === null && $for(2) === 2, 'a stranger\'s vote is a second one');
+check(is_string(hall_vote(7, 2, $noon)) && $for(2) === 2, 'and another account on the same device is not a third', $for(2));
+check(str_contains((string)hall_vote(5, 2, $noon), 'used your vote'), 'who has voted is told so');
+check(hall_vote(3, 6, $noon) === null && is_string(hall_vote(4, 6, $noon)) && $for(6) === 1, 'they may vote for somebody else, and once between them', $for(6));
+$home(2, 3, 4);
+check(hall_vote(4, 2, $noon) === null && $for(2) === 3, 'people staff know to share a home each have a vote');
+$votes();
+$was = $set['engine_hall_new'] ?? '';
+$set['engine_hall_new'] = '2020-W01';
+$who = (string)array_key_first(hall_race(1, 0, $noon)['posters']);
+$roof(8, 9);
+$told = [hall_vote_folk(8, $who, $noon), hall_vote_folk(9, $who, $noon), hall_vote_folk(10, $who, $noon)];
+check($told[0] === null && is_string($told[1]) && $told[2] === null && $for(-hall_folk($who)['n']) === 2, 'the city\'s own people have one vote from each roof too', $told);
+$set['engine_hall_new'] = $was;
+$votes();
+$db->insert('v4_hall_terms', ['city' => 1, 'week' => turf_week(), 'userid' => 30, 'votes' => 0]);
+$roof(2, 4);
+$mark(5, 7);
+$out = fn (): int => $one('SELECT COUNT(*) FROM `v4_hall_terms` WHERE `ousted` > 0');
+$told = array_map(fn (int $id): ?string => hall_recall($id, 1)['why'], [2, 3, 4]);
+check($told[0] === null && is_string($told[1]) && is_string($told[2]) && $out() === 0 && $one('SELECT COUNT(*) FROM `v4_hall_recall`') === 1, 'three accounts of one person are one name on a petition', $told);
+check(hall_recall(5, 1)['why'] === null && is_string(hall_recall(7, 1)['why']) && $out() === 0 && hall_recall(6, 1)['out'] && $out() === 1, 'three people are three, and the Don is out');
+$votes();
+
+echo "The house's part in the lottery\n";
+$day = $db->value("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'engine_lotto_day'");
+$draw = function (array $who) use ($db, $one): array {       // what is in the pot the evening before, and what they are up or down between them
+    foreach (['v3_lotto_tickets', 'v3_lotto_draws'] as $t) {
+        $db->exec("DELETE FROM `{$t}`");
+    }
+    $db->exec("UPDATE `settings` SET `conf_value` = '2031-03-01' WHERE `conf_name` = 'engine_lotto_day'");
+    $db->exec('UPDATE `users` SET `money` = 5000 WHERE `userid` BETWEEN 2 AND 9');
+    foreach ($who as $id) {
+        lotto_buy($id, 1, '2031-03-01');
+    }
+    $t = lotto_today($who[0], '2031-03-01');
+    lotto_settle('2031-03-02', fn (int $n): int => $n);
+    return [$t['pot'], $one('SELECT SUM(`money`) FROM `users` WHERE `userid` BETWEEN 2 AND 9') - 40000, $t['players']];
+};
+$fresh();
+$roof(2, 3);
+check(($r = $draw([2, 3])) === [1600, -400, 2], 'two accounts of one person have only their own money to win', $r);
+check(($r = $draw([4, 5])) === [11600, 9600, 2], 'the house adds its part for two strangers', $r);
+check(($r = $draw([2, 3, 5])) === [12400, 9400, 3], 'and for one stranger among them', $r);
+$roof(2, 9);
+check(($r = $draw(range(2, 9))) === [6400, -1600, 8], 'eight names are not two people either', $r);
+foreach (['v3_lotto_tickets', 'v3_lotto_draws'] as $t) {
+    $db->exec("DELETE FROM `{$t}`");
+}
+$db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_lotto_day'", [$day]);
+$fresh();
+
 echo $failed ? "\n{$failed} failed.\n" : "\nEverything passed.\n";
 exit($failed ? 1 : 0);
