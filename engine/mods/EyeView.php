@@ -25,10 +25,19 @@ function eye_trade(int $mood): string
     return $mood >= 35 ? 'booming' : ($mood >= 12 ? 'good' : ($mood > -12 ? 'even' : ($mood > -35 ? 'poor' : 'in a slump')));
 }
 
+/** The weather over a city at the end of an hour, in a word. A hold that was put on it since (weather_held()) is not true of the hours before. */
+function eye_sky(int $city, int $at): string
+{
+    if ($at > time() - 7200) {
+        return weather_at($city, $at)['name'];
+    }
+    $key = weather_rare_at($city, $at)['key'] ?? weather_sky($city, intdiv($at, 3600))[0];
+    return (MCC_WEATHER_RARE[$key] ?? MCC_WEATHER[$key])['name'];
+}
+
 /** What a layer says of a city, beside its name: [layer => [icon, short words]]. Plain text. $at: the moment it is of. */
 function eye_marks(int $id, array $c, int $at): array
 {
-    $w = weather_at($id, $at);
     $out = ['people' => ['users', number_format($c['folk'])]];
     if ($c['fights'] > 0) {
         $out['fights'] = ['swords', number_format($c['fights'])];
@@ -42,7 +51,7 @@ function eye_marks(int $id, array $c, int $at): array
     }
     $out['trade'] = ['chart', eye_trade($c['mood'])];
     $out['ill'] = ['heart', number_format($c['ward']) . ' and ' . number_format($c['cells']) . (($c['sick'] ?? 0) > 0 ? ', sick ' . number_format($c['sick']) : '')];
-    $out['sky'] = ['cloud', $w['name']];
+    $out['sky'] = ['cloud', eye_sky($id, $at)];
     return $out;
 }
 
@@ -78,13 +87,13 @@ function eye_map(array $world, array $cities, string $page, ?array $train = null
                 $o .= "<path class='l-war ey-war' d='M" . ($x - 24) . ' ' . ($y - 24) . 'l48 48m0-48l-48 48' . "'/>";
             }
             foreach (eye_marks($id, $is, $world['until']) as $layer => [$icon, $words]) {
-                $marks .= "<small class='l-{$layer}'>" . ui_icon($icon, 13) . e($words) . '</small>';
+                $marks .= "<small class='l-{$layer}'>" . ui_icon($icon, 13) . "<span class='sr'>" . MCC_EYE_LAYERS[$layer][0] . ': </span>' . e($words) . '</small>';
             }
         }
-        $pins .= "<a class='ey-pin" . ($x > 760 ? ' west' : '') . (($is['odd'] ?? 0) >= 60 ? ' odd' : '') . "' style='left:" . round($x / $w * 100, 2) . '%;top:' . round($y / $h * 100, 2) . "%' data-city='{$id}' href='{$page}?city={$id}#city'><i></i><span><b>" . e($c['name']) . "</b><em>{$marks}</em></span></a>";
+        $pins .= "<a class='ey-pin" . ($x > 760 ? ' west' : '') . (($is['odd'] ?? 0) >= 60 ? ' odd' : '') . "' style='left:" . round($x / $w * 100, 2) . '%;top:' . round($y / $h * 100, 2) . "%' data-city='{$id}' href='{$page}?city={$id}#city'><i></i><span><b>" . e($c['name']) . (($is['odd'] ?? 0) >= 60 ? "<span class='sr'>, out of the ordinary</span>" : '') . "</b><em>{$marks}</em></span></a>";
     }
     if ($train !== null && $train['part'] < 1) {
-        $o .= "<g class='ey-train' data-d='{$train['d']}' data-part='{$train['part']}' data-wait='{$train['wait']}' data-left='{$train['left']}'><rect x='-13' y='-6' width='26' height='12' rx='3'/></g>";
+        $o .= "<g class='ey-train in' data-d='{$train['d']}' data-part='{$train['part']}' data-wait='{$train['wait']}' data-left='{$train['left']}'><rect x='-13' y='-6' width='26' height='12' rx='3'/></g>";
     }
     return "<div class='ey-chart' tabindex='0' role='group' aria-label='Map of the cities'><div class='ey-in'>{$o}</svg>{$pins}</div></div>";
 }
@@ -115,9 +124,8 @@ function eye_words(array $world, array $cities, string $page, ?array $now = null
                     $to[$b] = $n;
                 }
             }
-            $best = fn (array $l): string => eye_n(array_sum($l), 'person', 'people') . (count($l) > 1 ? ', most of them ' : ' ');
-            $names = fn (array $l): string => e($cities[array_keys($l, max($l))[0]]['name'] ?? 'nowhere');
-            $w = weather_at($id, $world['until']);
+            $best = fn (array $l): string => eye_n(array_sum($l), 'person', 'people') . (2 * max($l) > array_sum($l) && count($l) > 1 ? ', most of them ' : ' ');
+            $names = fn (array $l): string => e($cities[array_keys($l, max($l))[0]]['name'] ?? 'nowhere') . (2 * max($l) > array_sum($l) ? '' : ' and elsewhere');
             $rows = [
                 'people' => eye_n($is['folk'], 'resident', 'residents') . $also('folk') . (isset($is['players']) ? ' and ' . eye_n($is['players'], 'player', 'players') . $also('players') : ''),
                 'ways' => ($from ? 'Came in: ' . $best($from) . 'from ' . $names($from) : 'Nobody came in') . ($to ? '. Went out: ' . $best($to) . 'to ' . $names($to) : '. Nobody went out'),
@@ -130,7 +138,7 @@ function eye_words(array $world, array $cities, string $page, ?array $now = null
                 'money' => ($is['moved'] === 0 ? 'No money moved between gangs, companies and the Hall' : worth_short($is['moved']) . ' moved between gangs, companies and the Hall') . $also('moved', worth_short(...)),
                 'trade' => 'Trade is ' . eye_trade($is['mood']) . $also('mood', eye_trade(...)) . ($is['opened'] > 0 ? ', ' . eye_n($is['opened'], 'company', 'companies') . ' opened' : '') . ($is['closed'] > 0 ? ', ' . eye_n($is['closed'], 'company', 'companies') . ' shut' : ''),
                 'ill' => number_format($is['ward']) . $also('ward') . ' in hospital, ' . number_format($is['cells']) . $also('cells') . ' in the cells' . (($is['sick'] ?? 0) > 0 || ($then['sick'] ?? 0) > 0 ? ', ' . number_format($is['sick']) . $also('sick') . ' carrying a sickness' : ''),
-                'sky' => e($w['name']),
+                'sky' => e(eye_sky($id, $world['until'])),
             ];
             foreach ($rows as $layer => $text) {
                 $line .= "<li class='l-{$layer}'>" . ui_icon(MCC_EYE_LAYERS[$layer][1], 15) . "<span>{$text}.</span></li>";
@@ -194,7 +202,7 @@ function eye_slider(array $hours, string $page): string
         $d .= ($i ? 'L' : 'M') . round(($hour - $first) / ($last - $first) * 1000) . ' ' . round(58 - 52 * $n / $top);
     }
     return "<form class='ey-time' method='get' action='{$page}'><svg viewBox='0 0 1000 60' preserveAspectRatio='none' aria-hidden='true'><path d='{$d}'/></svg>
-        <label for='ey-at' class='sr'>Hour, from " . date('j F', $first * 3600) . ' to ' . date('j F', $last * 3600) . "</label><input type='range' id='ey-at' name='at' min='{$first}' max='{$last}' value='{$at}'>
+        <label for='ey-at' class='sr'>Hour, from " . date('j F', $first * 3600) . ' to ' . date('j F', $last * 3600) . "</label><input type='range' id='ey-at' name='at' min='{$first}' max='{$last}' value='{$at}' aria-valuetext='" . date('H:i, l j F', ($at + 1) * 3600) . "'>
         <p class='ey-ends'><span>" . date('j F', $first * 3600) . "</span><span>Fights, hour by hour</span><span>Now</span></p>
         <div class='ey-keys'><button type='button' class='ghost' data-step='-24' hidden>A day back</button><button type='button' class='ghost' data-step='-1' hidden>An hour back</button><button type='button' data-play hidden aria-pressed='false'>Play</button><button type='button' class='ghost' data-step='1' hidden>An hour on</button><button type='button' class='ghost' data-step='24' hidden>A day on</button><button class='ghost' data-go>Go to that hour</button>"
         . ($at < $last ? "<a href='{$page}' data-now>Back to now</a>" : "<a href='{$page}' data-now hidden>Back to now</a>") . '</div></form>';
@@ -214,10 +222,10 @@ function eye_page(array $hours, array $world, ?array $now, array $cities, string
     return "<div class='ey" . ($now !== null ? ' two' : '') . ' ' . implode(' ', array_map(fn (string $k): string => "on-{$k}", MCC_EYE_ON)) . "' id='ey' data-live-key='eye' data-rev='" . (int)($set['engine_eye_rev'] ?? 0) . "' data-page='{$page}' data-last='{$hours[1]}'>
         <div class='ey-bar'><fieldset class='ey-layers' hidden><legend>On the map</legend>{$layers}</fieldset><button type='button' class='ghost' data-big hidden>" . ui_icon('eye', 16) . "Big screen</button></div>
         <div class='ey-maps'><section class='ey-then'" . ($now === null ? ' hidden' : '') . "><h4 data-is='when'>" . ($now === null ? '' : $p['when']) . "</h4><div data-is='map'>" . ($now === null ? '' : $p['map']) . "</div><p class='quiet' data-is='sum'>" . ($now === null ? '' : $p['sum']) . "</p></section>
-            <section class='ey-now'><h4>The last hour counted <small data-is='nowwhen'>" . eye_when($first) . "</small></h4><div data-is='nowmap'>" . eye_map($first, $cities, $page, $train) . "</div><p class='quiet' data-is='nowsum'>" . eye_sum($first) . '</p></section></div>
+            <section class='ey-now'><h4>The last hour counted <small data-is='nowwhen'>" . eye_when($first) . "</small></h4><div data-is='nowmap'>" . eye_map($first, $cities, $page, $train) . "</div><p class='quiet' data-is='nowsum'>" . eye_sum($first) . '</p>' . ($staff ? "<p class='quiet'>A gold diamond is a city with something out of the ordinary in it.</p>" : '') . '</section></div>
         ' . eye_slider($hours, $page) . "<p class='sr' role='status' data-is='said'></p>
         <div class='ey-lists'><section><h4>Worth a look <small data-is='feedwhen'>" . $p['when'] . "</small></h4><div data-is='feed'>{$p['feed']}</div></section>"
-        . ($staff ? "<section class='ey-minute'><h4>This minute</h4><div data-is='live'>" . ($live === null ? "<p class='quiet'>One moment.</p>" : eye_live_html($live, $train)) . '</div></section>' : ($train !== null ? "<section class='ey-minute'><h4>On the line</h4><p>" . e($train['say']) . " <a href='train.php'>The station</a></p></section>" : '')) . "</div>
+        . ($staff ? "<section class='ey-minute'><h4>This minute</h4><div data-is='live'>" . ($live === null ? "<p class='quiet'><a href='staff_eye.php?minute=1'>What goes on this minute</a></p>" : eye_live_html($live, $train)) . '</div></section>' : ($train !== null ? "<section class='ey-minute'><h4>On the line</h4><p>" . e($train['say']) . " <a href='train.php'>The station</a></p></section>" : '')) . "</div>
         {$city}
         <section class='ey-all'><h4>The same in words</h4><div data-is='words'>{$p['words']}</div></section></div>";
 }

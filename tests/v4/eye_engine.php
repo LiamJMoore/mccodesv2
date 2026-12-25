@@ -45,7 +45,7 @@ $db->exec('UPDATE `users` SET `location` = 1, `hospital` = 0, `jail` = 0 WHERE `
 $db->exec('UPDATE `users` SET `location` = 2 WHERE `userid` IN (' . implode(',', array_slice($ids, 0, 20)) . ')');
 $db->exec('UPDATE `users` SET `hospital` = 9 WHERE `userid` IN (' . implode(',', array_slice($ids, 0, 5)) . ')');
 $db->exec('UPDATE `users` SET `jail` = 9 WHERE `userid` IN (' . implode(',', array_slice($ids, 5, 3)) . ')');
-$folk = [1 => $one('SELECT COUNT(*) FROM `users` WHERE `user_level` = 0 AND `location` = 1'), 2 => 20];
+$folk = [1 => count($ids) - 20, 2 => 20];                                                // and not those who fight in the Battle Tent
 $db->exec('DELETE FROM `v4_resident_news`');
 $db->exec('DELETE FROM `v4_travellers`');
 $db->exec('DELETE FROM `v4_big_flows`');
@@ -58,6 +58,10 @@ foreach (array_slice($ids, 0, 4) as $i => $id) {
     $db->insert('v4_travellers', ['userid' => $id, 'trips' => 1, 'origin' => 1, 'city' => 2, 'landed' => $from + $i]);
 }
 $db->insert('v4_travellers', ['userid' => 2, 'trips' => 1, 'origin' => 3, 'city' => 2, 'landed' => $from + 9]);                  // a player
+$db->insert('v4_wars', ['id' => 901, 'a' => 1, 'b' => 2, 'started' => $from, 'ended' => $from + 30, 'state' => 'draw']);           // it ended within the hour
+foreach ([[$ids[0], $ids[1]], [$ids[0], 2], [2, $ids[1]]] as [$w, $l]) {
+    $db->insert('v4_war_hits', ['war' => 901, 'at' => $from + 20, 'side' => 'a', 'points' => 1, 'winner' => $w, 'loser' => $l, 'city' => 2]);
+}
 $m = [];
 $check(eye_due($m) && !eye_due(['eye' => [$hour, 0]]) && eye_due(['eye' => [$hour, 2]]), 'an hour that has ended is due, once, and one that was begun is finished');
 $rev = $one("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'engine_eye_rev'");
@@ -72,6 +76,7 @@ $check((int)$cell($hour, 1, 'folk') === $folk[1] && (int)$cell($hour, 2, 'folk')
 $check([(int)$cell($hour, 2, 'ward'), (int)$cell($hour, 2, 'cells')] === [5, 3], 'hospital and cells');
 $check((int)$cell($hour, 2, 'fights') === 3 && (int)$cell($hour, 1, 'moved') === 3000, 'fights and money of this hour, and not of the next or the one before', [$cell($hour, 2, 'fights'), $cell($hour, 1, 'moved')]);
 $check($db->all('SELECT `a`, `b`, `n` FROM `v4_eye_route` WHERE `hour` = ?', [$hour]) == [['a' => 1, 'b' => 2, 'n' => 4]], 'four residents went one way, and the player who went another is on no line', $db->all('SELECT * FROM `v4_eye_route`'));
+$check((int)$cell($hour, 2, 'hits') === 1, 'a blow between residents counts, and one with a player in it is not told', $cell($hour, 2, 'hits'));
 $was = $db->all('SELECT * FROM `v4_eye_city` ORDER BY `hour`, `city`');
 foreach (MCC_EYE_PARTS as $part) {
     eye_part($hour, $part);
@@ -87,6 +92,7 @@ echo "# what is unusual\n";
 $check(eye_middle([]) === 0.0 && eye_middle([5, 1, 3]) === 3.0 && eye_middle([4, 1]) === 2.5, 'the one in the middle');
 $check(eye_steps(99.0, [1, 1, 1, 1], 1.0) === 0.0, 'four days are too few to know what is usual');
 $check(eye_steps(40.0, [40, 41, 39, 40, 42], 5.0) === 0.0, 'forty where it is always forty is nothing');
+$check(eye_steps(150.0, [0, 0, 0, 0, 0], 0, true) < 0.1 && eye_steps(1e6, [0, 0, 0, 0, 0], 0, true) > 3, 'a hundred and fifty is no news where nothing moves, and a million is');
 $check(eye_steps(40.0, [4, 5, 6, 5, 4], 5.0) >= 3 && eye_steps(1.0, [60, 61, 59, 60, 62], 5.0) <= -3, 'forty where it is mostly five is something, and so is one where it is mostly sixty');
 $check(abs(eye_steps(1e6, [1e6, 1.1e6, 0.9e6, 1e6, 1e6], 0, true)) < 0.1 && eye_steps(5e7, [1e6, 1.1e6, 0.9e6, 1e6, 1e6], 0, true) > 3, 'money counts by how many times as much it is');
 $db->exec('DELETE FROM `v4_eye_city`');
@@ -114,11 +120,13 @@ for ($d = 0; $d <= 30; $d++) {
 }
 $check(eye_hours(0, true) === [$hour - 720, $hour, $hour] && eye_hours(0, false) === [$hour - 24 * MCC_EYE_SEEN, $hour, $hour], 'administrators go back as far as there is, players two weeks', [eye_hours(0, true), eye_hours(0, false)]);
 $check(eye_hours($hour - 30, true)[2] === $hour - 48 && eye_hours($hour + 99, true)[2] === $hour && eye_hours(5, false)[2] === $hour - 24 * MCC_EYE_SEEN, 'an hour nobody counted is the one before it, and there is no way past either end', eye_hours($hour - 30, true));
+$db->exec('DELETE FROM `v4_eye_hour` WHERE `hour` = ?', [$hour - 24 * MCC_EYE_SEEN]);
+$check(eye_hours(5, false) === [$hour - 24 * (MCC_EYE_SEEN - 1), $hour, $hour - 24 * (MCC_EYE_SEEN - 1)], 'and the first of the two weeks is one that was counted', eye_hours(5, false));
 $a = eye_at($hour, true);
 $p = eye_at($hour, false);
 $check($a['cities'][1]['sick'] === 50 && !array_intersect(MCC_EYE_KEPT, array_keys($p['cities'][1])) && !isset($p['all']['sick']), 'players are not told of sickness, of how many players there are, or where to look');
 $check(str_contains(implode('|', array_column($a['feed'], 'say')), 'carrying it') && !str_contains(json_encode($p), 'carrying it'), 'nor in the list');
-$check(count(eye_line('fights', $hour - 720)) === 31 && count(eye_line('fights', $hour - 720, 10)) <= 10 && eye_line('sick', 0) === [], 'the curve');
+$check(count(eye_line('fights', $hour - 720)) === 30 && count(eye_line('fights', $hour - 720, 10)) <= 10 && eye_line('sick', 0) === [], 'the curve');
 $row($hour - 24 * (MCC_EYE_KEEP + 2), 1, ['folk' => 1]);
 $put($hour - 24 * (MCC_EYE_KEEP + 2));
 foreach (MCC_EYE_PARTS as $part) {

@@ -1,8 +1,9 @@
 @charset "ISO-8859-1";
 @import url("../people.css?3");
-/* LMCodes: the map of the world (engine/mods/EyeView.php), on world.php and staff_eye.php */
+/* LMCodes: the map of the world (engine/mods/EyeView.php) */
 .ey{display:block}.ey h4 small{font:500 14px var(--body);color:var(--mute);margin-left:6px;letter-spacing:0;text-transform:none}
 .ey-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;justify-content:space-between;margin:12px 0}
+.ey-bar button{min-height:44px}.ey-feed small a,.ey-live a,.ey-minute>p a,.ey-city p.quiet a{display:inline-block;padding:13px 0;margin:-13px 0}
 .ey-bar .ic,.ey-words .ic,.ey-pin .ic{vertical-align:-3px;margin-right:5px}
 .ey-layers{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;border:0;min-width:0}.ey-layers[hidden]{display:none}
 .ey-layers legend{padding:0 0 6px;color:var(--mute);font-size:14px}
@@ -13,7 +14,11 @@
 .ey-maps{display:grid;gap:16px}.ey-maps section{min-width:0;margin:0}.ey-maps h4{margin:0 0 8px}
 @media (min-width:1300px){.ey.two .ey-maps{grid-template-columns:1fr 1fr}}
 .ey-chart{overflow-x:auto;border:1px solid var(--line2);border-radius:var(--r2);background:#0D1B27}
-.ey-in{position:relative;min-width:760px;aspect-ratio:1000/620}@media (min-width:1300px){.ey.two .ey-in{min-width:0}.ey.two .ey-pin{font-size:13px}}.ey-chart svg{display:block}.ey-in>svg{width:100%;height:100%}
+.ey-in{position:relative;min-width:760px;aspect-ratio:1000/620}
+/* two maps beside each other have room for the names; the rest is said when a city is pointed at, and in words below. So with many layers on one map */
+@media (min-width:1300px) and (max-width:1899px){.ey.two .ey-in{min-width:0}.ey.two .ey-pin,.ey.big.two .ey-pin{font-size:12.5px}.ey.two .ey-pin em{display:none}}
+.ey.many .ey-pin em{display:none}.ey .ey-pin:hover em,.ey .ey-pin:focus-visible em,.ey .ey-pin.look em{display:block}.ey-pin:hover>span,.ey-pin:focus-visible>span,.ey-pin.look>span{background:linear-gradient(90deg,#0000 12px,#0D1B27E6 0)}.ey-pin.west:hover>span,.ey-pin.west:focus-visible>span,.ey-pin.west.look>span{background:linear-gradient(270deg,#0000 12px,#0D1B27E6 0)}
+.ey-chart svg{display:block}.ey-in>svg{width:100%;height:100%}
 .c-sea{fill:#0D1B27}.c-grid{fill:none;stroke:#17293A;stroke-width:1.5}.c-shoal{fill:none;stroke:#132B3B;stroke-width:34;stroke-linejoin:round}
 .c-coast{fill:none;stroke:#6E6A5A;stroke-width:5;stroke-linejoin:round}.c-land{fill:#24272A}
 .ey-way{fill:none;stroke:#5AA9D6;stroke-opacity:.42;stroke-linecap:round}.ey-way.air{stroke:var(--ink);stroke-opacity:.28;stroke-width:1.5;stroke-dasharray:3 7}

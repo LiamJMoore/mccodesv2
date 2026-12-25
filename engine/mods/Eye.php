@@ -15,7 +15,7 @@ declare(strict_types=1);
  * whereabouts, how many players are in a city, how many are carrying a sickness, a convoy or a journey as it happens: MCC_EYE_KEPT is what is taken out, in one place, eye_at().
  */
 const MCC_EYE_EVERY = 60;                  // seconds between two parts of the count
-const MCC_EYE_MS = 8.0;                    // parts are done one after another for this long
+const MCC_EYE_MS = 3.0;                    // a second part follows the first only when that took less than this: together they are to stay under ten
 const MCC_EYE_KEEP = 60;                   // days an hour is kept...
 const MCC_EYE_SEEN = 14;                   // ...and how many of them everybody may wind back
 /** What an hour says of a city in numbers. */
@@ -37,7 +37,7 @@ function eye_put(int $hour, array $rows): void
     }
 }
 
-/** The parts of an hour, in order. Each is a few reads by index; the numbers are of the hour, and how things stand is as it is when they are counted, a minute or two after it. */
+/** The parts of an hour, in order. Each is a few reads by index; the numbers are of the hour, and how things stand is as it is when they are counted, a few minutes after it. */
 const MCC_EYE_PARTS = ['moves', 'people', 'beds', 'state', 'sum'];
 
 /** One part of the hour $hour (which has ended). */
@@ -70,15 +70,18 @@ function eye_part(int $hour, string $part): void
         $firms = $db->all("SELECT `city`, SUM(`kind` = 'opened') AS `o`, SUM(`kind` IN ('closed', 'bankrupt')) AS `c` FROM `v4_power_log` FORCE INDEX (`by_field`) WHERE `field` = 'firm' AND `at` >= ? AND `at` < ? GROUP BY `city`", [$from, $until]);
         $put('opened', $firms, 'o');
         $put('closed', $firms, 'c');
-        $put('hits', $db->all("SELECT `h`.`city`, COUNT(*) AS `n` FROM `v4_wars` AS `w` INNER JOIN `v4_war_hits` AS `h` ON `h`.`war` = `w`.`id` AND `h`.`at` >= ? AND `h`.`at` < ? WHERE `w`.`state` = 'on' GROUP BY `h`.`city`", [$from, $until]));
+        // of a war that ended in this hour as well; and residents only, once more: a blow from a player, or at one, would say where they were
+        $put('hits', $db->all("SELECT `h`.`city`, COUNT(*) AS `n` FROM `v4_wars` AS `w` INNER JOIN `v4_war_hits` AS `h` ON `h`.`war` = `w`.`id` AND `h`.`at` >= ? AND `h`.`at` < ? INNER JOIN `users` AS `x` ON `x`.`userid` = `h`.`winner` AND `x`.`user_level` = 0
+            INNER JOIN `users` AS `y` ON `y`.`userid` = `h`.`loser` AND `y`.`user_level` = 0 WHERE `w`.`state` = 'on' OR `w`.`ended` >= ? GROUP BY `h`.`city`", [$from, $until, $from]));
     } elseif ($part === 'people') {
-        // in the key alone, whoever they are
+        // in the key alone, whoever they are. The fighters of the Battle Tent are nobody's residents
+        $tent = array_column($db->all('SELECT `u`.`location`, COUNT(*) AS `n` FROM `challengebots` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`cb_npcid` WHERE `u`.`user_level` = 0 GROUP BY `u`.`location`'), 'n', 'location');
         foreach ($db->all('SELECT `location` AS `city`, SUM(`user_level` = 0) AS `r`, SUM(`user_level` > 0' . cast_not_sql('`userid`') . ') AS `p` FROM `users` FORCE INDEX (`v8_town`) WHERE `location` > 0 GROUP BY `location`') as $r) {
-            $rows[(int)$r['city']] = ['folk' => (int)$r['r'], 'players' => (int)$r['p']];
+            $rows[(int)$r['city']] = ['folk' => max(0, (int)$r['r'] - (int)($tent[(int)$r['city']] ?? 0)), 'players' => (int)$r['p']];
         }
     } elseif ($part === 'beds') {
         foreach (['ward' => 'hospital', 'cells' => 'jail'] as $col => $what) {
-            $put($col, $db->all("SELECT `location` AS `city`, COUNT(*) AS `n` FROM `users` WHERE `{$what}` > 0 AND `user_level` = 0 AND `location` > 0 GROUP BY `location`"));
+            $put($col, $db->all("SELECT `location` AS `city`, COUNT(*) AS `n` FROM `users` FORCE INDEX (`idx_{$what}`) WHERE `{$what}` > 0 AND `user_level` = 0 AND `location` > 0 GROUP BY `location`"));
         }
     } elseif ($part === 'state') {
         $sick = array_column($db->all("SELECT `id` FROM `v4_strings` WHERE `kind` = 'sick' AND `ended` = 0"), 'id');
@@ -145,7 +148,7 @@ function eye_hours(int $hour, bool $staff): array
         return [0, 0, 0];
     }
     $last = (int)$r['b'];
-    $first = $staff ? (int)$r['a'] : max((int)$r['a'], $last - MCC_EYE_SEEN * 24);
+    $first = $staff ? (int)$r['a'] : (int)$db->value('SELECT MIN(`hour`) FROM `v4_eye_hour` WHERE `hour` >= ?', [$last - MCC_EYE_SEEN * 24], $last);      // one that was counted
     $at = $hour <= 0 || $hour >= $last ? $last : (int)$db->value('SELECT MAX(`hour`) FROM `v4_eye_hour` WHERE `hour` <= ?', [max($first, $hour)], $first);
     return [$first, $last, max($first, $at)];
 }
@@ -216,6 +219,20 @@ function eye_json(array $data): string
         }
     });
     return json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR);
+}
+
+/** The answer to a script: JSON, and packed where the browser takes it, for it is a hundred thousand letters of map and the host packs nothing by itself. It ends the page. */
+function eye_answer(array $data): never
+{
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    $out = eye_json($data);
+    if (!ini_get('zlib.output_compression') && function_exists('gzencode') && str_contains((string)($_SERVER['HTTP_ACCEPT_ENCODING'] ?? ''), 'gzip')) {
+        header('Content-Encoding: gzip');
+        header('Vary: Accept-Encoding');
+        $out = (string)gzencode($out, 6);
+    }
+    exit($out);
 }
 
 /* ---- the way in ---- */

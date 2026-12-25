@@ -15,9 +15,7 @@ $world = $both[$hours[2]] ?? null;
 $now = $hours[2] < $hours[1] ? $both[$hours[1]] ?? null : null;
 $cities = travel_cities(false);
 if (isset($_GET['live'])) {
-    header('Content-Type: application/json; charset=utf-8');
-    header('Cache-Control: no-store');
-    exit($world === null ? '{}' : eye_json(eye_pieces($world, $cities, 'world.php', $now) + ['last' => $hours[1]]));
+    eye_answer($world === null ? [] : eye_pieces($world, $cities, 'world.php', $now) + ['last' => $hours[1]]);
 }
 echo "<h3>The World</h3><p class='lede'>Every city there is, and what the people in it are doing about it. It is counted once an hour, by somebody who would rather not say how.</p>";
 $city = in_int('city', 0, $_GET);

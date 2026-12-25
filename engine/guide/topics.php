@@ -410,7 +410,7 @@ return [
     'world' => ['group' => 'Other people', 'title' => 'The world map', 'icon' => 'map', 'page' => 'world.php',
         'text' => ['All the cities on one map, counted once an hour: how many residents are in each, who travels where, fights, wars, money, trade, and who runs what. Switch on what you want to see. The same is written out in words below it.',
             'The slider goes back two weeks. With an older hour on it the map is there twice, then and now. Press a city to go inside it.',
-            'The list says what is unusual, not what is big: a number is compared with the same hour of the days before. Nothing on this page says where a player is, or how many of them there are anywhere.'],
+            'The list says what is unusual, not what is big: a number is compared with the same hour of the days before. The map counts no players. Inside a city are the names of some who were seen there lately, and never of anybody who is on the road, lying low, has a price on their head or has laid a false trail.'],
         'facts' => ['Counted' => 'once an hour', 'Goes back' => MCC_EYE_SEEN . ' days'],
         'go' => ['world.php' => 'The World', 'power.php' => 'The Pecking Order', 'monorail.php' => 'The Monorail']],
     'kingmakers' => ['group' => 'Other people', 'title' => 'The Kingmakers', 'icon' => 'user', 'page' => 'kingmaker.php',

@@ -16,7 +16,7 @@ const MCC_EYE_ODD = 30;                    // a number less unusual than this is
  * whether everybody may read it, what is said when it is high, when it is low ('' for nothing)]. {n} the number, {usual} what it mostly is, {by} what it changed by, {city}.
  */
 const MCC_EYE_MEASURES = [
-    'fights' => [1.0, 5, 'n', true, '{n} fights in {city} in one hour. At this time of day it is mostly {usual}.', 'Only {n} fights in {city}, where {usual} would be usual. Somebody is saving it up.'],
+    'fights' => [1.0, 5, 'n', true, '{n} fights in {city} in one hour. At this time of day it is mostly {usual}.', 'Fights in {city}: only {n}, where {usual} would be usual. Somebody is saving it up.'],
     'hits' => [1.3, 3, 'n', true, 'The wars came to {city}: {n} blows in an hour, and mostly there are {usual}.', ''],
     'moved' => [0.9, 0, 'n', true, '{n} changed hands behind doors in {city}. The usual is {usual}.', ''],
     'opened' => [1.0, 3, 'n', true, '{n} companies opened in {city} within the hour. Mostly it is {usual}.', ''],
@@ -45,14 +45,15 @@ function eye_steps(float $x, array $before, float $floor, bool $money = false): 
         return 0.0;
     }
     if ($money) {
-        [$x, $before, $floor] = [log(1 + $x), array_map(fn (int|float $n): float => log(1 + $n), $before), 0.5];
+        // and from ten thousand up: in a city where nothing ever moves, a hundred is still a hundred
+        [$x, $before, $floor] = [log(1e4 + $x), array_map(fn (int|float $n): float => log(1e4 + $n), $before), 0.5];
     }
     $mid = eye_middle($before);
     $each = eye_middle(array_map(fn (int|float $n): float => abs($n - $mid), $before));
     return ($x - $mid) / max(1.4826 * $each, $money ? 0.0 : sqrt(abs($mid) + 1), $floor);
 }
 
-/** What is out of the ordinary in the numbers of an hour: [['kind', 'city', 'odd', 'say', 'open'], ...], and by city how odd the oddest of them is written down. Two queries, and one a city that has any. */
+/** What is out of the ordinary in the numbers of an hour: [['kind', 'city', 'odd', 'say', 'open'], ...], and by city how odd the oddest of them is written down. Three queries. */
 function eye_odd_numbers(int $hour): array
 {
     global $db;
@@ -98,13 +99,14 @@ function eye_odd_numbers(int $hour): array
                 $steps = eye_steps((float)$by, $before, max($floor, $k === 'folk' ? $x / 50 : 0));
                 $say = $by > 0 ? $high : $low;
                 $usual = 0;
-                $steps = $by > 0 === $steps > 0 ? $steps : 0.0;                               // that it fell by less than on other days is not something anybody can see
+                $steps = ($by <=> 0) === ($steps <=> 0) ? $steps : 0.0;                        // that it fell by less than on other days is not something anybody can see
             } else {
                 $before = array_column(isset($r['hours']) ? (count($r['hours']) >= 12 ? $r['hours'] : []) : array_slice($r, 1, null, true), $k);
                 $steps = eye_steps((float)$x, $before, (float)$floor, $k === 'moved');
                 $by = 0;
                 $usual = (int)round(eye_middle($before));
                 $say = $steps > 0 ? $high : $low;
+                $say = isset($r['hours']) ? str_replace('At this time of day it is mostly', 'Over the last day it was mostly', $say) : $say;
             }
             $odd = (int)min(999, round(10 * abs($steps) * $weight));
             if ($odd < MCC_EYE_ODD || $say === '') {
@@ -115,8 +117,8 @@ function eye_odd_numbers(int $hour): array
             $out[] = ['kind' => $k, 'city' => $city, 'odd' => $odd, 'open' => $open, 'at' => ($hour + 1) * 3600, 'say' => strtr($say, ['{n}' => $n($x), '{usual}' => $usual === 0 ? 'none' : $n($usual), '{by}' => $n($by), '{city}' => $names[$city]])];
         }
     }
-    foreach ($most as $city => $odd) {
-        $db->exec('UPDATE `v4_eye_city` SET `odd` = ? WHERE `hour` = ? AND `city` = ?', [$odd, $hour, $city]);
+    if ($most) {
+        eye_put($hour, array_map(fn (int $odd): array => ['odd' => $odd], $most));
     }
     return $out;
 }

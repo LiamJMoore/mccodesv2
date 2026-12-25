@@ -10,11 +10,9 @@ if (isset($_GET['live'])) {
 }
 require_once('sglobals.php');
 if (isset($_GET['live'])) {
-    header('Content-Type: application/json; charset=utf-8');
-    header('Cache-Control: no-store');
     if (!staff_can('administrator')) {
         http_response_code(403);
-        exit('{}');
+        eye_answer([]);
     }
 } else {
     staff_need('administrator');
@@ -24,14 +22,14 @@ $now = time();
 if (($_GET['live'] ?? '') === 'now') {
     $live = eye_live($cities, $now);
     $train = eye_train($cities, $now);
-    exit(eye_json(['live' => eye_live_html($live, $train), 'ways' => array_map(fn (array $w): array => [travel_route($cities[$w[0]]['place'], $cities[$w[1]]['place']), $w[2]], $live['ways'])]));
+    eye_answer(['live' => eye_live_html($live, $train), 'ways' => array_map(fn (array $w): array => [travel_route($cities[$w[0]]['place'], $cities[$w[1]]['place']), $w[2]], $live['ways'])]);
 }
 $hours = eye_hours(in_int('at', 0, $_GET), true);
 $both = $hours[2] > 0 ? eye_ats([$hours[2], $hours[1]], true) : [];
 $world = $both[$hours[2]] ?? null;
 $last = $hours[2] < $hours[1] ? $both[$hours[1]] ?? null : null;
 if (isset($_GET['live'])) {
-    exit($world === null ? '{}' : eye_json(eye_pieces($world, $cities, 'staff_eye.php', $last) + ['last' => $hours[1]]));
+    eye_answer($world === null ? [] : eye_pieces($world, $cities, 'staff_eye.php', $last) + ['last' => $hours[1]]);
 }
 echo staff_page_head('The Eye', 'Every city, this minute or any hour of the last two months. Nobody down there knows it is open. Players have a smaller one of their own, with less in it.');
 if ($world === null) {
@@ -43,7 +41,7 @@ if ($world === null) {
 echo "<link href='" . ui_file('css/page/world.css') . "' rel='stylesheet'><script src='" . ui_file('js/page/world.js') . "' defer></script>";
 $city = in_int('city', 0, $_GET);
 $one = isset($cities[$city]);
-// with a city open there is enough on the page: this minute is asked for when it stands
-echo eye_page($hours, $world, $last, $cities, 'staff_eye.php', $one || $last !== null ? null : eye_live($cities, $now), eye_train($cities, $now),
+// this minute is asked for by js/page/staff_eye.js when the page stands; without scripts, and with nothing else open, it is drawn here
+echo eye_page($hours, $world, $last, $cities, 'staff_eye.php', isset($_GET['minute']) && !$one && $last === null ? eye_live($cities, $now) : null, eye_train($cities, $now),
     $one ? eye_city_html($city, in_choice('in', array_keys(MCC_EYE_IN), 'blocks', $_GET), ($last ?? $world)['cities'][$city] ?? null, true, (int)$userid, 'staff_eye.php') : '');
 $h->endpage();

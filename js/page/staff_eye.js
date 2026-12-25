@@ -8,7 +8,7 @@
         busy = true; then = Date.now();
         fetch('staff_eye.php?live=now', { credentials: 'same-origin' }).then(function (r) { return r.ok && !r.redirected ? r.json() : null; }).then(function (d) {
             if (d && d.live && el.isConnected) {
-                el.innerHTML = d.live;
+                if (!el.contains(document.activeElement)) { el.innerHTML = d.live; }
                 document.dispatchEvent(new CustomEvent('ey:air', { detail: d.ways }));
             }
         }).catch(function () { /* the next time */ }).then(function () { busy = false; });
