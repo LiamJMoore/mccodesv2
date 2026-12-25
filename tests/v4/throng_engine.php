@@ -205,12 +205,12 @@ check($one('SELECT COUNT(*) FROM `v4_resident_sway` WHERE `userid` = ?', [$a]) =
 check(resident_feuds_most() === MCC_TIES_FEUDS * 4, 'a bigger city has room for more feuds', resident_feuds_most());
 $db->exec('UPDATE `v4_residents` SET `came` = ? WHERE `userid` IN (?, ?)', [$now - (MCC_RETIRE_DAYS + 5) * 86400, $ids[20], $ids[21]]);
 $gone = fn (): int => $one('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 2');
-$m = ['retired' => $now - 2 * intdiv(MCC_RETIRE_EVERY, 4)];
+$m = ['retired' => $now - intdiv(MCC_RETIRE_EVERY * 2500, 4100)];                 // long enough here, and too soon for a thousand
 $was = $gone();
 $GLOBALS['mcc_resident_steps']['retire']['do']($m);
 $first = $gone() - $was;
 $GLOBALS['mcc_resident_steps']['retire']['do']($m);
-check($first === 1 && $gone() - $was === 1, 'they retire one at a time, and four times as often among four thousand as among a thousand', [$first, $gone() - $was]);
+check($first === 1 && $gone() - $was === 1, 'they retire one at a time, and more often in a bigger city', [$first, $gone() - $was]);
 
 resident_set('resident_target', (string)$here());
 echo $failed ? "\n{$failed} failed\n" : "\nall good\n";

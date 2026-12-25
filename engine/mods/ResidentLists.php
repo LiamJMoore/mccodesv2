@@ -7,6 +7,7 @@ declare(strict_types=1);
  */
 const MCC_RESIDENT_FRESH = 7200;           // what they were last seen doing is still true for this long
 const MCC_RESIDENT_LATELY = 21600;         // and "lately" is this long
+const MCC_RESIDENT_GANGS_SHOWN = 30;         // of their gangs, on residents.php
 const MCC_RESIDENT_PAGE = 48;              // windows on one page of the lodging house
 const MCC_RESIDENT_NEW = 10;               // under this level nobody more than MCC_RESIDENT_ABOVE levels up is suggested
 const MCC_RESIDENT_ABOVE = 2;

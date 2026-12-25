@@ -23,7 +23,7 @@ const MCC_RESIDENT_JOB_PAY = 3;            // percent of an ordinary day
 const MCC_RESIDENT_JOB_HOURS = 24;
 const MCC_RESIDENT_LINES = 5400;           // seconds between one line about residents on the Wire and the next...
 const MCC_RESIDENT_LINES_BUSY = [8, 10800];      // ...or this many, when players have made so many in a day
-const MCC_RESIDENT_NEWS_KEEP = [3000, 30 * 86400];      // so many stories stay in the book, whatever they are, and news for this long: a thousand residents have two thousand fights a day
+const MCC_RESIDENT_NEWS_KEEP = [12000, 30 * 86400];     // so many stories stay in the book, whatever they are, and news for this long: ten thousand residents have some six thousand a day
 const MCC_RESIDENT_NEWS_OLD = 6 * 3600;    // older than this is no news for the Wire
 
 /**
@@ -88,7 +88,8 @@ function resident_live(int $id): void
             return;
         }
         if (random_int(1, 12) === 1) {                               // about once a day
-            $db->exec('DELETE FROM `v3_ledger` WHERE `userid` = ? AND `at` < ? LIMIT 400', [$id, $now - 7 * 86400]);
+            $db->exec('DELETE FROM `v3_ledger` WHERE `userid` = ? AND `at` < ? LIMIT 400', [$id, $now - 3 * 86400]);
+            $db->exec('DELETE FROM `v4_gym_weeks` WHERE `userid` = ? AND `week` < ?', [$id, gym_week($now) - MCC_GYM_DIARY]);         // the page shows no more
         }
         if ((int)$u['level'] < 100 && (int)$u['exp'] >= resident_exp_need((int)$u['level'])) {
             resident_level($u);

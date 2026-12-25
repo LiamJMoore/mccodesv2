@@ -11,7 +11,7 @@ const MCC_TIES_LEAD = 6;                   // won by being this far ahead
 const MCC_TIES_COLD = [14 * 86400, 30 * 86400];      // forgotten when they have not fought for this long; a feud takes longer
 const MCC_RETIRE_LEVEL = [90, 30];         // retires from this level, when they have been here so many days...
 const MCC_RETIRE_DAYS = 120;               // ...or after this many, at any level
-const MCC_RETIRE_EVERY = 28800;            // seconds between one and the next, for each thousand of them
+const MCC_RETIRE_EVERY = 28800;            // seconds between one and the next, for each two and a half thousand of them
 
 /** How many feuds there is room for: more in a bigger city. */
 function resident_feuds_most(): int
@@ -55,7 +55,7 @@ function resident_ties_cool(): void
 {
     global $db;
     $now = time();
-    $db->exec("DELETE FROM `v4_resident_ties` WHERE `kind` = '' AND `at` < ? LIMIT 5000", [$now - MCC_TIES_COLD[0]]);
+    $db->exec("DELETE FROM `v4_resident_ties` WHERE `kind` = '' AND `at` < ? LIMIT 20000", [$now - MCC_TIES_COLD[0]]);
     $db->exec("DELETE FROM `v4_resident_ties` WHERE `kind` = 'feud' AND `at` < ?", [$now - MCC_TIES_COLD[1]]);
 }
 
@@ -104,9 +104,9 @@ resident_house_step('ties', 86400, function (array &$m): void {
 });
 resident_house_step('retire', 1440, function (array &$m): void {
     global $db;
-    // one every MCC_RETIRE_EVERY seconds for each thousand of them, or a big city would only ever grow old
+    // more of them in a bigger city, or it would only ever grow old. Not as many as there are thousands: those who have gone keep their page for good
     $here = (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1');
-    if (time() - (int)($m['retired'] ?? 0) >= intdiv(MCC_RETIRE_EVERY * 1000, max(1000, $here))) {
+    if (time() - (int)($m['retired'] ?? 0) >= intdiv(MCC_RETIRE_EVERY * 2500, max(2500, $here))) {
         $m['retired'] = time();
         resident_retire();
     }

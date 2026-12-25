@@ -1081,7 +1081,7 @@ function city_busy(int $limit = 5): array
 {
     global $db;
     $out = [];
-    foreach ($db->all("SELECT `page`, COUNT(DISTINCT `userid`) AS `n` FROM `v3_ledger` WHERE `at` >= ? AND `page` NOT LIKE 'staff%' AND `page` NOT IN ('cli', '') GROUP BY `page` ORDER BY `n` DESC, `page` LIMIT {$limit}", [strtotime('today')]) as $r) {
+    foreach ($db->all("SELECT `page`, COUNT(DISTINCT `userid`) AS `n` FROM `v3_ledger` WHERE `at` >= ? AND `page` NOT LIKE 'staff%' AND `page` NOT IN ('cli', '', 'residents') GROUP BY `page` ORDER BY `n` DESC, `page` LIMIT {$limit}", [strtotime('today')]) as $r) {
         $out[] = [ledger_label((string)$r['page'], ''), (int)$r['n']];
     }
     return $out;
