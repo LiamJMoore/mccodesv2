@@ -448,7 +448,7 @@ function raise_firm_plan(array $x): array
     $k = MCC_FIRMS[$x['arg']];
     $head = resident_head($x['id'], $x['arg'], (string)$x['r']['trade']);
     return [...raise_level_line((int)$x['u']['level'], $k['level']), 'They open a ' . strtolower($k['name']) . ' at the price anybody pays, ' . raise_cash($k['price']) . ', and have ' . raise_cash(intdiv($k['price'] * MCC_RAISE_FIRM[0], 100)) . ' or so put by for a bad week.',
-        raise_cash(raise_firm_needs($x['arg'], god_saved($x['id']))) . ' of it out of Old Man Harrow\'s vault.', "They have a head for business of {$head} out of 100 in that trade, so it may " . ($head >= 60 ? 'well do.' : ($head >= 34 ? 'do, or not.' : 'well not last.')), 'Whatever post they have now they leave. After that it is a company like any other, and can fail.'];
+        (($gift = raise_firm_needs($x['arg'], god_saved($x['id']))) > 0 ? raise_cash($gift) . ' of it out of Old Man Harrow\'s vault.' : 'They have that much put by themselves, so Old Man Harrow is out of it.'), "They have a head for business of {$head} out of 100 in that trade, so it may " . ($head >= 60 ? 'well do.' : ($head >= 34 ? 'do, or not.' : 'well not last.')), 'Whatever post they have now they leave. After that it is a company like any other, and can fail.'];
 }
 
 function raise_firm_go(array $x, int $act, int $now): array

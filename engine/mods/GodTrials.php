@@ -849,6 +849,6 @@ function god_trial_arrest_turn(array &$a, array $x, int $now): void
 
 god_power('arrest', ['name' => 'Have them arrested', 'line' => 'A charge out of their own trade, and a cell. Their friends may have them out again before the tea is cold. What it does for their name depends on them.', 'icon' => 'lock', 'group' => 'trial', 'harm' => true, 'heavy' => true, 'days' => MCC_TRIAL_CELL_DAYS, 'rest' => 7, 'fields' => ['arg'],
     'options' => fn (array $x): array => MCC_TRIAL_CELL, 'bar' => god_trial_arrest_bar(...),
-    'plan' => fn (array $x): array => ["{$x['arg']} minutes in a cell, on an ordinary charge. The city hears of it the way it hears of any arrest.", 'Friends in their gang may get them out after ' . intdiv(MCC_RESIDENT_SPRING_WAIT, 60) . ' minutes, and anybody can pay their bail.',
+    'plan' => fn (array $x): array => [MCC_TRIAL_CELL[$x['arg']] . " in a cell, on an ordinary charge. The city hears of it the way it hears of any arrest.", 'Friends in their gang may get them out after ' . intdiv(MCC_RESIDENT_SPRING_WAIT, 60) . ' minutes, and anybody can pay their bail.',
         'If they run a gang and have picked somebody to come after them, they may find that the chair has been filled.'],
     'go' => god_trial_arrest_go(...), 'step' => god_trial_arrest_step(...)]);
