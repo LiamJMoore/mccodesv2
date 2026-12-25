@@ -542,5 +542,17 @@ foreach (['v4_track_meetings', 'v4_track_races'] as $t) {
     $db->exec("DELETE FROM `{$t}`");
 }
 $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_track_due'", [(string)$was]);
+
+// a game at somebody's table that is over and cleared away just as a guest takes a chair at it
+$tid = tables_open('call', 'wait', ['seats' => array_fill(0, 6, null), 'step' => 1], '', 4000000000000);
+$game = (int)$db->insert('v4_table_calls', ['host' => 3, 'list' => 'open', 'fee' => 100, 'starts' => time() + 600, 'state' => 'door', 'table_id' => $tid, 'made' => time()]);
+$db->then = ['FROM `v4_tables` WHERE `id` = ? FOR UPDATE', fn () => $db->exec('DELETE FROM `v4_table_calls` WHERE `id` = ?', [$game])];
+try {
+    $sat = tables_call_sit(['jail' => 0, 'hospital' => 0] + $db->row('SELECT * FROM `users` WHERE `userid` = 2'), $game);
+} catch (Throwable $e) {
+    $sat = $e->getMessage();
+}
+check(is_array($sat) && isset($sat['why']) && $db->then === [], 'a chair at a game that has just been cleared away is refused in words', $sat);
+$db->exec('DELETE FROM `v4_tables` WHERE `id` = ?', [$tid]);
 echo $bad === 0 ? "The engine holds.\n" : "{$bad} FAILED.\n";
 exit($bad === 0 ? 0 : 1);
