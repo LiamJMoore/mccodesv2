@@ -22,6 +22,7 @@ declare(strict_types=1);
  */
 const MCC_RESIDENT_FIRMS = 12;             // at most, when a thousand residents are about
 const MCC_RESIDENT_FIRM_KIND = 2;          // of one trade, less what players have open in it
+const MCC_RESIDENT_FIRM_STUCK = 3600;      // one that cannot be seen to is left this long, and the others get their turn
 const MCC_RESIDENT_FIRM_GAP = [1200, 21600];     // seconds between one opening and the next: while there are few, and after that
 const MCC_RESIDENT_POSTS = 2;              // players in one company
 const MCC_RESIDENT_POST_PAY = 4;           // percent of ordinary_day()
@@ -54,37 +55,61 @@ function resident_post_wage(string $kind, string $post, int $level): int
     return max(1, min(MCC_FIRMS[$kind]['posts'][$post][4], (int)(ordinary_day(max(1, $level)) * MCC_RESIDENT_POST_PAY / 100)));
 }
 
+/** Do one thing for one company ('f12') or one asker ('a34'). If it cannot be done it is noted, and left for an hour: tried first every time, it would keep all the others waiting for good. */
+function resident_firm_try(array &$m, string $which, callable $do): void
+{
+    try {
+        $do();
+    } catch (Throwable $e) {
+        $held = str_starts_with($e->getMessage(), '1205') || str_starts_with($e->getMessage(), '1213');      // somebody else has the row: ordinary, and soon over
+        $m['stuck'][$which] = time() + ($held ? 60 : MCC_RESIDENT_FIRM_STUCK);
+        if (!$held) {
+            error_log("Residents: {$which}: " . $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine());
+        }
+    }
+}
+
 /** One thing that wants doing at the residents' companies, the most pressing first: whoever has asked for a post, a day to close, a place to give up, an owner's round, a new company. */
 function resident_firms_step(array &$m): void
 {
     global $db;
     $now = time();
     $today = firm_today();
+    $m['stuck'] = array_filter($m['stuck'] ?? [], fn (int $until): bool => $until > $now);
     $asks = $db->all("SELECT `a`.* FROM `v4_firm_asks` AS `a` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `a`.`firm` AND `f`.`npc` = 1 WHERE `a`.`side` = 'asks' AND `a`.`at` + ? + 60 * MOD(`a`.`id` * 5, ?) <= ? ORDER BY `a`.`at` LIMIT 10", [...MCC_RESIDENT_ANSWER, $now]);
+    $asks = array_filter($asks, fn (array $a): bool => !isset($m['stuck']['a' . $a['id']]));
     if ($asks) {
-        array_walk($asks, 'resident_firm_answer');
+        foreach ($asks as $a) {
+            resident_firm_try($m, 'a' . $a['id'], fn () => resident_firm_answer($a));
+        }
         return;
     }
     $firms = $db->all("SELECT `f`.`id`, `f`.`owner`, `f`.`state`, `f`.`day`, `f`.`st`, `r`.`starts`, `r`.`state` AS `about` FROM `v4_firms` AS `f` LEFT JOIN `v4_residents` AS `r` ON `r`.`userid` = `f`.`owner` WHERE `f`.`npc` = 1 AND `f`.`state` <> 'closed' ORDER BY `f`.`day`, `f`.`id`");
-    foreach ($firms as $f) {
+    $can = array_filter($firms, fn (array $f): bool => !isset($m['stuck']['f' . $f['id']]));
+    foreach ($can as $f) {
         if ($f['state'] === 'quiet' || (int)$f['about'] !== 1) {
-            resident_firm_shut((int)$f['id']);
+            resident_firm_try($m, 'f' . $f['id'], fn () => resident_firm_shut((int)$f['id']));
             return;
         }
         if ((int)$f['day'] < $today - 1) {
-            firm_settle((int)$f['id'], 1);                               // one day at a time: a second that could not be closed would lose the first one's credit
+            resident_firm_try($m, 'f' . $f['id'], function () use ($db, $f): void {
+                firm_settle((int)$f['id'], 1);                           // one day at a time: a second that could not be closed would lose the first one's credit
+                if ($db->value("SELECT 1 FROM `v4_firms` WHERE `id` = ? AND `state` = 'open' AND `day` = ?", [(int)$f['id'], (int)$f['day']]) !== null) {
+                    throw new RuntimeException('its day does not close');
+                }
+            });
             return;
         }
     }
-    $s = $firms ? $db->row('SELECT `s`.`userid`, `s`.`firm` FROM `v4_firm_staff` AS `s` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `s`.`firm` AND `f`.`npc` = 1 INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE `u`.`user_level` <> 0 AND `u`.`laston` < ? AND `s`.`since` < ? LIMIT 1', [$now - MCC_RESIDENT_POST_AWAY, $now - MCC_RESIDENT_POST_AWAY]) : null;
+    $s = $can ? $db->row('SELECT `s`.`userid`, `s`.`firm` FROM `v4_firm_staff` AS `s` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `s`.`firm` AND `f`.`npc` = 1 INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE `u`.`user_level` <> 0 AND `u`.`laston` < ? AND `s`.`since` < ? AND `f`.`id` IN (' . implode(', ', array_map('intval', array_column($can, 'id'))) . ') LIMIT 1', [$now - MCC_RESIDENT_POST_AWAY, $now - MCC_RESIDENT_POST_AWAY]) : null;
     if ($s !== null) {
-        resident_firm_let_go((int)$s['firm'], (int)$s['userid']);
+        resident_firm_try($m, 'f' . $s['firm'], fn () => resident_firm_let_go((int)$s['firm'], (int)$s['userid']));
         return;
     }
-    foreach ($firms as $f) {
+    foreach ($can as $f) {
         $look = (int)(firm_unpack_st((string)$f['st'])['look'] ?? 0);
         if ($look < $today && (resident_awake((int)$f['starts'], $now) || $look < $today - 1)) {
-            resident_firm_look((int)$f['id']);
+            resident_firm_try($m, 'f' . $f['id'], fn () => resident_firm_look((int)$f['id']));
             return;
         }
     }
