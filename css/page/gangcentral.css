@@ -1,5 +1,5 @@
 @charset "ISO-8859-1";
-@import url("../people.css?1");
+@import url("../people.css?2");
 @import url("parts-doors.css?1");
 @import url("parts-banner.css?1");
 /* The street: every gang's front side by side, on one pavement. */
@@ -15,6 +15,14 @@
 .chip input:checked+span{background:var(--acc-tint);color:var(--acc3);box-shadow:inset 0 0 0 1px var(--acc)}
 .chip input:checked+span::before{border-color:var(--acc);background:var(--acc);clip-path:polygon(0 45%,18% 28%,40% 52%,82% 6%,100% 24%,42% 92%)}
 .chip input:focus-visible+span{outline:2px solid var(--acc3);outline-offset:2px}
+/* whose they are, and the way to fewer of them */
+.crews .folk-tabs{margin-bottom:4px}.crew-sift{margin:0 0 18px}.crew-sift summary{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;color:var(--mute);text-decoration:underline;text-underline-offset:4px;list-style:none}
+.crew-sift summary::-webkit-details-marker{display:none}.crew-sift .crew-find{margin:8px 0 26px}
+.page .crew-by{margin:0 0 16px}.page .street+.crew-by,.page .street+.quiet{margin-top:34px}.page .crew-why{margin:-10px 0 16px}
+/* residents' gangs that would not have the reader yet: a line each */
+.crew-lines{list-style:none;margin:0 0 26px;padding:0;border-top:1px solid var(--line)}
+.crew-lines li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:14px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.crew-lines a{font-weight:600}.crew-lines a:not(:hover){color:var(--ink)}.crew-lines small{display:block;color:var(--mute);font-size:14px}.crew-lines li>span{color:var(--mute);text-align:right}
 .crew-nil{margin:0 0 26px;color:var(--mute);font-size:16px}.crew-nil b{display:block;color:var(--ink);font:900 26px/1.1 var(--disp)}
 .front-lot{--f:#1B1B1F;--m:#5C5443;background:none;border-style:dashed}
 .front-lot:nth-child(odd){grid-column:1/-1}

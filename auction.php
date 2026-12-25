@@ -45,11 +45,12 @@ foreach ($open as $a) {
         $block = $a;
     }
 }
-if ($block === null) {                                       // nothing asked for: the soonest to close that people want, or the soonest
-    foreach ($open as $a) {
+if ($block === null) {                                       // nothing asked for: another player's lot if there is one, the soonest to close that people want, or the soonest
+    $of = array_values(array_filter($open, fn (array $a): bool => real_person($a) && (int)$a['seller'] !== $userid)) ?: $open;
+    foreach ($of as $a) {
         $block ??= (int)$a['bids'] > 0 ? $a : null;
     }
-    $block ??= $open[0] ?? null;
+    $block ??= $of[0] ?? null;
 }
 sold_usual([(int)($block['item'] ?? 0), ...array_column($goods, 'itmid')]);          // the block's and the bag's, asked for together
 $name = fn (array $a): string => ((int)$a['qty'] > 1 ? number_format((int)$a['qty']) . ' &times; ' : '') . e((string)$a['itmname']);
@@ -90,11 +91,14 @@ if ($block === null) {
 }
 $rest = array_filter($open, fn (array $a): bool => $block === null || (int)$a['id'] !== (int)$block['id']);
 if ($rest) {
-    echo "<h4>Still to come</h4><ul class='lots'>";
+    $first = real_person(reset($rest));
+    echo '<h4>' . ($first ? 'Still to come' : 'From residents, who are played by the computer') . "</h4><ul class='lots'>";
+    $apart = real_apart("<ul class='lots'>", 'From residents, who are played by the computer');
     foreach ($rest as $a) {
+        echo $apart($a);
         $mine = (int)$a['seller'] === $userid;
         $how = (int)$a['bidder'] === $userid ? "<span class='tag good'>You are winning</span>" : ((int)$a['yours'] > 0 ? "<span class='tag bad'>Outbid</span>" : ($mine ? "<span class='tag'>Yours</span>" : ''));
-        echo "<li><a href='auction.php?lot={$a['id']}' data-lot>" . item_art($a, 56) . '<span><b>' . $name($a) . "</b>{$how}<small>" . ((int)$a['bids'] === 0 ? 'No bids, starts at' : number_format((int)$a['bids']) . ((int)$a['bids'] === 1 ? ' bid' : ' bids')) . '</small></span><span class=\'end\'><b>' . money_formatter((int)$a['bidder'] > 0 ? (int)$a['bid'] : (int)$a['start_bid']) . '</b><small>' . clock_left((int)$a['ends'] - time(), false) . '</small></span></a></li>';
+        echo "<li><a href='auction.php?lot={$a['id']}' data-lot>" . item_art($a, 56) . '<span><b>' . $name($a) . "</b>{$how}<small>" . ($mine ? '' : (real_person($a) ? '<em>' . e((string)$a['sname']) . '</em>' : e((string)$a['sname'])) . ', ') . ((int)$a['bids'] === 0 ? ($mine ? 'No bids' : 'no bids') . ' yet' : number_format((int)$a['bids']) . ((int)$a['bids'] === 1 ? ' bid' : ' bids')) . '</small></span><span class=\'end\'><b>' . money_formatter((int)$a['bidder'] > 0 ? (int)$a['bid'] : (int)$a['start_bid']) . '</b><small>' . clock_left((int)$a['ends'] - time(), false) . '</small></span></a></li>';
     }
     echo '</ul>';
 }

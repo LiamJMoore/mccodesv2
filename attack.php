@@ -63,7 +63,7 @@ if ($target === $userid) {
 }
 $both = $target > 0 ? fight_fighters([$userid, $target]) : [];
 if (!isset($both[$target])) {
-    page_stop('Nobody there', "Pick somebody to fight. The Battle Tent always has takers, and <a href='targets.php'>your targets</a> has people near your level.", 'swords', 'battletent.php', 'Battle Tent');
+    page_stop('Nobody there', "Pick somebody to fight. The Battle Tent always has takers, and <a href='targets.php#near'>your targets</a> has people near your level.", 'swords', 'battletent.php', 'Battle Tent');
 }
 $me = $both[$userid];
 $them = $both[$target];
@@ -113,7 +113,7 @@ if ($fight === null) {
         echo play_outcome('info', ['walked' => 'You walked away', 'lapsed' => 'They are gone'][$fight['state']] ?? 'The fight is off', fight_over_words($fight), ['exp' => -(int)($fight['exp'] ?? 0)]);
     }
     if (!in_array($fight['state'], ['on', 'won'], true)) {
-        echo "<p class='onward'><a class='btn ghost' href='" . ((int)$them['user_level'] === 0 && !resident_named($name) ? "battletent.php'>Battle Tent" : "viewuser.php?u={$target}'>Their profile") . '</a> ' . (in_array($fight['state'], ['done', 'lost'], true) ? replay_link('fight', $fight['id']) . ' ' : '') . "<a class='btn ghost' href='index.php'>Home</a></p>";
+        echo "<p class='onward'><a class='btn ghost' href='" . ((int)$them['user_level'] === 0 && !resident_named($name) ? "battletent.php'>Battle Tent" : "viewuser.php?u={$target}'>Their profile") . '</a> ' . (in_array($fight['state'], ['done', 'lost'], true) ? replay_link('fight', $fight['id']) . ' ' : '') . ($fight['state'] === 'lost' ? "<a class='btn ghost' href='targets.php#near'>Somebody easier</a></p>" : "<a class='btn ghost' href='index.php'>Home</a></p>");
     }
     echo fight_rounds($fight, e($name)) . '</div>';
 }

@@ -236,7 +236,7 @@ function places_named(?array $mine): array
 
 /**
  * What is written beside a place: $marks (home_marks()), and on top of that what is under way there, what a thing of theirs is asking for,
- * and rewards that are waiting. $today: the missions too, for the pages that list places. [key => ['text', 'hot']]
+ * rewards that are waiting, and how many other players are here, if any are. $today: the missions too, for the pages that list places. [key => ['text', 'hot']]
  */
 function places_marks(array $ir, ?array $mine, array $marks = [], bool $today = false): array
 {
@@ -259,6 +259,9 @@ function places_marks(array $ir, ?array $mine, array $marks = [], bool $today = 
     }
     if ((int)$ir['new_announcements'] > 0) {
         $marks['announcements.php'] = ['text' => (int)$ir['new_announcements'] . ' new', 'hot' => true];
+    }
+    if (($today || in_array('usersonline.php', pins_of(once('menu_facts', fn () => null)['pins'] ?? null), true)) && ($n = players_about($me)) > 0) {
+        $marks['usersonline.php'] ??= ['text' => "{$n} here", 'hot' => true];
     }
     foreach ($today ? once('missions', fn () => missions_today($me, (int)$ir['level'])) : [] as $m) {      // a mission is never for a place that is not on the list
         if ((int)$m['claimed'] === 0 && (int)$m['progress'] < (int)$m['target'] && isset(MCC_MISSIONS[$m['mission']]['href'])) {

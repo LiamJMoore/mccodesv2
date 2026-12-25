@@ -76,17 +76,38 @@ function crew_front(array $g, array $k, string $act, string $tag = '', bool $big
     $shown = $residents ? resident_plain($name) : $name;
     $door = crew_door($g);
     [$n, $cap] = [(int)$g['members'], (int)$g['gangCAPACITY']];
-    [$word, $means] = crew_door_words($door, $n >= $cap, $residents);
+    [$word, $means] = crew_door_words($door, crew_full($g), $residents);
+    $grade = '<p>' . gang_grade_show((int)$g['grade'] ?: gang_grade((int)$g['gangRESPECT'], (int)$g['won'])) . '</p>';
     $pref = gang_plain($g['gangPREF']);
     $num = fn (string $label, string $value): string => "<div><dt>{$label}</dt><dd>{$value}</dd></div>";
     $h = $big ? 'h3' : 'h4';
     $title = $big ? text_show($shown) : "<a href='gangs.php?action=view&amp;ID={$id}'>" . text_show($shown) . '</a>';
     $led = $g['boss'] !== null ? "Led by <a href='viewuser.php?u={$g['gangPRESIDENT']}'>" . plate_name((int)$g['gangPRESIDENT'], $g['boss']) . '</a>' : 'Nobody in the chair';
     $sign = $big ? '<div><p>' : gang_crest($id, $name, $pref, 60) . "<div><{$h}>{$title}</{$h}><p>";                // on its own page the name is on the banner, over all of this
-    return "<article class='front" . ($big ? ' front-big' : '') . "' id='gang-{$id}' style='--f:{$field};--m:{$mark}'><header>{$sign}" . ($pref !== '' && !$residents ? '<b>' . text_show($pref) . '</b> ' : '') . ($residents ? "<b title='Played by the computer. Players can join.'>Residents</b> " : '') . "{$led}{$tag}</p>" . ($big ? '' : '<p>' . gang_grade_show((int)$g['grade'] ?: gang_grade((int)$g['gangRESPECT'], (int)$g['won'])) . '</p>') . "</div></header>
+    return "<article class='front" . ($big ? ' front-big' : '') . "' id='gang-{$id}' style='--f:{$field};--m:{$mark}'><header>{$sign}" . ($pref !== '' && !$residents ? '<b>' . text_show($pref) . '</b> ' : '') . ($residents ? "<b title='Played by the computer. Players can join.'>Residents</b> " : '') . "{$led}{$tag}</p>" . ($residents ? '<p>' . crew_folk($g) . '</p>' : ($big ? '' : $grade)) . "</div></header>
 <div class='front-in'><figure><svg viewBox='0 0 96 120' width='96' height='120' aria-hidden='true'><use href='#door-" . ($door === '' ? 'none' : $door) . "'/></svg><figcaption><b>{$word}</b>{$means}</figcaption></figure>
-<div class='front-say'>" . crew_note($g, $big) . "<p class='known'>" . '<b>Known for</b>' . ($k['known'] ? e(implode(' ', $k['known'])) : 'Nothing yet. Somebody has to be first.') . '</p></div></div>
+<div class='front-say'>" . crew_note($g, $big) . ($residents && !$k['known'] ? '' : "<p class='known'><b>Known for</b>" . ($k['known'] ? e(implode(' ', $k['known'])) : 'Nothing yet. Somebody has to be first.') . '</p>') . '</div></div>
 <dl>' . $num('Respect', number_format((int)$g['gangRESPECT'])) . $num('Members', number_format($n) . '<small>/' . number_format($cap) . '</small>') . $num('Blocks', (string)$k['blocks']) . $num('Wars won', number_format((int)$g['won'])) . "</dl><footer>{$act}</footer></article>";
+}
+
+/** Where a residents' gang lives, what level its people are, and how many players are in it: HTML. */
+function crew_folk(array $g): string
+{
+    $n = (int)$g['players'];
+    return e((string)($g['home'] ?? 'No fixed address')) . ((int)$g['high'] > 0 ? ', ' . ((int)$g['low'] === (int)$g['high'] ? "level {$g['low']}" : "levels {$g['low']} to {$g['high']}") : '') . ($n > 0 ? '. ' . ($n === 1 ? '1 player' : "{$n} players") . ' in it' : '');
+}
+
+/** Residents' gangs in a line each: those that would not have the reader yet, and those there is no need to see in full. $gangless: the reader could join one. */
+function crew_lines(array $rows, int $level, bool $gangless): string
+{
+    $o = "<ul class='crew-lines'>";
+    foreach ($rows as $g) {
+        $id = (int)$g['gangID'];
+        $name = gang_plain($g['gangNAME']);
+        $no = $gangless ? crew_closed($g, $level) : '';
+        $o .= '<li>' . gang_crest($id, $name, gang_plain($g['gangPREF']), 32) . "<div><a href='gangs.php?action=view&amp;ID={$id}'>" . text_show(resident_plain($name)) . '</a><small>' . crew_folk($g) . '</small></div><span>' . ($no !== '' ? $no : ($gangless ? 'By letter' : "{$g['members']} in it")) . '</span></li>';
+    }
+    return $o . '</ul>';
 }
 
 /** A form of gangcentral.php. Several for the same thing share one token. */
@@ -119,7 +140,7 @@ function crew_action(array $g, array $me, string $view = '', bool $page = false)
         return '<p>They have your application' . ((int)$a['appTIME'] > 0 ? ', sent ' . talk_ago((int)$a['appTIME']) : '') . '.</p>' . crew_form('unask', "<button class='ghost'>Take it back</button>", ['app' => (int)$a['appID']], '', $view);
     }
     $door = crew_door($g);
-    $full = (int)$g['members'] >= (int)$g['gangCAPACITY'];
+    $full = crew_full($g);
     $ask = fn (string $class = ''): string => $page ? '' : "<a class='btn {$class}' href='gangs.php?action=view&amp;ID={$id}#ask'>Ask to join</a>";
     if ($door === 'shut') {
         return $look;
@@ -128,7 +149,7 @@ function crew_action(array $g, array $me, string $view = '', bool $page = false)
         return '<p>They want level ' . (int)$g['level'] . '. You are ' . (int)$me['level'] . ".</p>{$look}";
     }
     if ($full) {
-        return '<p>No chair free. You can ask, and wait for one.</p>' . $ask('ghost');
+        return '<p>No chair free just now. You can ask, in case they make room.</p>' . $ask('ghost');
     }
     if ($door === 'open') {
         $no = crew_bar($me, $door, (int)$g['level'], (int)($me['left'][$id] ?? 0), (int)$me['walked']);
@@ -216,7 +237,7 @@ function crew_outcome(array $p): array
     return match (true) {
         $p['kind'] === 'walk' => [['Walked in', 'Their door was open.'], 'good'],
         $p['state'] === 'yes' => [['Yes', $ask ? 'They took you in.' : 'You said yes.'], 'good'],
-        $p['state'] === 'no' => [['No', $ask ? (MCC_CREW_NO[$p['why']] ?? MCC_CREW_NO['']) . '.' . ((int)$p['ended'] > time() - MCC_CREW_AGAIN['no'] * 86400 ? ' You can ask again in ' . crew_wait((int)$p['ended'] + MCC_CREW_AGAIN['no'] * 86400 - time()) . '.' : '') : 'You turned them down.'], $ask ? 'bad' : ''],
+        $p['state'] === 'no' => [['No', $ask ? (MCC_CREW_NO[$p['why']] ?? MCC_CREW_NO['']) . '.' . ($p['why'] === 'full' ? ' You can ask again whenever you like.' : '') . ($p['why'] !== 'full' && (int)$p['ended'] > time() - MCC_CREW_AGAIN['no'] * 86400 ? ' You can ask again in ' . crew_wait((int)$p['ended'] + MCC_CREW_AGAIN['no'] * 86400 - time()) . '.' : '') : 'You turned them down.'], $ask ? 'bad' : ''],
         $p['state'] === 'back' => [['Taken back', $ask ? 'You changed your mind.' : 'They changed their mind.'], ''],
         $p['state'] === 'gone' => [['Lapsed', $p['gangID'] === null ? 'The gang broke up.' : 'You joined somebody else first.'], ''],
         default => [['Lapsed', 'You never answered.'], ''],

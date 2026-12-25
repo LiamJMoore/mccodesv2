@@ -25,6 +25,7 @@ const MCC_RESIDENT_FIRM_KIND = 2;          // of one trade, less what players ha
 const MCC_RESIDENT_FIRM_STUCK = 3600;      // one that cannot be seen to is left this long, and the others get their turn
 const MCC_RESIDENT_FIRM_GAP = [1200, 21600];     // seconds between one opening and the next: while there are few, and after that
 const MCC_RESIDENT_POSTS = 2;              // players in one company
+const MCC_RESIDENT_POSTS_FREE = 4;         // places there are for players at any time. With fewer, another company opens at the next round, however many there are (no more than MCC_RESIDENT_FIRM_KIND of a trade)
 const MCC_RESIDENT_POST_PAY = 4;           // percent of ordinary_day()
 const MCC_RESIDENT_POST_AWAY = 48 * 3600;
 const MCC_RESIDENT_ANSWER = [120, 13];     // an answer comes after this many seconds, and up to so many minutes more
@@ -114,14 +115,21 @@ function resident_firms_step(array &$m): void
             return;
         }
     }
-    if ((int)($m['firm'] ?? 0) > $now) {
+    // anybody can have a post, from level 1, so there are always some to be had: then nobody waits for the clock (one set further off than it goes is somebody's who wants none opened)
+    $next = (int)($m['firm'] ?? 0);
+    if ($next > $now + MCC_RESIDENT_FIRM_GAP[1]) {
+        return;
+    }
+    $free = array_sum(array_map(fn (array $k): int => array_sum(array_column($k, 'free')), resident_firm_places()));
+    $short = $free < MCC_RESIDENT_POSTS_FREE;
+    if ($next > $now && !$short) {
         return;
     }
     $want = resident_firms_want((int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1'));
     $m['firm'] = $now + MCC_RESIDENT_FIRM_GAP[count($firms) * 2 < $want ? 0 : 1];
-    if (count($firms) < $want) {
+    if (count($firms) < $want || $short && $want > 0) {
         resident_firm_open();
-    } elseif (count($firms) > $want) {                                   // fewer residents than there were: the one that stands worst, and rather one with no player in it
+    } elseif (count($firms) > $want && $free >= MCC_RESIDENT_POSTS_FREE + MCC_RESIDENT_POSTS) {                                   // fewer residents than there were: the one that stands worst, and rather one with no player in it
         $id = (int)$db->value("SELECT `f`.`id` FROM `v4_firms` AS `f` WHERE `f`.`npc` = 1 AND `f`.`state` = 'open' ORDER BY EXISTS (SELECT 1 FROM `v4_firm_staff` AS `s` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` AND `u`.`user_level` <> 0 WHERE `s`.`firm` = `f`.`id`), `f`.`stars`, `f`.`id` LIMIT 1", [], 0);
         $db->transaction(function () use ($id): void {
             $f = firm_get($id, true);

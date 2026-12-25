@@ -230,7 +230,7 @@ function friend_rows(int $me): array
             `c`.`cityname`, `f`.`at` AS `since`, COALESCE(`p`.`about`, 1) AS `about`, ' . seek_unseen_sql('u', $now) . ' AS `unseen`, ' . seek_away_sql('u', $now) . ' AS `away`
         FROM `friendslist` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`fl_ADDED` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location` LEFT JOIN `v4_friend_prefs` AS `p` ON `p`.`userid` = `u`.`userid`
         LEFT JOIN `v4_friends` AS `f` ON `f`.`a` = LEAST(`l`.`fl_ADDER`, `l`.`fl_ADDED`) AND `f`.`b` = GREATEST(`l`.`fl_ADDER`, `l`.`fl_ADDED`)
-        WHERE `l`.`fl_ADDER` = ? ORDER BY `u`.`username`', [$me]);
+        WHERE `l`.`fl_ADDER` = ? ORDER BY ' . real_first_sql('u') . ', `u`.`username`', [$me]);
     foreach ($rows as &$r) {
         foreach (['entry', 'tint', 'userid', 'level', 'user_level', 'laston', 'hospital', 'jail', 'fedjail', 'location', 'gang', 'since'] as $k) {
             $r[$k] = (int)$r[$k];

@@ -5,6 +5,7 @@ declare(strict_types=1);
 
 const MCC_FEED_PAGE = 60;                       // threads read for one page
 const MCC_FEED_EACH = 2;                        // of one voice on one page of everybody's; the rest are folded behind a line
+const MCC_FEED_FRONT = [3, 36 * 3600];          // so many players' newest threads stand above the city's on the first page, while they are no older than this
 const MCC_FEED_NAME_TAG = '/\[\[p:(\d+)\]\]/';
 
 /** What one player listens to and has covered their ears to: ['players' => [id => true], 'voices' => [id => how]]. */
@@ -25,7 +26,7 @@ function feed_mine(int $userid): array
 }
 
 /**
- * Threads for a page, newest first. $want is one of ['see' => 'all'|'ears'|'players'|'cast'], ['tag' => word], ['who' => player], ['voice' => id].
+ * Threads for a page, newest first, and on the first page of everybody's the last few players' above the rest. $want is one of ['see' => 'all'|'ears'|'players'|'cast'], ['tag' => word], ['who' => player], ['voice' => id].
  * $before is 'moment-number' of the last one on the page before. Returns ['rows' => threads, 'next' => the same for this page or ''].
  */
 function feed_threads(int $userid, array $want, string $before = ''): array
@@ -85,6 +86,11 @@ function feed_threads(int $userid, array $want, string $before = ''): array
         $out = array_slice($out, 0, 25);
         $last = end($out);
         $next = "{$last['at']}-{$last['id']}";
+    }
+    if (($want['see'] ?? '') === 'all' && $before === '') {
+        [$most, $age] = MCC_FEED_FRONT;
+        $up = array_slice(array_filter($out, fn (array $r): bool => (int)$r['userid'] > 0 && (int)$r['user_level'] !== 0 && (int)$r['at'] > time() - $age), 0, $most, true);
+        $out = [...$up, ...array_diff_key($out, $up)];
     }
     return ['rows' => $out, 'next' => $next];
 }
@@ -235,7 +241,7 @@ function feed_article(array $p, array $c, string $kind = 'thread', array $under 
         : talk_form("feed.php?post={$root}", "<button class='ew-hear" . ($on ? ' on' : '') . "' name='do' value='" . ($on ? 'unhear' : 'hear') . "' aria-pressed='" . ($on ? 'true' : 'false') . "' title='{$words}'>" . feed_ear(20, $on) . "<b>{$n}</b><span class='ew-l'>Heard</span></button>", ['id' => $id], 'ew-hf');
     $total = (int)($under['n'] ?? 0);
     $act = "<div class='ew-act'>{$hear}" . ($kind === 'under' ? "<a class='ew-ans' href='feed.php?post={$root}&amp;to={$id}#say'>Answer</a>" : "<a class='ew-ans' href='feed.php?post={$id}#say'>" . ui_icon('chat', 18) . ($total > 0 ? "<b>{$total}</b>" : '') . "<span>" . ($total === 1 ? 'answer' : ($total > 0 ? 'answers' : 'Answer')) . '</span></a>') . feed_menu($p, $c) . '</div>';
-    $out = "<article class='ew-post" . ($small ? ' under' : '') . ($own ? ' mine' : '') . "' id='p{$id}'>{$face}<div class='ew-b'><header><div class='ew-who'>{$name}{$is}</div>" . ($kind === 'thread' ? "<a class='ew-when' href='feed.php?post={$id}'>" . feed_ago((int)$p['at'], $c['now']) . '</a>' : "<span class='ew-when'>" . feed_ago((int)$p['at'], $c['now']) . '</span>') . '</header>'
+    $out = "<article class='ew-post" . ((int)$p['userid'] > 0 && (int)($p['user_level'] ?? 0) !== 0 ? ' real' : ' npc') . ($small ? ' under' : '') . ($own ? ' mine' : '') . "' id='p{$id}'>{$face}<div class='ew-b'><header><div class='ew-who'>{$name}{$is}</div>" . ($kind === 'thread' ? "<a class='ew-when' href='feed.php?post={$id}'>" . feed_ago((int)$p['at'], $c['now']) . '</a>' : "<span class='ew-when'>" . feed_ago((int)$p['at'], $c['now']) . '</span>') . '</header>'
         . "<p class='ew-t" . (!$small && text_length((string)$p['text']) < 70 ? ' brief' : '') . "'>" . feed_words($p, $c) . '</p>' . ($kind === 'peek' ? '' : $act);
     if ($kind === 'thread' && $under) {
         $out .= $total > count($under['rows']) ? "<a class='ew-all' href='feed.php?post={$id}'>All {$total} answers</a>" : '';
@@ -303,14 +309,21 @@ function feed_trends(): string
     return $out === '' ? '' : "<section class='ew-trends'><h4>On everybody&rsquo;s lips</h4><ol>{$out}</ol></section>";
 }
 
-/** Three of the city's own whom the reader does not listen to yet. */
+/** Three to listen to whom the reader does not yet: up to two players who have posted this week, and the city's own. One query. */
 function feed_meet(int $userid): string
 {
-    $mine = feed_mine($userid)['voices'];
+    global $db;
+    ['voices' => $mine, 'players' => $heard] = feed_mine($userid);
+    $talk = $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, MAX(`p`.`at`) AS `last` FROM `v4_feed_posts` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid` AND `u`.`user_level` <> 0 AND `u`.`fedjail` = 0 WHERE `p`.`parent` = 0 AND `p`.`at` BETWEEN ? AND ? AND `p`.`gone` = 0 AND `p`.`userid` NOT IN ('
+        . implode(', ', [$userid, ...array_map('intval', array_keys($heard))]) . ') AND NOT EXISTS (SELECT 1 FROM `blacklist` AS `b` WHERE (`b`.`bl_ADDER` = ? AND `b`.`bl_ADDED` = `u`.`userid`) OR (`b`.`bl_ADDER` = `u`.`userid` AND `b`.`bl_ADDED` = ?)) GROUP BY `u`.`userid`, `u`.`username`, `u`.`level` ORDER BY `last` DESC LIMIT 2', [time() - 7 * 86400, time(), $userid, $userid]);
     $left = array_diff_key(feed_cast(), $mine);
     uksort($left, fn (string $a, string $b): int => feed_dice($a . date('Ymd') . $userid, 99999) <=> feed_dice($b . date('Ymd') . $userid, 99999));
     $out = '';
-    foreach (array_slice($left, 0, 3) as $id => $v) {
+    foreach ($talk as $r) {
+        $out .= "<li class='real'>" . art_face_img((int)$r['userid'], 40, 'ew-face') . "<div><a href='feed.php?who={$r['userid']}' class='ew-name'>" . e((string)$r['username']) . "</a><small>Level {$r['level']}</small><small>A player</small></div>"
+            . talk_form('feed.php', "<button class='ghost' name='do' value='listen' aria-label='Listen to " . e((string)$r['username']) . "'>Listen</button>", ['who' => (int)$r['userid']]) . '</li>';
+    }
+    foreach (array_slice($left, 0, 3 - count($talk)) as $id => $v) {
         $out .= "<li><img class='ew-face' src='feed.php?face={$id}' width='40' height='40' alt='' loading='lazy' /><div><a class='ew-name' href='feed.php?voice={$id}'>" . e($v['name']) . '</a><small>' . e($v['is']) . '</small><small>Computer-run</small></div>'
             . talk_form('feed.php', "<button class='ghost' name='do' value='listen' aria-label='Listen to " . e($v['name']) . "'>Listen</button>", ['voice' => $id]) . '</li>';
     }

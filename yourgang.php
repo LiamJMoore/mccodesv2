@@ -280,19 +280,21 @@ function yg_members(array $y, int $waiting, string $key): void
     if (gang_can($powers, 'invite')) {
         echo "<p class='yg-row'><a class='btn ghost' href='gangcentral.php?view=desk'>The card on your door, and people looking</a></p>";
     }
-    // whoever has brought the most is first, and everybody's best thing is said, however small
-    usort($members, fn (array $a, array $b): int => ($board[$b['userid']]['points'] ?? 0) <=> ($board[$a['userid']]['points'] ?? 0));
-    echo "<p class='lede'>" . number_format(array_sum(array_column($board, 'points'))) . ' points between you this week. Crimes, training, missions, shifts, a dollar in the vault: ' . MCC_GANG_WEEK_CAP . " each is the most that counts.</p><ul class='yg-people'>";
+    // whoever has brought the most is first, and everybody's best thing is said, however small. Where residents run it: the two in office, then the players, then the rest
+    $theirs = array_filter($members, fn (array $m): bool => !real_person($m));
+    $at = fn (array $m): int => !$theirs ? 0 : ((int)$m['userid'] === (int)$g['gangPRESIDENT'] ? 0 : ((int)$m['userid'] === (int)$g['gangVICEPRES'] ? 1 : (real_person($m) ? 2 : 3)));
+    usort($members, fn (array $a, array $b): int => $at($a) <=> $at($b) ?: ($board[$b['userid']]['points'] ?? 0) <=> ($board[$a['userid']]['points'] ?? 0));
+    $n = count($members) - count($theirs);
+    echo "<p class='lede'>" . ($theirs ? count($members) . ' of you, ' . ($n === 1 ? 'one a player' : "{$n} of them players") . '. ' : '') . number_format(array_sum(array_column($board, 'points'))) . ' points between you this week. Crimes, training, missions, shifts, a dollar in the vault: ' . MCC_GANG_WEEK_CAP . " each is the most that counts.</p><ul class='yg-people'>";
     people_prime(array_column($members, 'userid'));
     $old = chair_old_bosses((int)$g['gangID']);
-    $theirs = array_filter($members, fn (array $m): bool => resident_named($m['username']));
     $doing = $theirs ? array_column($GLOBALS['db']->all('SELECT * FROM `v4_residents` WHERE `userid` IN (' . implode(', ', array_map('intval', array_column($theirs, 'userid'))) . ')'), null, 'userid') : [];
     foreach ($members as $m) {
         $id = (int)$m['userid'];
         $their = gang_role($g, $id);
         $where = (int)$m['hospital'] > 0 ? 'in hospital' : ((int)$m['jail'] > 0 ? 'in jail' : 'in ' . e($m['cityname'] ?? 'the city'));
         $days = (int)$m['daysingang'];
-        echo '<li>' . art_face_img($id, 48) . "<div class='yg-who'><b><a href='viewuser.php?u={$id}'>" . plate_name($id, $m['username']) . '</a></b>' . ($their !== 'member' ? " <span class='tag gold'>" . ($their === 'president' ? 'President' : 'Vice-president') . '</span>' : ($m['rank'] !== null ? " <span class='tag'>" . e($m['rank_name']) . '</span>' : '')) . ((int)$g['gangACTING'] === $id ? " <a class='tag gold' href='yourgang.php?action=chair'>Minding the chair</a>" : ($their !== 'president' && in_array($id, $old, true) ? " <a class='tag' href='yourgang.php?action=chair'>Old boss</a>" : ''))
+        echo "<li class='" . (real_person($m) ? 'real' : 'npc') . "'>" . art_face_img($id, 48) . "<div class='yg-who'><b><a href='viewuser.php?u={$id}'>" . plate_name($id, $m['username']) . '</a></b>' . ($their !== 'member' ? " <span class='tag gold'>" . ($their === 'president' ? 'President' : 'Vice-president') . '</span>' : ($m['rank'] !== null ? " <span class='tag'>" . e($m['rank_name']) . '</span>' : '')) . ((int)$g['gangACTING'] === $id ? " <a class='tag gold' href='yourgang.php?action=chair'>Minding the chair</a>" : ($their !== 'president' && in_array($id, $old, true) ? " <a class='tag' href='yourgang.php?action=chair'>Old boss</a>" : ''))
             . "<small>Level {$m['level']}, {$where}. " . ($days === 0 ? 'Joined today.' : ($days === 1 ? '1 day' : "{$days} days") . ' in the gang.') . (isset($doing[$id]) && (int)$m['hospital'] === 0 && (int)$m['jail'] === 0 ? ' ' . e(resident_doing($doing[$id])) . '.' : '') . '</small>' . (($brought = yg_brought($board, $id)) !== '' ? "<small class='yg-did'>{$brought}</small>" : '') . '</div>' . (isset($doing[$id]) ? '' : yg_seen((int)$m['laston']));
         if (gang_can($powers, 'kick') && $their !== 'president' && ($role !== 'member' || $their === 'member' && $m['rank'] === null) && $id !== (int)$GLOBALS['userid']) {
             echo "<details class='yg-kick'><summary>Kick</summary>" . yg_form('kick', '<button class="danger">Throw ' . e($m['username']) . ' out</button>', ['ID' => $id]) . '</details>';

@@ -79,7 +79,7 @@ if (isset($_GET['after']) || isset($_GET['json'])) {
         chat_seen($userid, $room['key']);          // "quiet" is a page in a background tab: it has not been read
     }
     if (isset($_GET['here'])) {
-        $out['here'] = chat_here($room['key']);
+        $out['here'] = chat_here($room['key'], $userid);
         $out['barred'] = chat_barred($ir);
         if ((int)$ir['laston'] < time() - 60) {
             $db->exec('UPDATE `users` SET `laston` = ? WHERE `userid` = ?', [time(), $userid]);          // sitting in the chat is being online
@@ -161,7 +161,7 @@ if ($room === null) {
 }
 $list = chat_after($room['key'], $userid);
 chat_seen($userid, $room['key']);
-$here = chat_here($room['key']);
+$here = chat_here($room['key'], (int)$userid);
 $barred = chat_barred($me);
 $last = $list ? (int)end($list)['id'] : 0;
 $ignoring = $db->all('SELECT `u`.`userid`, `u`.`username` FROM `blacklist` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`bl_ADDED` WHERE `b`.`bl_ADDER` = ? ORDER BY `u`.`username`', [$userid]);

@@ -12,6 +12,11 @@
 .offers form{display:flex;gap:8px;margin:0}.offers input{width:70px;min-height:40px;box-sizing:border-box}
 .offers .gift{display:inline-block;padding:6px 0 0;font-size:13.5px}
 .offers .mine td{background:#211C10}
+/* whose it is: a player's offer has a gold edge in every order, a resident's name is the quieter one */
+.offers .real td:first-child{box-shadow:inset 3px 0 0 var(--acc)}.offers .npc .who a:not(:hover){color:#C9C6BE}
+.page .folk-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;border:0}.page .folk-tabs a{min-height:40px;box-sizing:border-box;display:flex;align-items:center;padding:0 14px;border:0;border-radius:99px;background:var(--card2);box-shadow:inset 0 0 0 1px var(--line2);margin:0}
+.page .folk-tabs a.on{background:#3A2F12;color:var(--acc3);box-shadow:inset 0 0 0 1px var(--acc)}
+.page .foot-say{margin:22px 0 0}
 .offers .apart th{padding:22px 14px 8px;color:var(--mute);font-size:15px;text-align:left}
 .one{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align-items:start;margin:0 0 22px;padding:18px;border:1px solid var(--line2);border-radius:var(--r);background:var(--card2)}
 .one>.ic{color:var(--acc)}.one h4{margin:0;font-size:27px}.one p{margin:4px 0 0;color:var(--mute)}.one p b{color:var(--ink)}
@@ -21,12 +26,13 @@
 @media (max-width:640px){
   .offers thead{display:none}
   .offers,.offers tbody{display:block}
-  .offers tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .offers tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 10px 12px 13px;border-bottom:1px solid var(--line)}
   .offers td{display:block;padding:0!important;border:0!important;background:none!important}
   .offers td:nth-child(1){grid-column:1}.offers .each{grid-column:2;grid-row:1;text-align:right}
   .offers .who{grid-column:1;align-self:center;color:var(--mute)}.offers .who::before{content:"From "}.offers td:nth-child(4){grid-column:2;grid-row:2}
   .offers td:nth-child(4) .gift{display:block;text-align:right}
-  .offers .mine .who::before{content:""}.offers .apart{display:block;padding:20px 0 6px}.offers .apart th{display:block;padding:0;border:0}
+  .offers tr.real{box-shadow:inset 3px 0 0 var(--acc)}.offers .real td:first-child{box-shadow:none}
+  .offers .mine .who::before{content:""}.offers .apart{display:block;padding:20px 12px 6px}.offers .apart th{display:block;padding:0;border:0}
   .one{grid-template-columns:auto minmax(0,1fr);padding:14px}.one>.btn{grid-column:1/-1}
   .look label{flex:1 1 40%}.look label:first-of-type{flex-basis:100%}
   .offers .each{max-width:42vw}.offers td:nth-child(4){justify-self:end}.offers td:nth-child(4) form{justify-content:flex-end}.one .usual{flex-direction:column;align-items:flex-start;gap:8px}
@@ -47,6 +53,16 @@
 .board form{display:flex;align-items:center;gap:8px;margin:auto 0 14px}.board form input{width:74px;min-height:44px;box-sizing:border-box;background:#FBF6E8;color:#1B1712;border-color:#8D8471}.board form button{min-height:44px;background:#1F1A12;color:#F2CF6B!important}.board form button:hover{background:#3A3022}.board form small{color:#574E40;font-size:14px}
 .page .board .no{margin:auto 0 14px;padding:10px 0;color:#574E40}
 .board footer{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 -16px;padding:4px 16px;background:#241B13;font-size:14px;color:#C9BBA0}.board footer a{padding:8px 0;font-weight:600;overflow-wrap:anywhere}.board footer span{white-space:nowrap}
+.board .real.cannot{background:#EDE4CE}.board .real::before{background:#E3B53A;border-color:#8F6E1C}
+.page .board .folk-then{margin:30px 0 16px;font-size:23px;color:#E5D6BC}.board .npc footer a:not(:hover){color:#C9BBA0}
+/* what a resident wants and you have not got is one line on a phone: there may be two dozen of them */
+@media (max-width:640px){
+  .board ul:has(.npc){gap:10px}.board .npc.cannot{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 10px;padding:9px 12px;transform:none}.board .npc.cannot::before,.board .npc.cannot .no,.board .npc.cannot .pays small{display:none}
+  .board .npc.cannot .top{grid-template-columns:44px minmax(0,1fr);gap:11px}.board .npc.cannot .item-art{width:44px;height:44px}.board .npc.cannot h4{font-size:20px}.board .npc.cannot .top p{font-size:14px}
+  .page .board .npc.cannot .pays{margin:0;text-align:right;font-size:13px}.page .board .npc.cannot .pays b{font-size:23px}
+  .board .npc.cannot footer{grid-column:1/-1;margin:3px 0 0;padding:0 0 0 55px;background:none;color:#574E40;font-size:13.5px}.board .npc.cannot footer a{padding:4px 0;color:#574E40!important;font-weight:500}.board .npc.cannot footer res-mark{color:#574E40;border-color:#8D8471}
+  .page .folk-tabs{gap:6px}.page .folk-tabs a{padding:0 11px;font-size:14px}
+}
 /* asking for one */
 .how{color:var(--mute);font-size:16px}
 .ask{display:grid;grid-template-columns:230px minmax(0,1fr);margin:0 0 24px;border-radius:var(--r);background:#1D1D21;overflow:hidden}

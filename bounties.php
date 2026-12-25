@@ -58,8 +58,8 @@ foreach ($list as $r) {
     $me = (int)$r['target'] === (int)$userid ? $r : $me;
 }
 $pays = resident_price_most((int)$userid, (int)$ir['level'], array_merge(...array_values($open)));      // engine/mods/ResidentCrime.php
-// those you could go and find now come first; within that, those a player wants found, and the biggest
-usort($list, fn (array $a, array $b): int => $free($b) <=> $free($a) ?: (int)$b['wanted'] <=> (int)$a['wanted'] ?: (int)$b['total'] <=> (int)$a['total']);
+// what players have put up comes first, on players and then on residents, and what residents pay for has a board of its own; on each, those you could go and find now, and the biggest
+usort($list, fn (array $a, array $b): int => (int)$b['wanted'] <=> (int)$a['wanted'] ?: ((int)$b['wanted'] ? real_person($b) <=> real_person($a) : 0) ?: $free($b) <=> $free($a) ?: (int)$b['total'] <=> (int)$a['total']);
 perks_of(0, array_column($list, 'target'));
 // a licensed hunter can ask about anybody up there: engine/mods/Tracks.php
 $hr = hunter_row((int)$userid);
@@ -96,16 +96,21 @@ if ($me !== null) {
 if (!$list) {
     echo "<div class='board none'><p>Nobody has a price on their head. Yet.</p></div>";
 } else {
-    echo "<ul class='board'>";
-    foreach ($list as $i => $r) {
+    $far = max((int)$ir['level'] + 5, intdiv((int)$ir['level'] * 3, 2));         // from here on up nobody is told to try
+    $on = null;
+    foreach ($list as $r) {
         $id = (int)$r['target'];
+        if ($on !== (int)$r['wanted']) {
+            echo ($on === null ? '' : '</ul>') . '<h4>' . ((int)$r['wanted'] ? 'Put up by players' : 'Put up by residents') . "</h4><ul class='board'>";
+            $on = (int)$r['wanted'];
+        }
         $about = $notes[$id] ?? ['dare' => 0, 'say' => ''];
         $top = $open[$id][0] ?? null;
         $poor = $id !== (int)$userid && array_filter($open[$id] ?? [], fn (array $b): bool => (int)$b['amount'] > $pays && resident_named($b['username']));
         $where = $about['dare'] > 0 && (int)$r['hospital'] === 0 && (int)$r['jail'] === 0 ? 'In ' . e(city_name((int)$r['location'])) : ((int)$r['hospital'] > 0 ? 'In hospital' : ((int)$r['jail'] > 0 ? 'In jail' : ((int)$r['location'] === $here ? 'In your city' : 'Another city')));
-        echo "<li style='--tilt:" . (crc32((string)$id) % 5 - 2) * .6 . "deg'><div class='poster'>" . art_face_img($id, 120) . "<b><a href='viewuser.php?u={$id}'>" . plate_or($id, perk_name($id, (string)$r['username'])) . '</a></b><strong>' . money_formatter((int)$r['total']) . "</strong><small>Level {$r['level']}" . ((int)$r['bounties'] > 1 ? ", {$r['bounties']} bounties" : '') . "<br />{$where}</small>" . ($top !== null && $top['reason'] !== '' ? '<q>' . bounty_quote($top) . '</q>' : '') 
+        echo "<li style='--tilt:" . (crc32((string)$id) % 5 - 2) * .6 . "deg'" . (real_person($r) ? " class='real'" : '') . "><div class='poster'>" . art_face_img($id, 120) . "<b><a href='viewuser.php?u={$id}'>" . plate_or($id, perk_name($id, (string)$r['username'])) . '</a></b><strong>' . money_formatter((int)$r['total']) . "</strong><small>Level {$r['level']}" . ((int)$r['bounties'] > 1 ? ", {$r['bounties']} bounties" : '') . "<br />{$where}</small>" . ($top !== null && $top['reason'] !== '' ? '<q>' . bounty_quote($top) . '</q>' : '') 
             . ($poor ? "<span class='lost'>More than residents will pay you today</span>" : '') . ((int)$r['seen_off'] > 0 ? "<span class='lost'>" . ((int)$r['seen_off'] === 1 ? 'One came and lost' : "{$r['seen_off']} came and lost") . '</span>' : '') . ($about['dare'] > 0 ? "<span class='dared'>Come and get it</span>" : '') . '</div>'
-            . ($id === (int)$userid ? "<span class='act'>You</span>" : ($free($r) ? "<a class='btn' href='attack.php?ID={$id}'>Attack</a>" : "<span class='act'>" . ($about['say'] !== '' ? $about['say'] : 'Out of reach') . '</span>'))
+            . ($id === (int)$userid ? "<span class='act'>You</span>" : ($free($r) ? "<a class='btn" . ($poor || (int)$r['level'] >= $far ? ' ghost' : '') . "' href='attack.php?ID={$id}'>Attack</a>" : "<span class='act'>" . ($about['say'] !== '' ? $about['say'] : 'Out of reach') . '</span>'))
             . (!$hunter || $id === (int)$userid || (int)$r['level'] < MCC_HUNT_TRAIL_LEVEL ? '' : (isset($asked[$id]) ? "<p class='seen'>" . ($asked[$id] ? 'Seen in ' . e(implode(', ', array_map('city_name', $asked[$id]))) : 'Not seen by anybody') . '</p>'
                 : play_form('bounties.php', 'bounty_ask', "<button class='ghost'>Ask around, " . money_formatter(hunt_trail_price((int)$ir['level'])) . '</button>', ['do' => 'ask', 'id' => $id], '', $ask))) . '</li>';
     }

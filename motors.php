@@ -449,7 +449,7 @@ if ($view === 'race') {
         if ($open || $lately !== '') {
             echo "<section class='wall-of'>" . ($open ? "<h5>Will race anybody</h5><ul class='duels'>" : '');
             foreach ($open as $d) {
-                echo '<li>' . art_face_img((int)$d['from_user'], 44) . "<p><b><a href='viewuser.php?u={$d['from_user']}'>" . e($d['from_name']) . '</a></b>, level ' . $d['level'] . ', at ' . e(motors_courses($d['day'])[(int)$d['course']]['name']) . ', for <b>' . money_formatter((int)$d['stake']) . "</b>.<small>Up for another <time data-left='" . max(0, (int)$d['expires'] - $now) . "'>" . motors_clock((int)$d['expires'] - $now) . "</time></small></p><a class='btn ghost' href='motors.php?v=race&amp;duel={$d['id']}'>Look at it</a></li>";
+                echo '<li' . ((int)$d['resident'] === 1 ? " class='npc'" : '') . '>' . art_face_img((int)$d['from_user'], 44) . "<p><b><a href='viewuser.php?u={$d['from_user']}'>" . e($d['from_name']) . '</a></b>, level ' . $d['level'] . ', at ' . e(motors_courses($d['day'])[(int)$d['course']]['name']) . ', for <b>' . money_formatter((int)$d['stake']) . "</b>.<small>Up for another <time data-left='" . max(0, (int)$d['expires'] - $now) . "'>" . motors_clock((int)$d['expires'] - $now) . "</time></small></p><a class='btn ghost' href='motors.php?v=race&amp;duel={$d['id']}'>Look at it</a></li>";
             }
             echo ($open ? '</ul>' : '') . (array_sum(array_column($open, 'resident')) > 0 ? "<p class='quiet'>One race a day with a resident.</p>" : '') . $lately . '</section>';
         }

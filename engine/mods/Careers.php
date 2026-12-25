@@ -152,10 +152,7 @@ function career_bonus(int $userid, string $kind): int
         return 0;
     }
     if (!isset($GLOBALS['mcc_career_perks'][$userid])) {   // the club's tip comes with it: a page which counts bonuses asks for both
-        $r = $db->row('SELECT `c`.`trade`, `c`.`way`, `c`.`perk`, `c`.`left_trade`, `c`.`left_perk`, `l`.`lead`, `l`.`lead_until` FROM (SELECT ? AS `who`) AS `w`
-            LEFT JOIN `v4_career` AS `c` ON `c`.`userid` = `w`.`who` LEFT JOIN `v4_clubs` AS `l` ON `l`.`userid` = `w`.`who`', [$userid]);
-        $GLOBALS['mcc_club_lead'][$userid] ??= ['lead' => (string)$r['lead'], 'lead_until' => (int)$r['lead_until']];
-        $GLOBALS['mcc_career_perks'][$userid] = $r;
+        beside_row('career', $userid);
     }
     $c = $GLOBALS['mcc_career_perks'][$userid];
     $sum = 0;
@@ -168,6 +165,10 @@ function career_bonus(int $userid, string $kind): int
     return $sum + ($fork !== null && $fork[1] === $kind ? $fork[2] : 0);
 }
 bonus_provide('career_bonus', 'Your trade', 'job.php');
+beside('career', '`ca`.`trade`, `ca`.`way`, `ca`.`perk`, `ca`.`left_trade`, `ca`.`left_perk`, `cl`.`lead`, `cl`.`lead_until`', 'LEFT JOIN `v4_career` AS `ca` ON `ca`.`userid` = `w`.`who` LEFT JOIN `v4_clubs` AS `cl` ON `cl`.`userid` = `w`.`who`', function (int $id, array $r): void {
+    $GLOBALS['mcc_club_lead'][$id] ??= ['lead' => (string)$r['lead'], 'lead_until' => (int)$r['lead_until']];
+    $GLOBALS['mcc_career_perks'][$id] ??= $r;
+});
 
 /**
  * Somebody and their work, or null if they have none (or it no longer exists): their stats, 'j' the job, 'rungs', 'at' the

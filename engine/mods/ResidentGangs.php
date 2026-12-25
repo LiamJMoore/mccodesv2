@@ -10,6 +10,9 @@ declare(strict_types=1);
  * somebody who applies has an answer within a quarter of an hour or so. A gang that is nearly out of respect, or has lost three wars in a row, gives up. Its
  * name rests for two weeks (v4_resident_charters), however it went, and may then be over a door again.
  *
+ * Real players come first in them. One that takes anybody always stands in the city where newcomers begin (resident_gang_door()), whatever else the limits say; in a full one
+ * somebody gives up their chair for a player (resident_gang_room()); and where a player is about there is a small job on, with a place in it (resident_gang_job()).
+ *
  * Some cities are left without one, one of them where newcomers can go, so that there are always cities a small gang can take for next to nothing.
  * Their points on the map are capped at MCC_RESIDENT_TURF a week, about what one player earns in an evening of crimes,
  * and what the city pays them for holding it is spent, not kept. They are left out of the lists of the best gangs.
@@ -28,6 +31,9 @@ const MCC_RESIDENT_GANG_LOST = 3;          // or after this many wars lost in a 
 const MCC_RESIDENT_GANG_FORGET = 4;        // a week takes this part of what they are over or under a new gang's respect: people forget
 const MCC_RESIDENT_TURF = 24;              // influence one of their gangs gathers in a week (10 are needed to hold a city; a crime is 1, a fight 5)
 const MCC_RESIDENT_VAULT = 50000;          // what they keep in the vault besides what players have put in
+const MCC_RESIDENT_GANG_JOB = 'count';          // the operation they plan for a player: two places and half a day, at what any gang's would pay
+const MCC_RESIDENT_GANG_JOB_REST = 86400;       // from the start of one to the start of the next
+const MCC_RESIDENT_GANG_JOB_PURSE = 2000;       // the president sees to it that this much is in the vault for one, out of their own pocket
 
 /** What the words say of a gang: name, tag, founding words, what gets you in, lowest level, lowest standing, how it deals, and the level its people are around. */
 function resident_charter(string $key): ?array
@@ -126,7 +132,7 @@ function resident_gangs_form(int $here): void
         if ((int)$g['n'] >= (int)$g['size'] || random_int(1, 4) !== 1) {
             continue;
         }
-        $id = resident_gang_pool(['cityid' => $g['city'], 'cityminlevel' => (int)$g['cityminlevel']], (int)$g['level'], 1)[0] ?? 0;
+        $id = resident_gang_pool(['cityid' => $g['city'], 'cityminlevel' => (int)$g['cityminlevel']], resident_gang_any((string)$g['charter']) ? resident_charter($g['charter'])[7] : (int)$g['level'], 1)[0] ?? 0;      // one that takes anybody stays a gang for beginners
         if ($id === 0) {
             continue;
         }
@@ -140,25 +146,25 @@ function resident_gangs_form(int $here): void
         });
         return;
     }
-    if (count($have) >= min(MCC_RESIDENT_GANGS, intdiv($here, MCC_RESIDENT_GANG_EACH))) {
-        return;
-    }
     $now = time();
     $words = resident_words()['gangs'];
+    $door = resident_gang_door($have);
+    if ($door === null && count($have) >= min(MCC_RESIDENT_GANGS, intdiv($here, MCC_RESIDENT_GANG_EACH))) {
+        return;
+    }
     $been = array_column($db->all('SELECT `charter`, `rest` FROM `v4_resident_charters`'), 'rest', 'charter');
     $left = array_filter(array_diff(array_keys($words), array_column($have, 'charter')), fn (string $key): bool => (int)($been[$key] ?? 0) <= $now);
     usort($left, fn (string $a, string $b): int => $words[$a][7] <=> $words[$b][7]);
-    // one that takes anybody comes before all others, so that somebody who arrived today has a gang to ask
-    $any = fn (string $key): bool => isset($words[$key]) && $words[$key][4] <= 1 && $words[$key][5] <= 0;
-    $first = array_filter(array_column($have, 'charter'), $any) ? [] : array_slice(array_values(array_filter($left, $any)), 0, 1);
-    $left = array_slice($left, 0, 3);                    // in a small city, the ones newcomers can be of use to
+    // those that take anybody come before all others, so that somebody who arrived today has a gang to ask
+    $first = $door !== null ? [$door[0]] : array_slice(array_values(array_filter($left, 'resident_gang_any')), 0, 1);
+    $left = $door !== null ? [$door[0]] : array_slice($left, 0, 3);                    // in a small city, the ones newcomers can be of use to
     if (!$left) {
         return;
     }
     $size = random_int(...MCC_RESIDENT_GANG_SIZE);
     foreach ([...$first, $left[random_int(0, count($left) - 1)]] as $key) {
         [$name, $tag, $about, , , , , $near] = $words[$key];
-        $city = resident_gang_city($near, array_map('intval', array_column($have, 'city')));
+        $city = $door[1] ?? resident_gang_city($near, array_map('intval', array_column($have, 'city')));
         $who = $city === null ? [] : resident_gang_pool($city, $near, $size);
         if (count($who) >= MCC_RESIDENT_GANG_SIZE[0]) {
             break;
@@ -181,6 +187,70 @@ function resident_gangs_form(int $here): void
     unset($GLOBALS['mcc_pact_manners']);
 }
 
+/** Whether a gang takes anybody at all: any level, and no good turn first. */
+function resident_gang_any(string $key): bool
+{
+    $c = resident_charter($key);
+    return $c !== null && $c[4] <= 1 && $c[5] <= 0;
+}
+
+/** When no gang that takes anybody stands in the city where newcomers begin: [the charter to put up there, the city]. Its name need not have rested. null when all is well. $have: the gangs there are, with 'charter' and 'city'. */
+function resident_gang_door(array $have): ?array
+{
+    global $db;
+    $city = $db->row('SELECT `cityid`, `cityminlevel` FROM `cities` ORDER BY `cityminlevel`, `cityid` LIMIT 1');
+    $up = array_filter(array_column($have, 'city', 'charter'), 'resident_gang_any', ARRAY_FILTER_USE_KEY);
+    if ($city === null || in_array((int)$city['cityid'], array_map('intval', $up), true)) {
+        return null;
+    }
+    $keys = array_diff(array_filter(array_keys(resident_words()['gangs']), 'resident_gang_any'), array_keys($up));
+    if (!$keys) {                                        // all of them stand elsewhere: the one with the humblest people moves
+        $near = array_intersect_key(array_column($have, 'level', 'charter'), $up);
+        asort($near);
+        $gang = (int)(array_column($have, 'gang', 'charter')[array_key_first($near)] ?? 0);
+        $db->exec('UPDATE `v4_resident_gangs` SET `city` = ? WHERE `gang` = ?', [(int)$city['cityid'], $gang]);
+        $db->exec('UPDATE `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` SET `r`.`home` = ? WHERE `u`.`gang` = ?', [(int)$city['cityid'], $gang]);
+        return null;
+    }
+    $been = array_column($db->all('SELECT `charter`, `rest` FROM `v4_resident_charters`'), 'rest', 'charter');
+    usort($keys, fn (string $a, string $b): int => [(int)($been[$a] ?? 0) > time(), resident_charter($a)[7]] <=> [(int)($been[$b] ?? 0) > time(), resident_charter($b)[7]]);
+    return [$keys[0], $city];
+}
+
+/** A chair for a player in a gang that has none left: the resident with the highest level, who has outgrown it, gets up. The two who run it stay. Call inside a transaction. */
+function resident_gang_room(int $gang, int $by, int $player): void
+{
+    global $db;
+    $g = $db->row('SELECT `gangCAPACITY`, `gangPRESIDENT`, `gangVICEPRES`, (SELECT COUNT(*) FROM `users` WHERE `gang` = `gangID`) AS `n` FROM `gangs` WHERE `gangID` = ?', [$gang]);
+    if ($g === null || (int)$g['n'] !== (int)$g['gangCAPACITY']) {
+        return;
+    }
+    $who = (int)$db->value('SELECT `userid` FROM `users` WHERE `gang` = ? AND `user_level` = 0 AND `userid` NOT IN (?, ?) ORDER BY `level` DESC, `userid` LIMIT 1', [$gang, (int)$g['gangPRESIDENT'], (int)$g['gangVICEPRES']], 0);
+    if ($who > 0) {
+        gang_lock('SELECT `userid` FROM `users` WHERE `userid` IN (%s) ORDER BY `userid` FOR UPDATE', 'userid', [$who, $by, $player]);
+        gang_leave($gang, $who);
+    }
+}
+
+/** Something small for the players in it: a job with a place free, begun with a hired hand once one of them has taken it. Whether there was anything to do. */
+function resident_gang_job(int $gang, int $by): bool
+{
+    global $db;
+    $op = syn_now($gang);
+    if ($op !== null) {
+        return $op['state'] === 'crew' && (int)$op['made'] < time() - 1800 && $db->value('SELECT 1 FROM `v4_op_crew` WHERE `op` = ? LIMIT 1', [(int)$op['id']]) !== null && syn_go($gang, $by)['ok'];
+    }
+    if ($db->value('SELECT 1 FROM `users` WHERE `gang` = ? AND `user_level` <> 0 AND `laston` > ? LIMIT 1', [$gang, time() - 2 * 86400]) === null
+        || $db->value('SELECT 1 FROM `v4_gang_ops` WHERE `gang` = ? AND `made` > ? LIMIT 1', [$gang, time() - MCC_RESIDENT_GANG_JOB_REST]) !== null) {
+        return false;
+    }
+    $short = MCC_RESIDENT_GANG_JOB_PURSE - (int)$db->value('SELECT `gangMONEY` FROM `gangs` WHERE `gangID` = ?', [$gang], 0);
+    if ($short > 0) {
+        gang_donate($gang, $by, min($short, (int)$db->value('SELECT `money` FROM `users` WHERE `userid` = ?', [$by], 0)), 0);
+    }
+    return syn_start($gang, $by, MCC_RESIDENT_GANG_JOB, MCC_SYN_CUT[0])['ok'];
+}
+
 /** The president's business: one thing at a time. $gang is its row in v4_resident_gangs, $u the president's own. Run as them. Returns whether there was any. */
 function resident_gang_turn(array $gang, array $u): bool
 {
@@ -191,9 +261,17 @@ function resident_gang_turn(array $gang, array $u): bool
         $them = (int)$a['userid'];
         $low = $c !== null && (int)$a['level'] < $c[4];
         $yes = $c !== null && !$low && resident_gang_likes($g, $them) >= $c[5];
+        if ($yes && (int)$a['gang'] === 0) {
+            resident_gang_room($g, $id, $them);
+        }
         if (!gang_answer_application($g, $id, (int)$a['appID'], $yes, $low ? 'level' : 'turn')['ok'] && $yes) {
             gang_answer_application($g, $id, (int)$a['appID'], false, 'full');      // full, or already in another
+        } elseif ($yes) {
+            resident_gang_job($g, $id);
         }
+        return true;
+    }
+    if (resident_gang_job($g, $id)) {
         return true;
     }
     if (resident_gang_peace($g, $id)) {

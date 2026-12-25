@@ -5,6 +5,7 @@ declare(strict_types=1);
  * The dashboard's brain: what a player could usefully do right now, most pressing first. Each suggestion is read
  * from the player's actual state, so the home page changes through the day instead of listing the same links.
  */
+const MCC_HOME_SAID = 3 * 86400;           // what was said in the chat is worth passing on for this long
 
 /**
  * [['href', 'icon', 'title', 'text', 'do', 'mark', 'urgent' => bool], ...] for the player row $ir. 'do' is what the
@@ -75,7 +76,7 @@ function home_suggestions(array $ir): array
     if ($firm !== null) {
         $add($firm['weight'], 'business.php?f=' . $firm['firm'], 'briefcase', $firm['title'], $firm['text'], $firm['do'], 'look in', $firm['weight'] >= 80);
     }
-    $loan = $has['loan'] !== null && $has['loan']['due'] - time() < 2 * 86400 ? loan_of($id) : null;       // what it has come to is another question to the database
+    $loan = $has['loan'] !== null && $has['loan']['due'] - time() < 2 * 86400 ? once("loan_{$id}", fn (): ?array => loan_of($id)) : null;       // what it has come to is another question to the database
     if ($loan !== null && $loan['share'] === 0) {
         $add(92, 'loanshark.php', 'bank', $loan['overdue'] ? 'Your loan is overdue' : 'Your loan is due soon', 'You owe ' . money_formatter($loan['owed']) . '. His men collect what they can find. If you cannot pay, he can be talked to.', 'Go and see him', 'pay up', true);
     }
@@ -115,26 +116,31 @@ function home_suggestions(array $ir): array
     return $out;
 }
 
-/** What the dashboard needs to know before asking for the details: the price on their head, their gang's name (HTML), and which things they have. One query. */
+/** What the dashboard needs to know before asking for the details: the price on their head, their gang's name (HTML), which things they have, and what was last said in the chat. One query. */
 function home_facts(array $ir): array
 {
     return once('home_facts', function () use ($ir) {
         global $db;
         $id = (int)$ir['userid'];
         [$work, $asked] = resident_work_home_sql($ir);
+        [$face, $with] = faces_new_sql($ir);
         $r = $db->row("SELECT (SELECT COALESCE(SUM(`amount`), 0) FROM `v3_bounties` WHERE `target` = ? AND `status` = 'open') AS `bounty`, (SELECT `gangNAME` FROM `gangs` WHERE `gangID` = ?) AS `gang`,
             EXISTS (SELECT 1 FROM `v4_firms` WHERE `owner` = ? OR `manager` = ?) AS `business`, EXISTS (SELECT 1 FROM `jobs`) AS `jobs`,
-            (SELECT CONCAT(`rest_from`, ' ', `rest_to`) FROM `v4_fair` WHERE `userid` = ? AND `dare_to` <= ?) AS `rest`, " . MCC_CAREER_WAITING . " AS `shift`, {$work} AS `work`, " . '`p`.`name`, `p`.`level`, `p`.`last_fed`, `p`.`last_trained`,
-            `l`.`principal`, `l`.`repaid`, `l`.`taken`, `l`.`due`, `l`.`chased`, `i`.`amount`, `i`.`rate`, `i`.`started`, `i`.`matures`
-            FROM (SELECT ? AS `id`) AS `w` LEFT JOIN `v3_pets` AS `p` ON `p`.`userid` = `w`.`id` LEFT JOIN `v3_loans` AS `l` ON `l`.`userid` = `w`.`id` LEFT JOIN `v3_investments` AS `i` ON `i`.`userid` = `w`.`id`',
-            [$id, (int)$ir['gang'], $id, $id, $id, time(), $id, career_day(), MCC_CAREER_FREE, ...$asked, $id]);
+            (SELECT CONCAT(`rest_from`, ' ', `rest_to`) FROM `v4_fair` WHERE `userid` = ? AND `dare_to` <= ?) AS `rest`, " . MCC_CAREER_WAITING . " AS `shift`, {$work} AS `work`, {$face} AS `face`, (SELECT `at` FROM `v4_prompts` WHERE `userid` = ? AND `prompt` = 'new-face') AS `told`, " . '`p`.`name`, `p`.`level`, `p`.`last_fed`, `p`.`last_trained`,
+            `l`.`principal`, `l`.`repaid`, `l`.`taken`, `l`.`due`, `l`.`chased`, `i`.`amount`, `i`.`rate`, `i`.`started`, `i`.`matures`, `t`.`at` AS `said_at`, `t`.`text` AS `said`, `tu`.`userid` AS `said_by`, `tu`.`username` AS `said_name`
+            FROM (SELECT ? AS `id`) AS `w` LEFT JOIN `v3_pets` AS `p` ON `p`.`userid` = `w`.`id` LEFT JOIN `v3_loans` AS `l` ON `l`.`userid` = `w`.`id` LEFT JOIN `v3_investments` AS `i` ON `i`.`userid` = `w`.`id`
+            LEFT JOIN `v4_chat` AS `t` ON `t`.`id` = (SELECT `c`.`id` FROM `v4_chat` AS `c` WHERE `c`.`room` = \'all\' AND `c`.`kind` = 0 AND `c`.`gone` = 0 AND `c`.`userid` <> ?
+                AND `c`.`id` > COALESCE((SELECT `last_id` FROM `v4_chat_seen` WHERE `userid` = ? AND `room` = \'all\'), 0) AND `c`.`userid` NOT IN (SELECT `bl_ADDED` FROM `blacklist` WHERE `bl_ADDER` = ?) ORDER BY `c`.`id` DESC LIMIT 1)
+            LEFT JOIN `users` AS `tu` ON `tu`.`userid` = `t`.`userid`',
+            [$id, (int)$ir['gang'], $id, $id, $id, time(), $id, career_day(), MCC_CAREER_FREE, ...$asked, ...$with, $id, $id, $id, $id, $id]);
         [$from, $to] = array_map('intval', explode(' ', (string)$r['rest'])) + [1 => 0];
         $rest = fair_rest_until(fair_up(['rest_from' => $from, 'rest_to' => $to, 'dare_to' => 0], $id, (int)$ir['hospital'], time()), (int)$r['bounty'] >= fair_price((int)$ir['level']), time());
         $of = fn (string ...$cols): array => array_intersect_key($r, array_flip($cols));
         return ['bounty' => (int)$r['bounty'], 'gang' => (string)$r['gang'], 'business' => (bool)$r['business'], 'rest' => $rest,
             'loan' => $r['principal'] === null ? null : array_map('intval', $of('principal', 'repaid', 'taken', 'due', 'chased')),
             'investment' => $r['matures'] === null ? null : invest_sums($of('amount', 'rate', 'started', 'matures'), time()),
-            'pet' => $r['last_fed'] === null ? null : pet_now($r, time()), 'jobs' => (bool)$r['jobs'], 'shift' => (bool)$r['shift'], 'work' => (int)$r['work']];
+            'pet' => $r['last_fed'] === null ? null : pet_now($r, time()), 'jobs' => (bool)$r['jobs'], 'shift' => (bool)$r['shift'], 'work' => (int)$r['work'], 'face' => [(string)$r['face'], (int)$r['told']],
+            'said' => $r['said_name'] === null ? null : ['time' => (int)$r['said_at'], 'text' => (string)$r['said'], 'from' => (int)$r['said_by'], 'name' => (string)$r['said_name']]];
     });
 }
 
@@ -151,11 +157,56 @@ function home_marks(array $suggestions): array
     return $out;
 }
 
-/** The player's last few events, newest first: [['time', 'text' (HTML, as the game wrote it), 'unread'], ...]. */
-function home_events(int $userid, int $limit = 6): array
+/**
+ * The player's last few events, newest first: [['time', 'text' (HTML, as the game wrote it), 'unread'], ...]. With their row from `users`, as the home page and
+ * the login page have it: what players did or wrote first, then what was last said in the chat, then the rest of what is unread, and what has been read when there is room.
+ */
+function home_events(int $userid, int $limit = 6, ?array $ir = null): array
 {
     global $db;
-    return $db->all('SELECT `evTIME` AS `time`, `evTEXT` AS `text`, (`evREAD` = 0) AS `unread` FROM `events` WHERE `evUSER` = ? ORDER BY `evTIME` DESC, `evID` DESC LIMIT ' . max(1, min($limit, 20)), [$userid]);
+    $limit = max(1, min($limit, 20));
+    $sql = 'SELECT `evTIME` AS `time`, `evTEXT` AS `text`, (`evREAD` = 0) AS `unread` FROM `events` WHERE `evUSER` = ?';
+    if ($ir === null) {
+        return $db->all("{$sql} ORDER BY `evTIME` DESC, `evID` DESC LIMIT {$limit}", [$userid]);
+    }
+    $rows = $from = [];
+    foreach ((int)$ir['new_events'] + (int)$ir['new_mail'] > 0 ? notify_page($userid) : [] as $r) {
+        if ($r['type'] === 'mail') {
+            if (isset($from[$r['from']])) {
+                continue;                               // one line for each who wrote, however often
+            }
+            $from[$r['from']] = true;
+            $about = text_show(text_cut(text_from_html($r['text']), 90));
+            $r['text'] = ($r['name'] === null ? 'A letter came' : "<a href='viewuser.php?u={$r['from']}'>" . e((string)$r['name']) . '</a> wrote to you') . ": <a href='mailbox.php" . ($r['from'] > 0 ? "?with={$r['from']}" : '') . "'>" . ($about === '' ? 'read it' : $about) . '</a>';
+        }
+        $rows[] = $r;
+    }
+    $rows = events_ranked($rows);
+    $said = home_said($ir);
+    if ($said !== null) {
+        $players = count(array_filter($rows, fn (array $r): bool => $r['rank'] === 0));
+        array_splice($rows, min($players, $limit - 1), 0, [$said]);
+    }
+    $rows = array_map(fn (array $r): array => ['time' => $r['time'], 'text' => $r['text'], 'unread' => 1], array_slice($rows, 0, $limit));
+    if (count($rows) < $limit) {
+        $old = array_map(fn (array $r): array => $r + ['rank' => event_rank((string)$r['text'], $userid)], $db->all("{$sql} AND `evREAD` = 1 ORDER BY `evTIME` DESC, `evID` DESC LIMIT 20", [$userid]));
+        $sales = array_filter($old, fn (array $r): bool => $r['rank'] === 2);
+        if (count($sales) > 1) {
+            $at = array_key_first($sales);
+            $old[$at]['text'] = event_sales($sales);
+            $old = array_diff_key($old, array_slice($sales, 1, null, true));
+        }
+        array_push($rows, ...array_slice(array_values($old), 0, $limit - count($rows)));
+    }
+    return $rows;
+}
+
+/** The last thing another player said to everybody that this one has not read, as a row for home_events(), or null: nothing new, or nothing for three days. No query after home_facts(). */
+function home_said(array $ir): ?array
+{
+    $said = home_facts($ir)['said'];
+    return $said === null || $said['time'] < time() - MCC_HOME_SAID ? null : ['time' => $said['time'], 'rank' => 1,
+        'text' => "<a href='viewuser.php?u={$said['from']}'>" . e($said['name']) . '</a>, in the chat: &quot;' . text_show(text_cut($said['text'], 120)) . "&quot; <a href='chat.php?room=all'>Answer</a>"];
 }
 
 /** Everything the player owns that has a cash value the game knows, less what they owe. What counts, and for how much, is in engine/mods/Worth.php. One query. */
@@ -166,7 +217,8 @@ function home_net_worth(array $ir): int
 
 /**
  * Where the player ranks for each battle stat and for all five together, in one query (the dashboard used to ask
- * six separate questions). Returns ['strength' => rank, ..., 'total' => rank]; 1 is top. NPCs are left out.
+ * six separate questions). Returns ['strength' => rank, ..., 'total' => rank, 'of' => how many players there are]; 1 is top.
+ * Residents and fighters from the tent are left out.
  */
 function home_ranks(array $ir): array
 {
@@ -180,7 +232,7 @@ function home_ranks(array $ir): array
         $params[] = (float)$ir[$c];
         $total += (float)$ir[$c];
     }
-    $select[] = 'COALESCE(SUM(`us`.`strength` + `us`.`agility` + `us`.`guard` + `us`.`labour` + `us`.`IQ` > ?), 0) AS `total`';
+    $select[] = 'COALESCE(SUM(`us`.`strength` + `us`.`agility` + `us`.`guard` + `us`.`labour` + `us`.`IQ` > ?), 0) AS `total`, COUNT(*) AS `of`';
     $params[] = $total;
     $params[] = (int)$ir['userid'];
     $r = $db->row('SELECT ' . implode(', ', $select) . ' FROM `userstats` AS `us` INNER JOIN `users` AS `u` ON `u`.`userid` = `us`.`userid` WHERE `us`.`userid` <> ? AND `u`.`user_level` <> 0', $params);

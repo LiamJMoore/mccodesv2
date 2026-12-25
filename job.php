@@ -109,9 +109,12 @@ if (in_str('see', 8, '', $_GET) === 'record') {
 }
 if ((int)$ir['job'] === 0) {
     $jobs = job_openings();
+    $firm = faces_post($ir);
+    $hire = "<p class='quiet'>Companies hire as well, players&#39; and residents&#39; alike, and a post in one goes with a job in the city. " . ($firm === null ? "<a href='firms.php'>See who is looking</a>."
+        : "<a href='firms.php?f={$firm['id']}'>" . gang_show(e($firm['name'])) . '</a> ' . ($firm['wage'] > 0 ? 'would pay you ' . money_formatter($firm['wage']) . ' a day.' : 'has a place free.') . " <a href='firms.php'>See the others</a>.") . '</p>';
     echo '<h3>Find a job</h3>' . $said;
     if (!$jobs) {
-        echo "<section class='stop'>" . ui_icon('briefcase', 44) . "<h3>Nobody is hiring</h3><p>There are no jobs in the city right now. That has never stopped anyone here from making a living.</p>"
+        echo "<section class='stop'>" . ui_icon('briefcase', 44) . ($firm === null ? '<h3>Nobody is hiring</h3>' : '<h3>The city has no jobs</h3>') . "<p>There are no jobs in the city right now. That has never stopped anyone here from making a living.</p>{$hire}"
             . ((int)$ir['user_level'] === 2 ? "<a class='btn' href='staff_jobs.php?action=newjob'>Create the first job</a>" : "<a class='btn' href='criminal.php'>Try crime</a><p><a href='missions.php'>Missions</a> and the <a href='daily.php'>daily reward</a> pay too.</p>") . '</section>';
         $h->endpage();
         exit;
@@ -120,11 +123,15 @@ if ((int)$ir['job'] === 0) {
     foreach ($db->all('SELECT * FROM `jobranks` ORDER BY `jrPAY`, `jrID`') as $r) {
         $all[(int)$r['jrJOB']][] = $r;
     }
-    $known = array_column($db->all('SELECT `job`, `best` FROM `v4_career_known` WHERE `userid` = ?', [$userid]), 'best', 'job');
-    $past = $db->row('SELECT `total`, `left_trade`, `left_perk`, `barred`, `barred_till` FROM `v4_career` WHERE `userid` = ?', [$userid]);
+    $known = $past = null;
+    foreach ($db->all('SELECT `k`.`job`, `k`.`best`, `c`.`userid`, `c`.`total`, `c`.`left_trade`, `c`.`left_perk`, `c`.`barred`, `c`.`barred_till` FROM (SELECT ? AS `who`) AS `w` LEFT JOIN `v4_career` AS `c` ON `c`.`userid` = `w`.`who` LEFT JOIN `v4_career_known` AS `k` ON `k`.`userid` = `w`.`who`', [$userid]) as $r) {
+        $past = $r['userid'] === null ? null : $r;
+        $known[$r['job'] ?? 0] = $r['best'];
+    }
     $kept = $past === null ? '' : career_perk_text((string)$past['left_trade'], (int)$past['left_perk'], true);
     echo "<p class='lede'>Turn up, do a shift, and get paid twice: a little on the spot and the wage at midnight. What you do at work is what you get better at.</p>"
         . ($kept !== '' ? "<p class='quiet'>From your last trade you still have " . MCC_CAREERS[$past['left_trade']]['knack'] . ": {$kept}.</p>" : '');
+    echo $hire;
     $ref = career_reference((int)$userid);
     if ($ref !== null) {
         echo "<aside class='ref'><p>&ldquo;" . e($ref['said']) . '&rdquo;</p><small>' . e($ref['boss'] !== '' ? $ref['boss'] : 'The boss') . ', ' . e($ref['firm']) . '. ' . ((int)$ref['ref'] === 0 ? 'It neither helps you nor hurts you.' : 'It is worth ' . ((int)$ref['ref'] > 0 ? '+' : '&minus;') . abs((int)$ref['ref']) . ' standing on your first day.')

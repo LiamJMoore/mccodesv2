@@ -12,16 +12,17 @@ const MCC_MARKET_PLACES = ['m' => 'Item market', 's' => 'Stalls', 'a' => 'Auctio
 
 /**
  * Everything for sale as one table with the market's own column names, to stand in a FROM. `at`: which place it is in. A lot's price each is the least that would
- * lead the bidding now, and `ends` says when it closes. $at: only that place.
+ * lead the bidding now, and `ends` says when it closes. $at: only that place, $item: only that thing. `since`: when it was put up, 0 when nobody wrote it down.
  */
-function market_everywhere(string $at = ''): string
+function market_everywhere(string $at = '', int $item = 0): string
 {
     $now = time();
+    $only = fn (string $column): string => $item > 0 ? " AND `{$column}` = {$item}" : '';
     $of = [
-        'm' => "SELECT 'm' AS `at`, `imID`, `imITEM`, `imADDER`, `imPRICE`, `imCURRENCY` + 0 AS `imCUR`, `imQTY`, 0 AS `ends` FROM `itemmarket`",
-        's' => "SELECT 's' AS `at`, `id` AS `imID`, `item` AS `imITEM`, `userid` AS `imADDER`, `price` AS `imPRICE`, 1 AS `imCUR`, `qty` AS `imQTY`, 0 AS `ends` FROM `v3_stall_stock` WHERE `qty` > 0",
-        'a' => "SELECT 'a' AS `at`, `id` AS `imID`, `item` AS `imITEM`, `seller` AS `imADDER`, CEIL(IF(`bidder` = 0, `start_bid`, `bid` + GREATEST(1, CEIL(`bid` * " . MCC_AUCTION_STEP_PERCENT . " / 100))) / GREATEST(1, `qty`)) AS `imPRICE`, 1 AS `imCUR`, `qty` AS `imQTY`, `ends`
-            FROM `v3_auctions` WHERE `status` = 'open' AND `ends` > {$now}",
+        'm' => "SELECT 'm' AS `at`, `imID`, `imITEM`, `imADDER`, `imPRICE`, `imCURRENCY` + 0 AS `imCUR`, `imQTY`, 0 AS `ends`, `imTIME` AS `since` FROM `itemmarket` WHERE 1 = 1" . $only('imITEM'),
+        's' => "SELECT 's' AS `at`, `id` AS `imID`, `item` AS `imITEM`, `userid` AS `imADDER`, `price` AS `imPRICE`, 1 AS `imCUR`, `qty` AS `imQTY`, 0 AS `ends`, `since` FROM `v3_stall_stock` WHERE `qty` > 0" . $only('item'),
+        'a' => "SELECT 'a' AS `at`, `id` AS `imID`, `item` AS `imITEM`, `seller` AS `imADDER`, CEIL(IF(`bidder` = 0, `start_bid`, `bid` + GREATEST(1, CEIL(`bid` * " . MCC_AUCTION_STEP_PERCENT . " / 100))) / GREATEST(1, `qty`)) AS `imPRICE`, 1 AS `imCUR`, `qty` AS `imQTY`, `ends`, `created` AS `since`
+            FROM `v3_auctions` WHERE `status` = 'open' AND `ends` > {$now}" . $only('item'),
     ];
     return '(' . implode(' UNION ALL ', $of[$at] ?? false ? [$of[$at]] : $of) . ')';
 }
@@ -46,7 +47,7 @@ function want_notice(array $w, array $usual, string $token, string $back): strin
     $do = $kept && $held > 0 ? "<p class='no'>Yours has a star on, so it stays with you.</p>" : ($most > 0
         ? play_form("itemmarket.php?action=fill&ID={$id}{$back}", 'market', "<input type='number' name='QTY' id='w{$id}' min='1' max='{$most}' value='1' inputmode='numeric' aria-label='How many {$name} to sell' /><button>Sell</button><small>You have " . number_format($held) . '</small>', [], '', $token)
         : "<p class='no'>You have none to sell.</p>");
-    return "<li class='" . ($most > 0 && !$kept ? 'can' : 'cannot') . "'><div class='top'>" . item_icon($w, 72) . "<div><h4><a href='iteminfo.php?ID={$w['itmid']}'>{$name}</a></h4><p>" . number_format($n) . ' wanted</p></div></div>'
+    return "<li class='" . ($most > 0 && !$kept ? 'can' : 'cannot') . (real_person($w) ? ' real' : ' npc') . "'><div class='top'>" . item_icon($w, 72) . "<div><h4><a href='iteminfo.php?ID={$w['itmid']}'>{$name}</a></h4><p>" . number_format($n) . ' wanted</p></div></div>'
         . "<p class='pays'><b>" . money_formatter((int)$w['price']) . '</b> each' . ($vs !== '' ? "<small>{$vs}</small>" : '') . "</p>{$do}<footer><a href='viewuser.php?u={$w['userid']}'>" . plate_name((int)$w['userid'], $w['username']) . '</a><span>' . want_until((int)$w['ends']) . '</span></footer></li>';
 }
 

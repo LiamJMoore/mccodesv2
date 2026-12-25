@@ -340,7 +340,7 @@ function bounty_hitlist(int $limit = 50, int $only = 0): array
 {
     global $db;
     return $db->all(
-        "SELECT `b`.`target`, SUM(`b`.`amount`) AS `total`, MAX(`p`.`userid` IS NULL) AS `wanted`, COUNT(*) AS `bounties`, MAX(`b`.`seen_off`) AS `seen_off`, `u`.`username`, `u`.`level`, `u`.`hospital`, `u`.`jail`, `u`.`location`, `u`.`hp`
+        "SELECT `b`.`target`, SUM(`b`.`amount`) AS `total`, MAX(`p`.`userid` IS NULL) AS `wanted`, COUNT(*) AS `bounties`, MAX(`b`.`seen_off`) AS `seen_off`, `u`.`username`, `u`.`level`, `u`.`hospital`, `u`.`jail`, `u`.`location`, `u`.`hp`, `u`.`user_level`
          FROM `v3_bounties` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`target` LEFT JOIN `v4_residents` AS `p` ON `p`.`userid` = `b`.`placer`
          WHERE `b`.`status` = 'open'" . ($only > 0 ? " AND `b`.`target` = {$only}" : '') . " GROUP BY `b`.`target` ORDER BY `wanted` DESC, `total` DESC, `b`.`target` LIMIT " . max(1, min($limit, 200)));
 }

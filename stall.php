@@ -111,7 +111,9 @@ if (!$all) {
     echo "<div class='stand empty'>" . stall_awning(3) . "<div class='counter-top'><p>No stall has anything for sale yet." . ($mine === null ? " <a href='stall.php?mine'>Be the first.</a>" : " <a href='stall.php?mine'>Stock yours.</a>") . '</p></div></div>';
 } else {
     echo "<ul class='street'>";
+    $apart = real_apart("<ul class='street'>", 'Residents, who are played by the computer');
     foreach ($all as $s) {
+        echo $apart($s);
         $window = '';
         foreach ($show[(int)$s['userid']] ?? [] as $k) {
             $window .= item_art($k, 52);

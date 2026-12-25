@@ -264,7 +264,7 @@ function fight_endings(array $f, string $name, array $me, array $them): string
     ] as $how => [$icon, $title, $gives, $extra]) {
         $choices .= "<button type='submit' name='how' value='{$how}' id='end-{$how}' class='ending'>" . ui_icon($icon, 28) . "<span><b>{$title}</b><span>{$gives}</span>{$extra}{$respect($how)}<small>" . ucfirst($stay($how)) . '</small></span></button>';
     }
-    return "<section class='after' id='after'><h4>{$name} is down. What now?</h4>" . ($less !== '' ? "<p class='less'>{$less}</p>" : '') . play_form("attack.php?ID={$f['defender']}", 'fight', "<div class='endings'>{$choices}</div>", ['do' => 'finish', 'fight' => $f['id']], '', fight_token()) . '</section>';
+    return "<section class='after' id='after'><h4>{$name} is down. What now?</h4>" . "<p class='less'>" . ($less !== '' ? $less : 'It is not a win until you choose.') . '</p>' . play_form("attack.php?ID={$f['defender']}", 'fight', "<div class='endings'>{$choices}</div>", ['do' => 'finish', 'fight' => $f['id']], '', fight_token()) . '</section>';
 }
 
 /** One token for whichever forms this page shows. */

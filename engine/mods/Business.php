@@ -890,10 +890,16 @@ function firm_crew_change(array &$f, string $what, int $uid, int $wage = 0): arr
 /** The post a player holds, with the company, what they know and what they are owed, or null. One query. */
 function firm_post_of(int $userid): ?array
 {
-    global $db;
-    return once("firm_post_{$userid}", fn () => $db->row("SELECT `s`.*, `f`.`name`, `f`.`kind`, `f`.`size`, `f`.`owner`, `f`.`manager`, `f`.`state`, `f`.`stars`, `f`.`st` REGEXP '\"shut\": *[1-9]' AS `barred`, COALESCE(`k`.`skill`, 0) AS `skill`, COALESCE(`o`.`amount`, 0) AS `owed`, (SELECT `username` FROM `users` WHERE `userid` = `f`.`owner`) AS `boss`
-        FROM `v4_firm_staff` AS `s` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `s`.`firm` LEFT JOIN `v4_firm_skill` AS `k` ON `k`.`userid` = `s`.`userid` AND `k`.`kind` = `f`.`kind`
-        LEFT JOIN `v4_firm_owed` AS `o` ON `o`.`firm` = `s`.`firm` AND `o`.`userid` = `s`.`userid` WHERE `s`.`userid` = ?", [$userid]));
+    return once("firm_post_{$userid}", fn () => firm_post_told(beside_row('post', $userid)));
+}
+beside('post', "`ps`.*, `pf`.`name`, `pf`.`kind`, `pf`.`size`, `pf`.`owner`, `pf`.`manager`, `pf`.`state`, `pf`.`stars`, `pf`.`st` REGEXP '\"shut\": *[1-9]' AS `barred`, COALESCE(`pk`.`skill`, 0) AS `skill`, COALESCE(`po`.`amount`, 0) AS `owed`, (SELECT `pb`.`username` FROM `users` AS `pb` WHERE `pb`.`userid` = `pf`.`owner`) AS `boss`",
+    'LEFT JOIN `v4_firm_staff` AS `ps` ON `ps`.`userid` = `w`.`who` LEFT JOIN `v4_firms` AS `pf` ON `pf`.`id` = `ps`.`firm` LEFT JOIN `v4_firm_skill` AS `pk` ON `pk`.`userid` = `ps`.`userid` AND `pk`.`kind` = `pf`.`kind`
+        LEFT JOIN `v4_firm_owed` AS `po` ON `po`.`firm` = `ps`.`firm` AND `po`.`userid` = `ps`.`userid`', fn (int $id, array $r) => once("firm_post_{$id}", fn () => firm_post_told($r)));
+
+/** Nobody has a post in a company that is not there. */
+function firm_post_told(array $r): ?array
+{
+    return $r['userid'] === null || $r['name'] === null ? null : $r;
 }
 
 /** What a trade has taught somebody: a third of its perk on the first day, all of it at 60 out of 100. */

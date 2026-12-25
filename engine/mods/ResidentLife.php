@@ -23,6 +23,7 @@ const MCC_RESIDENT_JOB_PAY = 3;            // percent of an ordinary day
 const MCC_RESIDENT_JOB_HOURS = 24;
 const MCC_RESIDENT_LINES = 5400;           // seconds between one line about residents on the Wire and the next...
 const MCC_RESIDENT_LINES_BUSY = [8, 10800];      // ...or this many, when players have made so many in a day
+const MCC_RESIDENT_DUEL_HOURS = [1, 12, 86400];       // a player's race against anybody is left to players for the first so many hours, or for the second if another has been here in the last so many seconds
 const MCC_RESIDENT_NEWS_KEEP = [12000, 30 * 86400];     // so many stories stay in the book, whatever they are, and news for this long: ten thousand residents have some six thousand a day
 const MCC_RESIDENT_NEWS_OLD = 6 * 3600;    // older than this is no news for the Wire
 
@@ -187,7 +188,7 @@ function resident_news_out(array &$m): bool
         return false;
     }
     $n = $db->row('SELECT * FROM `v4_resident_news` WHERE `wired` = 0 AND `at` > ? AND `big` >= 2 AND NOT (`kind` = \'jail\' AND EXISTS (SELECT 1 FROM `v4_resident_news` AS `o` WHERE `o`.`kind` = \'jail\' AND `o`.`wired` = 1 AND `o`.`at` > ?))
-        ORDER BY `big` DESC, `id` DESC LIMIT 1', [$now - MCC_RESIDENT_NEWS_OLD, $now - MCC_RESIDENT_CRIME_REST]);
+        ORDER BY `kind` = ?, `big` DESC, `id` DESC LIMIT 1', [$now - MCC_RESIDENT_NEWS_OLD, $now - MCC_RESIDENT_CRIME_REST, (string)($m['news_kind'] ?? '')]);       // not the same kind twice running, if there is another
     if ($n === null) {
         return false;
     }
@@ -201,6 +202,7 @@ function resident_news_out(array &$m): bool
         }
     });
     $m['news'] = $now;
+    $m['news_kind'] = (string)$n['kind'];
     resident_marks_keep($m);
     return true;
 }
@@ -534,7 +536,7 @@ function resident_race_most(int $level): int
 
 /**
  * Answer a challenge to race: yes if the stake is small and that player has not raced a resident today, or else no. One put up for anybody is theirs to
- * take once it has stood for an hour, and another resident's once players have had most of its day (ResidentRaces.php).
+ * take once other players have had their time with it (MCC_RESIDENT_DUEL_HOURS), and another resident's once players have had most of its day (ResidentRaces.php).
  */
 function resident_duels(int $id, array $u): bool
 {
@@ -542,10 +544,11 @@ function resident_duels(int $id, array $u): bool
     $now = time();
     $d = $db->row("SELECT `d`.*, `u`.`level`, `u`.`user_level` FROM `v4_motor_duels` AS `d` INNER JOIN `users` AS `u` ON `u`.`userid` = `d`.`from_user` WHERE `d`.`to_user` = ? AND `d`.`status` = 'open' ORDER BY `d`.`id` LIMIT 1", [$id]);
     $asked = $d !== null;
+    [$alone, $others, $seen] = MCC_RESIDENT_DUEL_HOURS;
     $fits = fn (array $d): bool => (int)$d['stake'] <= (int)$u['money'] && ((int)$d['user_level'] === 0 ? (int)$d['stake'] <= resident_race_most((int)$u['level']) : resident_race_refusal((int)$d['from_user'], (int)$d['level'], (int)$d['stake']) === null);
     if (!$asked) {
-        $up = $db->all("SELECT `d`.*, `u`.`level`, `u`.`user_level` FROM `v4_motor_duels` AS `d` INNER JOIN `users` AS `u` ON `u`.`userid` = `d`.`from_user` WHERE `d`.`to_user` = 0 AND `d`.`status` = 'open' AND `d`.`from_user` <> ? AND `d`.`expires` BETWEEN ? AND IF(`u`.`user_level` = 0, ?, ?)
-            AND `d`.`stake` <= 150 + 40 * `u`.`level` ORDER BY `u`.`user_level` = 0, `d`.`id` LIMIT 5", [$id, $now + 60, $now + (MCC_MOTORS_DUEL_HOURS - MCC_RESIDENT_WALL_HOURS) * 3600, $now + (MCC_MOTORS_DUEL_HOURS - 1) * 3600]);
+        $up = $db->all("SELECT `d`.*, `u`.`level`, `u`.`user_level` FROM `v4_motor_duels` AS `d` INNER JOIN `users` AS `u` ON `u`.`userid` = `d`.`from_user` WHERE `d`.`to_user` = 0 AND `d`.`status` = 'open' AND `d`.`from_user` <> ? AND `d`.`expires` BETWEEN ? AND IF(`u`.`user_level` = 0, ?, IF(EXISTS (SELECT 1 FROM `users` AS `o` WHERE `o`.`laston` > ? AND `o`.`user_level` <> 0 AND `o`.`userid` <> `d`.`from_user`), ?, ?))
+            AND `d`.`stake` <= 150 + 40 * `u`.`level` ORDER BY `u`.`user_level` = 0, `d`.`id` LIMIT 5", [$id, $now + 60, $now + (MCC_MOTORS_DUEL_HOURS - MCC_RESIDENT_WALL_HOURS) * 3600, $now - $seen, $now + (MCC_MOTORS_DUEL_HOURS - $others) * 3600, $now + (MCC_MOTORS_DUEL_HOURS - $alone) * 3600]);
         foreach ($up as $one) {
             if ($fits($one)) {
                 $d = $one;

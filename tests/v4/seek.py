@@ -109,7 +109,7 @@ def searching(a):
         sql(f"REPLACE INTO v3_travel (userid, dest, left_at, arrives) VALUES (5005, 2, {now}, {now} + 9999)")
         check(look(a, name="zeb_0", city=1)[0] == [5006, 5007, 5008, 5009], "a price on them, lying low, a false trail, a double, on the road: none is in a search by city", look(a, name="zeb_0", city=1)[0])
         part = look(a, name="zeb_0")[1]
-        rows = {int(re.search(r"u=(\d+)", x)[1]): x for x in re.findall(r"<li><a class='pp-face'.*?</li>", part, re.S)}
+        rows = {int(re.search(r"u=(\d+)", x)[1]): x for x in re.findall(r"<li[^>]*><a class='pp-face'.*?</li>", part, re.S)}
         town = one("SELECT cityname FROM cities WHERE cityid = 1")
         check(all(town not in rows[i] and "Nobody will say where" in rows[i] for i in (5001, 5002, 5003, 5004)) and "Out of town" in rows[5005] and town in rows[5006], "nor is the city printed beside their names, and it does not say why")
         check("price on" in look(a, name="zeb", city=1)[1], "the page says who is left out")
@@ -132,7 +132,7 @@ def searching(a):
         check(marks == [(True, True), (True, False)], "somebody on the staff who hides it looks like anybody else", marks)
         sql(f"UPDATE v4_staff_people SET hidden = {kept[0][1]}, duty = {kept[0][2]} WHERE userid = 1" if kept else "DELETE FROM v4_staff_people WHERE userid = 1")
         sql("UPDATE users SET user_level = 0 WHERE userid = 5009")
-        check(5009 not in look(a, name="zeb")[0] and look(a, name="zeb", folk="residents")[0] == [5009] and 5009 in look(a, name="zeb", folk="all")[0] and "Computer-run" in look(a, folk="residents", name="zeb")[1], "computer-run people only when asked for, and labelled")
+        check(5009 not in look(a, name="zeb")[0] and look(a, name="zeb", folk="residents")[0] == [5009] and 5009 not in look(a, name="zeb", folk="all")[0] and look(a, name="zeb", folk="all", p=2)[0][-1] == 5009 and "Computer-run" in look(a, folk="residents", name="zeb")[1], "computer-run people only when asked for, after the players, and labelled")
         sql("UPDATE users SET location = 0 WHERE userid = 5009")
         check(look(a, name="zeb", folk="residents")[0] == [], "one who has left town is not found")
         check(5008 in [int(x) for x in re.findall(r"class='pp-face' href='viewuser\.php\?u=(\d+)'", a.get("/searchname.php", {"name": "zeb_08"})[2])] and "No such city" in a.get("/searchlocation.php?location=7777")[2], "the older addresses still work")

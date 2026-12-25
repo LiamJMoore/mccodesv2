@@ -57,7 +57,7 @@ function courier_story(array $s, array $people, string $size, string $art = '', 
     }
     $more = $s['u'] !== '' ? " <a class='np-more' href='" . e($s['u']) . "'>" . (['courts' => 'The case list', 'money' => 'More of this'][$s['d']] ?? 'Go and see') . '</a>' : '';
     $resident = array_filter(courier_names_in([$s['h']]), fn (int $id): bool => (bool)($people[$id][1] ?? false));
-    return "<article class='np-{$size}'><p class='np-over'>" . e($s['k']) . ($resident ? ', from the residents' : '') . '</p><h4>' . courier_html($s['h'], $people, false) . '</h4>'
+    return "<article class='np-{$size}'><p class='np-over'>" . e($s['k']) . ($resident || isset($s['npc']) ? ', from the residents' : '') . '</p><h4>' . courier_html($s['h'], $people, false) . '</h4>'
         . ($art !== '' ? "<figure>{$art}" . ($caption !== '' ? '<figcaption>' . e($caption) . '</figcaption>' : '') . '</figure>' : '') . "<div class='np-body'>{$body}{$more}</div></article>";
 }
 

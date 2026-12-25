@@ -1,4 +1,5 @@
 @charset "ISO-8859-1";
+@import url("../people.css?2");
 /* Faces first: who is about, the most recent at the front. */
 .faces{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px;margin:0;padding:0}
 .faces a{display:grid;justify-items:center;padding:14px 8px;border-radius:var(--r2);text-align:center;line-height:1.35;color:var(--ink)}

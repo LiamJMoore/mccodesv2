@@ -5,67 +5,144 @@ declare(strict_types=1);
  * LMCodes: residents worth the walk: who of them would give this player a real fight, told in the attack page's own words
  * before anybody spends the energy, and what a resident's profile says about how they fight. Everything here only reads.
  */
-const MCC_MATCH_ASK = [16, 8];             // residents weighed up for one list, in this city and in the others...
+const MCC_MATCH_DRAW = [200, 60];          // residents of about the right level drawn for a player each day, in this city and in the others...
+const MCC_MATCH_ASK = [10, 5, 5, 8];       // ...and how many of those are weighed up: in this city as strong as the player, a good deal weaker, and the weakest; and in the others
 const MCC_MATCH_SHOW = 6;                  // ...the most of them it shows...
 const MCC_MATCH_FEW = 3;                   // ...and with fewer real fights than this, foregone ones make up the number
 const MCC_MATCH_REAL = [0.5, 2.2];         // a real fight: neither of the two lines at the ends of fight_read()
+const MCC_MATCH_GOOD = 1.3;                // from here on the player has the better of it, by the same lines
+const MCC_MATCH_KIND = 2;                  // of those are on a newcomer's list, before the rest, if they are to be had
 const MCC_MATCH_LATELY = 3;                // fights a profile remembers
+const MCC_MATCH_PLAYERS = [3, 7];          // players near your level: so many of them, seen in so many days
 
 /**
  * Residents near this player's level who could be fought now, as they are found: on their feet, in another gang, in a city the player is let into,
  * and nobody whose whereabouts are not told. This city first, then the others; in each, first those whose strength, agility and guard come to about
- * what the player's do, since somebody behind for their level is better served by that than by the nearest level. Too strong counts as further off than too weak. Within an eighth or so it is
- * whoever is up, and then the day decides: the list is another one tomorrow, and the same one on the next look. One query.
+ * what the player's do, since somebody behind for their level is better served by that than by the nearest level. Too strong counts as further off than too weak.
+ * But a weapon and a coat are not in that sum, and residents have both: so some from the bottom of the drawer are weighed up as well, for whoever has nothing on. Within an eighth or so it is
+ * whoever is up, and then the day decides: the list is another one tomorrow, and the same one on the next look. One query, and only the key is read for those who are not drawn.
  */
 function resident_match_pool(array $me): array
 {
     global $db;
-    global $set;
     [$from, $to] = resident_near_levels((int)$me['level']);
     $now = time();
-    $some = intdiv((int)($set['resident_target'] ?? 0), 2500);           // of a throng, one in so many in the other cities, another share of them each day: all of them would be thousands to weigh up for eight places
-    $over = 'LN(GREATEST(1, `s`.`strength` + `s`.`agility` + `s`.`guard`) / GREATEST(1, `m`.`strength` + `m`.`agility` + `m`.`guard`))';
-    $half = fn (int $here, int $most): string => "(SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`location`, `r`.`wins`, `r`.`losses`, `c`.`cityname`, {$here} AS `here`,
-            FLOOR(GREATEST(8 * {$over}, -4 * {$over})) AS `apart`, " . resident_awake_sql('r') . ' AS `up`, CRC32(CONCAT(`u`.`userid`, ?)) AS `turn`
-        FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` AND `r`.`state` = 1 INNER JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location`
+    $drawn = fn (string $where, int $most): string => "(SELECT `userid`, CRC32(CONCAT(`userid`, ?)) AS `turn` FROM `users` WHERE `user_level` = 0 AND `level` BETWEEN {$from} AND {$to} AND {$where} ORDER BY `turn`, `userid` LIMIT {$most})";
+    $day = date('/Y-m-d/') . (int)$me['userid'];
+    $rows = $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`location`, `u`.`user_level`, `r`.`wins`, `r`.`losses`, `c`.`cityname`, `u`.`location` = ? AS `here`, ' . resident_awake_sql('r') . ' AS `up`,
+            LN(GREATEST(1, `s`.`strength` + `s`.`agility` + `s`.`guard`) / GREATEST(1, `m`.`strength` + `m`.`agility` + `m`.`guard`)) AS `over`
+        FROM (' . $drawn('`location` = ?', MCC_MATCH_DRAW[0]) . ' UNION ALL ' . $drawn('`location` IN (SELECT `cityid` FROM `cities` WHERE `cityid` <> ? AND `cityminlevel` <= ?)', MCC_MATCH_DRAW[1]) . ') AS `d`
+            INNER JOIN `users` AS `u` ON `u`.`userid` = `d`.`userid` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` AND `r`.`state` = 1 INNER JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location`
             INNER JOIN `userstats` AS `s` ON `s`.`userid` = `u`.`userid` INNER JOIN `userstats` AS `m` ON `m`.`userid` = ?
-        WHERE `u`.`user_level` = 0 AND `u`.`level` BETWEEN ? AND ? AND ' . ($here ? '`u`.`location` = ?' : '`u`.`location` <> ? AND `c`.`cityminlevel` <= ' . (int)$me['level']) . ' AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND `u`.`hp` >= 5 AND `u`.`hp` * 2 >= `u`.`maxhp`
-            ' . ($here || $some < 2 ? '' : "AND MOD(`u`.`userid`, {$some}) = " . (int)date('z') % $some) . ' AND (`u`.`gang` = 0 OR `u`.`gang` <> ?) AND NOT (' . seek_unseen_sql('u', $now) . ' OR ' . seek_away_sql('u', $now) . ")
-        ORDER BY `apart`, `up` DESC, `turn`, `userid` LIMIT {$most})";
-    $with = [(int)date('G'), date('/Y-m-d'), (int)$me['userid'], $from, $to, (int)$me['location'], (int)$me['gang']];
-    return $db->all($half(1, MCC_MATCH_ASK[0]) . ' UNION ALL ' . $half(0, MCC_MATCH_ASK[1]) . ' ORDER BY `here` DESC, `apart`, `up` DESC, `turn`, `userid`', [...$with, ...$with]);
-}
-
-/** Which of these to show, in the order they came. $even: how each would go, by number; 1 is an even fight, more is the player's. When there are too few real fights, the least foregone of the others make it up to MCC_MATCH_FEW, those in $far last: nobody should take a train to a beating. */
-function resident_match_pick(array $even, array $far = []): array
-{
-    [$real, $rest] = [[], []];
-    foreach ($even as $id => $r) {
-        $r >= MCC_MATCH_REAL[0] && $r < MCC_MATCH_REAL[1] ? $real[] = $id : $rest[$id] = abs(log(max(0.000001, $r))) + (in_array($id, $far, true) ? 1000 : 0);
-    }
-    asort($rest);
-    return array_slice([...$real, ...array_slice(array_keys($rest), 0, max(0, MCC_MATCH_FEW - count($real)))], 0, MCC_MATCH_SHOW);
+        WHERE `u`.`hospital` = 0 AND `u`.`jail` = 0 AND `u`.`hp` >= 5 AND `u`.`hp` * 2 >= `u`.`maxhp` AND (`u`.`gang` = 0 OR `u`.`gang` <> ?) AND NOT (' . seek_unseen_sql('u', $now) . ' OR ' . seek_away_sql('u', $now) . ')
+        ORDER BY `up` DESC, `d`.`turn`, `u`.`userid`', [(int)$me['location'], (int)date('G'), $day, (int)$me['location'], $day, (int)$me['location'], (int)$me['level'], (int)$me['userid'], (int)$me['gang']]);
+    // sorting keeps the order they came in among equals: who is up, and then the day
+    $by = function (array $rows, float $aim, int $most): array {
+        $off = fn (array $r): int => (int)floor(max(8 * ((float)$r['over'] - $aim), -4 * ((float)$r['over'] - $aim)));
+        usort($rows, fn (array $a, array $b): int => $off($a) <=> $off($b));
+        return array_slice(array_column($rows, null, 'userid'), 0, $most, true);
+    };
+    $here = array_filter($rows, fn (array $r): bool => (int)$r['here'] === 1);
+    $near = $by($here, 0, MCC_MATCH_ASK[0]);
+    $near += $by(array_diff_key(array_column($here, null, 'userid'), $near), -0.6, MCC_MATCH_ASK[1]);
+    $near += $by(array_diff_key(array_column($here, null, 'userid'), $near), -99, MCC_MATCH_ASK[2]);
+    return array_values($near + $by(array_filter($rows, fn (array $r): bool => (int)$r['here'] === 0), 0, MCC_MATCH_ASK[3]));
 }
 
 /**
- * Up to MCC_MATCH_SHOW of them, with 'kit' (fight_fighters()) and 'read' (fight_read()). Who is on the list goes by the player at full health, so that it stays
- * put while they mend; what is said goes by how they are now. Nobody's skills or the weather are counted, on either side: that would be a dozen
- * queries more, and the attack page has them. Five queries.
+ * Which of these to show, in the order they came. $even: how each would go, by number; 1 is an even fight, more is the player's. When there are too few real fights, the least foregone
+ * of the others make it up to MCC_MATCH_FEW, sooner one that is won than one that is lost, those in $far last: nobody should take a train to a beating. $kind: so many that the player should win come first, whatever else there is.
  */
-function resident_matches(array $me): array
+function resident_match_pick(array $even, array $far = [], int $kind = 0): array
 {
-    $pool = array_column(resident_match_pool($me), null, 'userid');
-    if (!$pool) {
+    [$real, $rest, $good] = [[], [], []];
+    foreach ($even as $id => $r) {
+        $off = log(max(0.000001, $r));
+        $r >= MCC_MATCH_REAL[0] && $r < MCC_MATCH_REAL[1] ? $real[] = $id : $rest[$id] = ($off < 0 ? -2 * $off + ($kind > 0 ? 100 : 0) : $off) + (in_array($id, $far, true) ? 1000 : 0);
+    }
+    asort($rest);
+    if ($kind > 0) {
+        $wins = fn (int $id): bool => $even[$id] >= MCC_MATCH_GOOD && !in_array($id, $far, true);
+        $good = array_slice([...array_filter($real, $wins), ...array_filter(array_keys($rest), $wins)], 0, $kind);
+        $real = [...$good, ...array_diff($real, $good)];
+    }
+    return array_slice([...$real, ...array_slice(array_diff(array_keys($rest), $good), 0, max(0, MCC_MATCH_FEW - count($real)))], 0, MCC_MATCH_SHOW);
+}
+
+/**
+ * These rows, by number, with 'kit' (fight_fighters()), 'read' (fight_read()) and 'even' (how it would go). 'even' goes by the player at full health, so that a list stays
+ * put while they mend; what is said goes by how they are now. Nobody's skills or the weather are counted, on either side: that would be a dozen
+ * queries more, and the attack page has them. Four queries. $bare is set to whether the player has nothing in their hands.
+ */
+function match_weigh(array $me, array $rows, ?bool &$bare = null): array
+{
+    $rows = array_column($rows, null, 'userid');
+    if (!$rows) {
         return [];
     }
-    $ids = [(int)$me['userid'], ...array_map('intval', array_keys($pool))];
+    $ids = [(int)$me['userid'], ...array_map('intval', array_keys($rows))];
     $who = fight_fighters($ids, false, $ids);
     $mine = $who[(int)$me['userid']];
-    $even = [];
-    foreach (array_intersect_key($pool, $who) as $id => $r) {
-        $even[$id] = $mine['kit']['max'] / fight_worth($who[$id]['kit'], $mine['kit']) / ((int)$who[$id]['hp'] / fight_worth($mine['kit'], $who[$id]['kit']));
+    $bare = isset($mine['kit']['weapons']['fists']);
+    $out = [];
+    foreach (array_intersect_key($rows, $who) as $id => $r) {
+        $kit = $who[$id]['kit'];
+        $out[$id] = $r + ['kit' => $kit, 'read' => fight_read($mine['kit'], $kit, max(1, (int)$mine['hp']), max(1, (int)$who[$id]['hp'])),
+            'even' => $mine['kit']['max'] / fight_worth($kit, $mine['kit']) / (max(1, (int)$who[$id]['hp']) / fight_worth($mine['kit'], $kit))];
     }
-    return array_map(fn (int $id): array => $pool[$id] + ['kit' => $who[$id]['kit'], 'read' => fight_read($mine['kit'], $who[$id]['kit'], max(1, (int)$mine['hp']), (int)$who[$id]['hp'])], resident_match_pick($even, array_keys(array_filter($pool, fn (array $r): bool => (int)$r['here'] === 0))));
+    return $out;
+}
+
+/** Up to MCC_MATCH_SHOW of the residents among them, as match_weigh() returned them. */
+function resident_match_best(array $me, array $weighed): array
+{
+    $far = array_keys(array_filter($weighed, fn (array $r): bool => (int)$r['here'] === 0));
+    return array_map(fn (int $id): array => $weighed[$id], resident_match_pick(array_column($weighed, 'even', 'userid'), $far, (int)$me['level'] < MCC_RESIDENT_NEW ? MCC_MATCH_KIND : 0));
+}
+
+/** Somebody to fight, for any page. Five queries. */
+function resident_matches(array $me): array
+{
+    return resident_match_best($me, match_weigh($me, resident_match_pool($me)));
+}
+
+/**
+ * Players of about this level who have been in lately, for the same list: those who could be started on first, then the nearest. Nobody who has blocked this player or been blocked.
+ * 'no' is why they are left alone for now, as words, or null; 'here' and the city are only told of whoever the search would tell it of. One query, and one more for whoever may be at war with them.
+ */
+function match_players(array $me): array
+{
+    global $db;
+    $now = time();
+    [$id, $level] = [(int)$me['userid'], (int)$me['level']];
+    $near = max(3, intdiv($level, 3));
+    $two = fn (string $t): string => "`{$t}`.`a` = LEAST(`u`.`userid`, {$id}) AND `{$t}`.`b` = GREATEST(`u`.`userid`, {$id}) AND `{$t}`.`until` > {$now}";
+    $rows = $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`laston`, `u`.`user_level`, `u`.`signedup`, `u`.`money`, `u`.`gang`, `u`.`hospital`, `u`.`jail`, `u`.`fedjail`, `u`.`hp`, `u`.`location`, `c`.`cityname`, ' . fair_sql('u', 'f', $id, $now) . ',
+            ' . seek_unseen_sql('u', $now) . ' OR ' . seek_away_sql('u', $now) . " AS `unknown`, EXISTS (SELECT 1 FROM `v4_peace` AS `p` WHERE {$two('p')} AND `p`.`state` = 'on') OR EXISTS (SELECT 1 FROM `v4_dirt_truces` AS `t` WHERE {$two('t')}) AS `truce`
+        FROM `users` AS `u` LEFT JOIN `v4_fair` AS `f` ON `f`.`userid` = `u`.`userid` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location`
+        WHERE `u`.`user_level` <> 0 AND `u`.`laston` > ? AND `u`.`userid` <> ? AND `u`.`level` BETWEEN ? AND ?
+            AND NOT EXISTS (SELECT 1 FROM `blacklist` AS `b` WHERE (`b`.`bl_ADDER` = ? AND `b`.`bl_ADDED` = `u`.`userid`) OR (`b`.`bl_ADDER` = `u`.`userid` AND `b`.`bl_ADDED` = ?))
+        ORDER BY ABS(CAST(`u`.`level` AS SIGNED) - {$level}), `u`.`laston` DESC, `u`.`userid` LIMIT 12", [$now - MCC_MATCH_PLAYERS[1] * 86400, $id, max(1, $level - $near), $level + $near, $id, $id]);
+    foreach ($rows as &$r) {
+        $known = (int)$r['unknown'] === 0;
+        $r['here'] = $known && (int)$r['location'] === (int)$me['location'];
+        $fair = fair_check($me, (int)$r['userid'], $now, $r);
+        $r['no'] = match (true) {
+            ($fair['kind'] ?? '') === 'new' => 'New in town. Nobody can start on them',
+            $fair !== null => 'Left alone for now',
+            (int)$r['hospital'] > 0 => 'In hospital',
+            (int)$r['jail'] > 0 || (int)$r['fedjail'] > 0 => 'In jail',
+            (int)$me['gang'] > 0 && (int)$r['gang'] === (int)$me['gang'] => 'In your gang',
+            !$known => 'Not to be found',
+            !$r['here'] => 'In ' . text_show($r['cityname'] ?? 'another city'),
+            (int)$r['truce'] === 1 => 'There is peace between you',
+            (int)$r['hp'] < 5 => 'Out cold',
+            default => null,
+        };
+    }
+    unset($r);
+    usort($rows, fn (array $a, array $b): int => ($a['no'] !== null) <=> ($b['no'] !== null));
+    return array_slice($rows, 0, MCC_MATCH_PLAYERS[0]);
 }
 
 /** "Revolver, Knife, Leather Coat", as HTML, from a fighter's kit. '' for bare hands and no coat. */
@@ -83,24 +160,40 @@ function resident_match_kit(array $kit): string
     return implode(', ', $has);
 }
 
-/** Under the list of targets: somebody to fight, for whoever has nobody in mind. */
+/** Somebody to fight, for whoever has nobody in mind: the players near this level, if there are any about, and then the residents. */
 function resident_match_list(array $me): string
 {
-    $rows = resident_matches($me);
+    $folk = match_players($me);
+    $all = match_weigh($me, [...$folk, ...resident_match_pool($me)], $bare);
+    $rows = resident_match_best($me, array_filter($all, fn (array $r): bool => (int)$r['user_level'] === 0));
+    people_prime([...array_column($folk, 'userid'), ...array_column($rows, 'userid')]);
+    $out = "<div id='near'>";
+    if ($bare) {
+        $out .= "<p class='tg-bare'><b>There is nothing in your hands.</b> <a href='inventory.php'>Put a weapon on</a>, or <a href='shops.php'>buy one</a>, and all of this reads better.</p>";
+    }
+    if ($folk) {
+        $out .= "<section class='tg-folk'><h4>Players near your level</h4><ul class='people'>";
+        $new = fair_new_until($me, 0, time()) > 0;               // whoever is covered themselves loses that by starting on a player: here it is only a face to know
+        foreach ($folk as $r) {
+            $id = (int)$r['userid'];
+            $hit = $r['no'] === null && !$new && isset($all[$id]);
+            $out .= people_row($r, ($hit ? "<b class='t-{$all[$id]['read'][1]}'>{$all[$id]['read'][0]}.</b> " : '') . "Level {$r['level']}. " . ($r['no'] !== null ? "{$r['no']}." : seek_last((int)$r['laston']) . '.'),
+                $hit ? "<a class='btn ghost' href='attack.php?ID={$id}'>Attack</a>" : "<a class='btn ghost' href='mailbox.php?action=compose&amp;ID={$id}'>Say hello</a>");
+        }
+        $out .= '</ul></section>';
+    }
     $more = "<a href='" . e(resident_near_url((int)$me['level'])) . "'>Residents near your level, in every city</a>";
     if (!$rows) {
-        return "<p class='quiet' id='near'>No resident near your level is on their feet just now. {$more}.</p>";
+        return $out . "<p class='quiet'>No resident near your level is on their feet just now. {$more}.</p></div>";
     }
-    people_prime(array_column($rows, 'userid'));
-    $out = "<section class='tg-near' id='near'><h4>Residents worth the walk</h4><p class='quiet'>Played by the computer, near your level, and they hit back. The first " . (['none', 'one', 'two', 'three'][MCC_RESIDENT_LESSONS] ?? MCC_RESIDENT_LESSONS) . " you beat in a day teach you in full, and the rest hardly anything. {$more}.</p><ul class='people'>";
+    $out .= "<section class='tg-near'><h4>Residents worth the walk</h4><p class='quiet'>Played by the computer, and they hit back.</p><ul class='people'>";
     foreach ($rows as $r) {
-        $here = (int)$r['location'] === (int)$me['location'];
         $has = resident_match_kit($r['kit']);
         $fought = (int)$r['wins'] + (int)$r['losses'] > 0 ? number_format((int)$r['wins']) . ' won, ' . number_format((int)$r['losses']) . ' lost' : 'No fights yet';
         $out .= people_row($r, "<b class='t-{$r['read'][1]}'>{$r['read'][0]}.</b> Level {$r['level']}. {$fought}. " . ($has === '' ? 'Bare hands' : $has) . '.',
-            $here ? "<a class='btn ghost' href='attack.php?ID={$r['userid']}'>Attack</a>" : "<small>In</small> <a href='monorail.php'>" . text_show($r['cityname']) . '</a>');
+            (int)$r['here'] === 1 ? "<a class='btn ghost' href='attack.php?ID={$r['userid']}'>Attack</a>" : "<small>In</small> <a href='monorail.php'>" . text_show($r['cityname']) . '</a>');
     }
-    return $out . '</ul></section>';
+    return $out . "</ul><p class='quiet'>The first " . (['none', 'one', 'two', 'three'][MCC_RESIDENT_LESSONS] ?? MCC_RESIDENT_LESSONS) . " you beat in a day teach you in full, and the rest hardly anything. {$more}.</p></section></div>";
 }
 
 /* ---- on a profile ---- */

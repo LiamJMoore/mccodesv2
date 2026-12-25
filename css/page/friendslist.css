@@ -1,7 +1,7 @@
 @charset "ISO-8859-1";
 /* Friends: calling cards from whoever has asked, a bar with a lamp over everybody who is in, and an album of photographs.
    The form at the foot is the same as on the other lists. */
-@import url("contactlist.css?3");
+@import url("contactlist.css?4");
 .page .fr-bar h4{margin:0}
 /* who has asked: cards pushed under the door */
 .fr-asks{margin:0 0 20px}.page .fr-asks>h4{margin:0 0 12px}.fr-asks ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:10px;margin:0;padding:0;list-style:none}

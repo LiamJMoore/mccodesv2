@@ -967,7 +967,8 @@ function living_where(int $userid): int
     if (isset($ir['userid']) && (int)$ir['userid'] === $userid) {
         return (int)$ir['location'];
     }
-    static $kept = [], $asked = 0;
+    static $asked = 0;
+    $kept = &$GLOBALS['mcc_living_at'];
     if (!isset($kept[$userid])) {
         if (++$asked > 4) {
             $now = time();
@@ -982,13 +983,15 @@ function living_where(int $userid): int
             $asked = -1000000;
         }
         if (!isset($kept[$userid])) {                                        // where they are and where they stand, in one read
-            $r = $db->row('SELECT `s`.*, `u`.`location` FROM `users` AS `u` LEFT JOIN `v4_standing` AS `s` ON `s`.`userid` = `u`.`userid` WHERE `u`.`userid` = ?', [$userid]);
-            $kept[$userid] = (int)($r['location'] ?? 0);
-            $GLOBALS['mcc_living_me'][$userid] ??= living_row(isset($r['userid']) ? $r : null, time());
+            beside_row('living', $userid);
         }
     }
     return $kept[$userid];
 }
+beside('living', '`ls`.*, `u`.`location`', 'LEFT JOIN `v4_standing` AS `ls` ON `ls`.`userid` = `w`.`who`', function (int $id, array $r): void {
+    $GLOBALS['mcc_living_at'][$id] ??= (int)$r['location'];
+    $GLOBALS['mcc_living_me'][$id] ??= living_row(isset($r['userid']) ? $r : null, time());
+});
 
 /** Everything the powers and the laws do for one player in one city: [kind => [[percent, why], ...]]. The page that explains it and the bonus itself both read this. */
 function living_gives(array $s, array $me, int $city): array

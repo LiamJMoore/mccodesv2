@@ -210,12 +210,15 @@ $book($c, 'is somebody to step aside for now: level 20', 2, 'rose', 100);
 $book($c, 'long ago', 3, 'gone', 10 * 86400);
 $d = city_digest($since, 2, 'While you were out');
 check(str_contains($d, 'took the &lt;b&gt;biscuit&lt;/b&gt;') && !str_contains($d, 'reached level 5') && str_contains($d, "<a href='viewuser.php?u=3'>"), 'what a player did, once each, by name', $d);
+check(str_contains($d, "<a href='viewuser.php?u=4'>{$name(4)}</a> has got off the train. <a href='mailbox.php?with=4'>Say hello</a>") && strpos($d, 'off the train') < strpos($d, 'biscuit'), 'whoever is new is named before anything else', $d);
 check(!str_contains($d, 'did it alone') && !str_contains($d, 'new in town') && !str_contains($d, 'in court') && !str_contains($d, 'last week') && !str_contains($d, 'resident thing') && !str_contains($d, 'long ago'), 'nothing of their own, from before, or that is not gossip', $d);
-check(str_contains($d, "has settled things with <a href='viewuser.php?u={$c}'>" . e($name($c)) . '</a>, by 9 fights') && substr_count($d, 'wanted thing') === 2 && !str_contains($d, 'another thing'), 'residents: both names, one each, two of a kind', $d);
+check(str_contains($d, "has settled things with <a href='viewuser.php?u={$c}'>" . e($name($c)) . '</a>, by 9 fights') && substr_count(explode('Among the residents', $d)[1], '<li ') === 2 && !str_contains($d, 'another thing'), 'residents: both names, one each, and two of them at the most', $d);
 check(strpos($d, 'biscuit') < strpos($d, 'Among the residents') && strpos($d, 'Among the residents') < strpos($d, 'settled things') && strpos($d, 'step aside') < strpos($d, 'settled things'), 'players first, and newest first');
-check(str_contains($d, 'The residents came to 1 fight, 1 turn in a feud, 1 promotion and 7 ambitions reached in all.') && str_contains($d, "wire.php?since={$since}"), 'and the rest is counted', $d);
-check(substr_count(city_digest($since, 2, '', true), 'wanted thing') === 4, 'the long one has more, but no more than four alike');
+$long = city_digest($since, 2, '', true);
+check(str_contains($long, 'The residents came to 1 fight, 1 turn in a feud, 1 promotion and 7 ambitions reached in all.') && !str_contains($d, 'The residents came to') && str_contains($d, "wire.php?since={$since}"), 'and the rest is counted, on the page that has all of it', $long);
+check(substr_count($long, 'wanted thing') === 2, 'the long one has more, but no more than two alike', $long);
 $db->run("INSERT INTO `v3_perks` (`userid`, `perk`, `value`, `bought`) VALUES (3, 'unnamed', '1', ?)", [$now]);
+$db->exec("DELETE FROM `v4_wire` WHERE `kind` = 'arrival'");
 check(str_contains(city_digest($since, 2, ''), 'No other player made the news') && !str_contains(city_digest($since, 2, ''), 'biscuit'), 'nobody is named who has asked not to be');
 $db->exec("DELETE FROM `v3_perks` WHERE `perk` = 'unnamed'");
 foreach (['Rain.', 'More rain.', 'Fog.'] as $text) {

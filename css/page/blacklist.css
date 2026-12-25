@@ -1,6 +1,6 @@
 @charset "ISO-8859-1";
 /* A door seen from the inside, and the names it stays shut to. The rows are shared with the other lists. */
-@import url("contactlist.css?3");
+@import url("contactlist.css?4");
 .door{display:grid;grid-template-columns:auto minmax(0,1fr);gap:26px;align-items:center;margin:0 0 22px;padding:0 24px 0 0;border:1px solid var(--line);border-radius:var(--r);background:var(--card);overflow:hidden}
 .door>svg{display:block}
 .page .door-say{margin:0 0 4px;font:900 30px/1.05 var(--disp);color:var(--ink)}.door p{margin:0 0 14px;color:var(--mute)}

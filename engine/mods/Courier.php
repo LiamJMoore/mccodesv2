@@ -81,7 +81,7 @@ function courier_say(array $lines, array $facts, Closure $r, array $avoid, array
     return (string)preg_replace(['/\bthe The\b/', '/\bThe The\b/', '/\.\.(?!\.)/'], ['the', 'The', '.'], $text);
 }
 
-/** A story as it is printed: ['t', 'k' => over it, 'h' => headline, 'p' => sentences, 'u' => the page it leads to, 'd' => department]. $long: how many sentences. */
+/** A story as it is printed: ['t', 'k' => over it, 'h' => headline, 'p' => sentences, 'u' => the page it leads to, 'd' => department, and 'npc' if only residents are in it]. $long: how many sentences. */
 function courier_write(array $story, int $long, Closure $r, array $avoid, array &$used): array
 {
     $T = courier_words('stories')[$story['t']];
@@ -97,7 +97,7 @@ function courier_write(array $story, int $long, Closure $r, array $avoid, array 
     }
     $p = array_values(array_unique(array_filter($p)));
     isset($story['q']) ? $p[] = $story['q'] : null;                                                       // what they said to the night desk (Cuttings.php)
-    return ['t' => $story['t'], 'k' => $T['k'], 'h' => $long > 1 ? courier_say($T['h'], $story['f'], $r, $avoid, $used) : '', 'p' => $p, 'u' => $T['u'], 'd' => $T['d']];
+    return ['t' => $story['t'], 'k' => $T['k'], 'h' => $long > 1 ? courier_say($T['h'], $story['f'], $r, $avoid, $used) : '', 'p' => $p, 'u' => $T['u'], 'd' => $T['d']] + (($story['npc'] ?? false) ? ['npc' => 1] : []);
 }
 
 /** A piece the city wrote about itself, for a quiet day. */
@@ -128,13 +128,14 @@ function courier_compose(array $news, array $prev, int $no, int $seed, int $to):
     foreach ($news['stories'] as $i => $s) {
         $list[] = ['w' => $s['w'] - ($s['t'] === $led ? 9 : 0), 'i' => $i] + $s;       // two mornings running is one too many, all else being near
     }
-    usort($list, fn (array $a, array $b): int => [$b['w'], $a['i']] <=> [$a['w'], $b['i']]);
+    $npc = fn (array $s): bool => $s['npc'] ?? false;
+    usort($list, fn (array $a, array $b): int => [$npc($a), $b['w'], $a['i']] <=> [$npc($b), $a['w'], $b['i']]);         // what residents did waits until players have been told of
 
-    // the front page: a lead and up to three more, of different kinds, and nobody on it twice
+    // the front page: a lead and up to three more, of different kinds, and nobody on it twice. What a player did gets on more easily than the rest, and one story at the most is residents'
     $front = $kinds = $seen = [];
     foreach ($list as $k => $s) {
         $who = courier_names_in($s['f']);
-        if (count($front) >= 4 || $s['w'] < ($front ? 24 : 30) || isset($kinds[$s['t']]) || array_intersect($who, $seen)) {
+        if (count($front) >= 4 || $s['w'] < ($s['by'] > 0 && !$npc($s) ? 18 : ($front ? 24 : 30)) || isset($kinds[$s['t']]) || ($npc($s) && array_filter($front, $npc)) || array_intersect($who, $seen)) {
             continue;
         }
         $front[] = $s;
@@ -166,31 +167,39 @@ function courier_compose(array $news, array $prev, int $no, int $seed, int $to):
         isset($pics['second']) ? null : $pics['second'] = ['t' => 'city', 'pic' => ['art' => $f['art']], 'f' => [], 'by' => 0, 'city' => 0];
     }
 
-    // the departments: one sentence each, nobody in more than two of them
+    // the departments: one sentence each, nobody in more than two of them. Players' news first; residents get two places in each at the most, and one for a kind of story
     $brief = ['city' => [], 'money' => [], 'sport' => [], 'courts' => []];
     $count = array_count_values($seen);
-    foreach ($list as $s) {
-        $d = courier_words('stories')[$s['t']]['d'];
-        $who = courier_names_in($s['f']);
-        if (count($brief[$d]) >= 5 || in_array($s['t'], ['wed', 'foal', 'raced', 'verdict'], true) || array_filter($who, fn (int $id): bool => ($count[$id] ?? 0) >= 2)) {
-            continue;                                    // weddings, foals, results and verdicts have lists of their own
+    $told = [];
+    $put = function (string $d, array $facts, string $kind, bool $theirs, Closure $words) use (&$brief, &$count, &$told): void {
+        $who = courier_names_in($facts);
+        if (count($brief[$d]) >= 5 || array_filter($who, fn (int $id): bool => ($count[$id] ?? 0) >= 2) || ($theirs && (($told[$d] ?? 0) >= 2 || isset($told["{$d} {$kind}"])))) {
+            return;
         }
-        $w = courier_write($s, 1, $r, $avoid, $used);
-        unset($said[$s['q'] ?? '']);
-        $brief[$d][] = [implode(' ', $w['p']), $w['u']];
+        $brief[$d][] = $words();
         foreach ($who as $id) {
             $count[$id] = ($count[$id] ?? 0) + 1;
         }
-    }
-    foreach ($news['lines'] as [$who, $text, $kind]) {
-        $d = ['money' => 'money', 'crime' => 'courts', 'fight' => 'sport'][$kind] ?? 'city';
-        $ids = courier_names_in([$who, $text]);
-        if (count($brief[$d]) >= 5 || array_filter($ids, fn (int $id): bool => ($count[$id] ?? 0) >= 2)) {
-            continue;
+        if ($theirs) {
+            $told[$d] = ($told[$d] ?? 0) + 1;
+            $told["{$d} {$kind}"] = true;
         }
-        $brief[$d][] = [ucfirst(trim("{$who} " . rtrim($text, '.'))) . '.', ''];
-        foreach ($ids as $id) {
-            $count[$id] = ($count[$id] ?? 0) + 1;
+    };
+    foreach ([false, true] as $theirs) {
+        foreach ($list as $s) {
+            if ($npc($s) !== $theirs || in_array($s['t'], ['wed', 'foal', 'raced', 'verdict'], true)) {
+                continue;                                // weddings, foals, results and verdicts have lists of their own
+            }
+            $put(courier_words('stories')[$s['t']]['d'], $s['f'], $s['t'], $theirs, function () use ($s, $r, $avoid, &$used, &$said): array {
+                $w = courier_write($s, 1, $r, $avoid, $used);
+                unset($said[$s['q'] ?? '']);
+                return [implode(' ', $w['p']), $w['u']];
+            });
+        }
+        foreach ($news['lines'] as [$who, $text, $kind, $npcs]) {
+            if ($npcs === $theirs) {
+                $put(['money' => 'money', 'crime' => 'courts', 'fight' => 'sport'][$kind] ?? 'city', [$who, $text], "line {$kind}", $theirs, fn (): array => [ucfirst(trim("{$who} " . rtrim($text, '.'))) . '.', '']);
+            }
         }
     }
     $filler = courier_words('city')['briefs'];

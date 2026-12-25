@@ -35,7 +35,6 @@ final class CronOneHour extends CronHandler
         $this->pendingIncrements = max(1, $increments);
         parent::doFullRunActual([
             'processGangCrimes',
-            'resetVerifiedStatus',
             'collectRents',
         ], $this);
     }
@@ -87,11 +86,6 @@ final class CronOneHour extends CronHandler
                 return true;
             });
         }
-    }
-
-    public function resetVerifiedStatus(): void
-    {
-        $this->updateInBatches('UPDATE users SET verified = 0 WHERE verified > 0 AND {range}');
     }
 
     public function getClassName(): string

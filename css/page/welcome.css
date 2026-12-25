@@ -1,6 +1,6 @@
 @charset "ISO-8859-1";
-@import url("../people.css?1");
-/* Three doors down one street: the drawing on the left is the place, what is inside is on the right. */
+@import url("../people.css?2");
+/* Doors down one street: the drawing on the left is the place, what is inside is on the right. */
 .lede{max-width:66ch}
 .way{display:grid;grid-template-columns:180px minmax(0,1fr);gap:32px;padding:26px 0;border-top:1px solid var(--line)}
 .way h4{margin:0 0 6px;font-size:30px}
@@ -11,8 +11,11 @@
 .crews{list-style:none;margin:0 0 12px;padding:0}
 .crews li{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:12px 0;border-bottom:1px solid var(--line)}
 .crews li>div{min-width:0;overflow-wrap:anywhere}
-.crews b{font-size:17px}.crews p{margin:2px 0}.crews small{color:var(--mute);font-size:13.5px}
-.crews .btn{flex:none}
+.crews b{display:block;font-size:17px}.crews small{display:block;color:var(--mute);font-size:13.5px}.crews small span{color:var(--ink)}
+.crews .btn,.crews form{flex:none}
+.way .crews li,.way .people li{border-bottom:0}.way .crews,.way .people{margin-bottom:0;border-top:0}
+.way .more{margin:2px 0 0}.way .more a{display:inline-flex;align-items:center;min-height:40px}
+.way .pp-right small{color:var(--mute)}
 .said{list-style:none;margin:0 0 14px;padding:12px 16px;border-radius:var(--r2);background:var(--card2)}
 .said li{padding:3px 0;overflow-wrap:anywhere}.said small{color:var(--mute)}
 @media (max-width:700px){
@@ -21,6 +24,6 @@
   .way>div{display:contents}
   .way h4{align-self:center;margin:0}
   .way>div>:not(h4){grid-column:1/-1;margin-top:8px}
-  .crews li{align-items:flex-start;flex-wrap:wrap;gap:8px}
-  .way .people li{flex-wrap:wrap}.way .pp-who{flex:1 1 200px}.way .pp-right{margin-left:58px}
+  .way>div>.more:not(h4){margin-top:0}
+  .crews li{gap:14px;padding:4px 0}.way .people li{padding:4px}
 }

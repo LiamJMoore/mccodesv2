@@ -119,6 +119,8 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8903))) as srv:
     check(names("?taking=1") == ["1"] and "No chair free" in one.get(DOOR)[2], "a full gang is not taking people, whatever its card says")
     sql("INSERT INTO v4_resident_gangs (gang, charter, city, made, feud) VALUES (2, 'eels', 1, 1, 2000000000)")
     page = one.get(DOOR)[2]
+    check("<ul class='crew-lines'>" in page and "<span>Full</span>" in page and "Level 8, and a strong stomach." not in page, "a residents' gang with nobody who could give up a chair is folded to a line")
+    page = one.get(DOOR + "?who=residents")[2]
     check("Residents</b>" in page and "Level 8, and a strong stomach." in page, "a residents' gang is labelled, and its charter is its card")
 
     reset()

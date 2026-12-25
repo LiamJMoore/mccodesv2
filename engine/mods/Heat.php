@@ -50,16 +50,22 @@ function heat_at(array $row, int $now): float
 /** What the shell shows: ['points', 'level', 'low' => until or 0, 'boons' => [key => until], 'chase' => row or null, 'law' => how they stand with it (Law.php), 'unread', 'row']. One query, kept. */
 function heat_facts(int $userid): array
 {
-    global $db;
-    if (isset($GLOBALS['mcc_heat'][$userid])) {
-        return $GLOBALS['mcc_heat'][$userid];
+    if (!isset($GLOBALS['mcc_heat'][$userid])) {
+        beside_row('heat', $userid);
     }
-    $now = time();
-    $r = $db->row("SELECT `h`.*, `c`.`id` AS `chase`, `c`.`touched`, `c`.`why`, (SELECT COUNT(*) FROM `v4_phone_msgs` WHERE `userid` = ? AND `seen` = 0 AND `at` <= ?) AS `unread`,
-                   EXISTS (SELECT 1 FROM `v4_phone_contacts` WHERE `userid` = ?) AS `known`, `l`.`state` AS `law_state`, `l`.`next` AS `law_next`, `l`.`seen` AS `law_seen`, `l`.`rap`, `l`.`terms`, `l`.`terms_until`, `l`.`grass_until`, `l`.`retained_until`
-                   FROM (SELECT ? AS `me`) AS `m` LEFT JOIN `v4_law` AS `l` ON `l`.`userid` = `m`.`me` LEFT JOIN `v4_heat` AS `h` ON `h`.`userid` = `m`.`me` LEFT JOIN `v4_chases` AS `c` ON `c`.`userid` = `m`.`me` AND `c`.`state` = 'on' LIMIT 1", [$userid, $now, $userid, $userid]);
+    return $GLOBALS['mcc_heat'][$userid];
+}
+beside('heat', "`hx`.*, `hc`.`id` AS `chase`, `hc`.`touched`, `hc`.`why`, (SELECT COUNT(*) FROM `v4_phone_msgs` AS `hm` WHERE `hm`.`userid` = `w`.`who` AND `hm`.`seen` = 0 AND `hm`.`at` <= {now}) AS `unread`,
+    EXISTS (SELECT 1 FROM `v4_phone_contacts` AS `hp` WHERE `hp`.`userid` = `w`.`who`) AS `known`, `hl`.`state` AS `law_state`, `hl`.`next` AS `law_next`, `hl`.`seen` AS `law_seen`, `hl`.`rap`, `hl`.`terms`, `hl`.`terms_until`, `hl`.`grass_until`, `hl`.`retained_until`",
+    "LEFT JOIN `v4_law` AS `hl` ON `hl`.`userid` = `w`.`who` LEFT JOIN `v4_heat` AS `hx` ON `hx`.`userid` = `w`.`who` LEFT JOIN `v4_chases` AS `hc` ON `hc`.`userid` = `w`.`who` AND `hc`.`state` = 'on'", function (int $id, array $r): void {
+        $GLOBALS['mcc_heat'][$id] ??= heat_told($r, time());
+    });
+
+/** What heat_facts() says, from the row it reads. */
+function heat_told(array $r, int $now): array
+{
     $points = $r['at'] === null ? 0.0 : heat_at($r, $now);
-    return $GLOBALS['mcc_heat'][$userid] = ['points' => $points, 'level' => heat_level($points), 'low' => (int)$r['low_until'] > $now ? (int)$r['low_until'] : 0,
+    return ['points' => $points, 'level' => heat_level($points), 'low' => (int)$r['low_until'] > $now ? (int)$r['low_until'] : 0,
         'boons' => array_filter(json_decode((string)$r['boons'], true) ?: [], fn ($until): bool => $until > $now),
         'chase' => $r['chase'] === null ? null : ['id' => (int)$r['chase'], 'touched' => (int)$r['touched'], 'why' => (string)$r['why']],
         'law' => ['state' => (string)$r['law_state'], 'next' => (int)$r['law_next'], 'seen' => $r['law_state'] === null || (int)$r['law_seen'] === 1, 'rap' => json_decode((string)$r['rap'], true) ?: [], 'terms' => json_decode((string)$r['terms'], true) ?: [],

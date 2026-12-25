@@ -96,20 +96,21 @@ function contact_note(string $list, int $userid, int $entry, string $comment): b
         && $db->exec("UPDATE `{$L['table']}` SET `{$L['p']}_COMMENT` = ? WHERE `{$L['p']}_ID` = ? AND `{$L['p']}_ADDER` = ?", [contact_comment_clean($comment), $entry, $userid]) >= 0;
 }
 
+/** Who is on a list, by name, the players before the residents. */
 function contact_rows(string $list, int $userid): array
 {
     global $db;
     $L = MCC_LISTS[$list];
     $comment = $L['comment'] ? "`l`.`{$L['p']}_COMMENT`" : "''";
-    return $db->all("SELECT `l`.`{$L['p']}_ID` AS `entry`, {$comment} AS `comment`, `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`laston`, `u`.`hospital`, `u`.`jail`
-        FROM `{$L['table']}` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`{$L['p']}_ADDED` WHERE `l`.`{$L['p']}_ADDER` = ? ORDER BY `u`.`username`", [$userid]);
+    return $db->all("SELECT `l`.`{$L['p']}_ID` AS `entry`, {$comment} AS `comment`, `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`laston`, `u`.`hospital`, `u`.`jail`, `u`.`user_level`
+        FROM `{$L['table']}` AS `l` INNER JOIN `users` AS `u` ON `u`.`userid` = `l`.`{$L['p']}_ADDED` WHERE `l`.`{$L['p']}_ADDER` = ? ORDER BY " . real_first_sql('u') . ', `u`.`username`', [$userid]);
 }
 
 /** What each list says for itself. */
 const MCC_LIST_WORDS = [
     'enemies' => ['lede' => 'People you would cross the street to hit.', 'icon' => 'ban', 'empty' => 'You are on good terms with everyone', 'note' => 'What they did', 'liked' => 'Most hated', 'count' => 'on their black list'],
     'contacts' => ['lede' => 'People you write to, so you need not remember a number.', 'icon' => 'mail', 'empty' => 'No addresses yet', 'note' => '', 'liked' => '', 'count' => ''],
-    'targets' => ['lede' => 'People you mean to come back to. They are not told, and neither are you: look when you feel like it.', 'icon' => 'crosshair', 'empty' => 'Nobody in mind', 'note' => '', 'liked' => '', 'count' => ''],
+    'targets' => ['lede' => 'People you mean to come back to. They are not told.', 'icon' => 'crosshair', 'empty' => 'Nobody in mind', 'note' => '', 'liked' => '', 'count' => ''],
 ];
 
 /** A whole list page: handles its forms and prints the list. A ledger of enemies, a plain address book, a board of targets. */
@@ -156,29 +157,30 @@ function contact_page(string $list, array $ir): void
     $rows = contact_rows($list, $userid);
     people_prime(array_column($rows, 'userid'));
     $notes = $L['comment'] ? [] : notes_about($userid, array_column($rows, 'userid'));
-    if (!$rows) {
+    if (!$rows && $list === 'targets') {
+        echo resident_match_list($ir) . "<p class='quiet tg-none'>{$W['empty']}. " . ($prefill > 0 ? 'Add them above.' : 'Whoever you add is kept here, at the top.') . '</p>';
+    } elseif (!$rows) {
         echo talk_empty($W['icon'], $W['empty'], $prefill > 0 ? 'Add them above.' : 'Add somebody below, or from their profile.');
     } elseif ($list === 'targets') {
         echo target_board($rows, $notes, $ir, $token);
     } else {
-        echo "<ul class='of-{$list}'>";
-        foreach ($rows as $r) {
+        echo real_list($rows, function (array $r) use ($list, $L, $W, $page, $notes, $token): string {
             $id = (int)$r['userid'];
+            $real = real_person($r);
             $busy = (int)$r['hospital'] > 0 || (int)$r['jail'] > 0;
-            echo "<li><a class='pic' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, 52) . "</a><div class='who'><b><a href='viewuser.php?u={$id}'>" . plate_name($id, (string)$r['username']) . "</a></b><small>Level {$r['level']}, ID {$id}</small>" . people_status($r) . (isset($notes[$id]) ? note_html($notes[$id]) : '') . '</div>';
+            $out = "<li class='" . ($real ? 'real' : 'npc') . "'><a class='pic' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, 52) . "</a><div class='who'><b><a href='viewuser.php?u={$id}'>" . plate_name($id, (string)$r['username']) . "</a></b><small>Level {$r['level']}, ID {$id}</small>" . people_state($r) . (isset($notes[$id]) ? note_html($notes[$id]) : '') . '</div>';
             if ($L['comment']) {
                 $note = (string)$r['comment'];
-                echo "<details class='note' id='note{$r['entry']}'><summary>" . ($note === '' ? "<span class='none'>Write a note</span>" : e($note)) . '</summary>' . play_form($page, 'list_' . $list, "<input type='text' name='comment' maxlength='255' value='" . e($note) . "' aria-label='{$W['note']}' /><button class='ghost'>Save</button>", ['do' => 'note', 'entry' => $r['entry']], '', $token) . '</details>';
+                $out .= "<details class='note' id='note{$r['entry']}'><summary>" . ($note === '' ? "<span class='none'>Write a note</span>" : e($note)) . '</summary>' . play_form($page, 'list_' . $list, "<input type='text' name='comment' maxlength='255' value='" . e($note) . "' aria-label='{$W['note']}' /><button class='ghost'>Save</button>", ['do' => 'note', 'entry' => $r['entry']], '', $token) . '</details>';
             }
-            $mail = "<a class='btn" . ($list === 'contacts' ? '' : ' ghost') . "' href='mailbox.php?action=compose&amp;ID={$id}'>Write</a>";
-            echo "<div class='acts'>" . match ($list) {
+            $mail = !$real ? '' : "<a class='btn" . ($list === 'contacts' ? '' : ' ghost') . "' href='mailbox.php?action=compose&amp;ID={$id}'>Write</a>";
+            return $out . "<div class='acts'>" . match ($list) {
                 'enemies' => "<a class='btn" . ($busy ? ' ghost' : ' danger') . "' href='attack.php?ID={$id}'>Attack</a>" . $mail,
                 default => $mail,
             } . play_form($page, 'list_' . $list, "<button class='off'>Remove</button>", ['do' => 'remove', 'entry' => $r['entry']], '', $token) . '</div></li>';
-        }
-        echo '</ul>';
+        }, "<ul class='of-{$list}'>");
     }
-    echo ($list === 'targets' ? resident_match_list($ir) : '') . ($prefill > 0 ? '' : $add);
+    echo ($rows && $list === 'targets' ? resident_match_list($ir) : '') . ($prefill > 0 ? '' : $add);
 }
 
 /** Which strip a target hangs on: 'now' when nothing the page may tell stands in the way, 'laid' when they cannot be hit at all, or 'away'. $r is from seek_rows(). */
@@ -236,7 +238,7 @@ function mugger_of_the_hour(): ?array
     return once('mugger_hour', function () {
         global $db;
         return $db->row("SELECT `a`.`attacker` AS `userid`, `u`.`username`, SUM(`a`.`stole`) AS `total`, COUNT(*) AS `muggings` FROM `attacklogs` AS `a` INNER JOIN `users` AS `u` ON `u`.`userid` = `a`.`attacker`
-            WHERE `a`.`time` > ? AND `a`.`result` = 'won' AND `a`.`stole` > 0 GROUP BY `a`.`attacker`, `u`.`username` ORDER BY `total` DESC, `a`.`attacker` LIMIT 1", [time() - 3600]);
+            WHERE `a`.`time` > ? AND `a`.`result` = 'won' AND `a`.`stole` > 0 AND `u`.`user_level` <> 0 GROUP BY `a`.`attacker`, `u`.`username` ORDER BY `total` DESC, `a`.`attacker` LIMIT 1", [time() - 3600]);
     });
 }
 

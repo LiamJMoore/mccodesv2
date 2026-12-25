@@ -119,6 +119,7 @@ if ($open) {
     }
     echo "</ol><p class='mw-habit'><b>{$v['habit_name']}.</b> {$v['habit_text']}</p></div>";
     $ways = '';
+    bonus_prime([$userid]);
     foreach (MCC_WANTED_WAYS as $k => $w) {
         $worth = MCC_WANTED_GUARDS[$g['at']]['worth'][$k];
         $about = (int)round(wanted_strength($boss, $ir, $k, $g['at'], $mine['last_way'], $others));

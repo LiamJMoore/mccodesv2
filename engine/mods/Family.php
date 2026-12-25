@@ -108,20 +108,24 @@ $GLOBALS['mcc_family'] ??= [];
 /** The player's family with 'traits' => [keys], or null. One query, kept until something here changes it. */
 function family_of(int $userid): ?array
 {
-    global $db;
     if (!array_key_exists($userid, $GLOBALS['mcc_family'])) {
-        $f = $db->row('SELECT `f`.*, (SELECT GROUP_CONCAT(`t`.`trait`) FROM `v4_family_traits` AS `t` WHERE `t`.`userid` = `f`.`userid`) AS `traits` FROM `v4_families` AS `f` WHERE `f`.`userid` = ?', [$userid]);
-        if ($f !== null) {
-            $f['traits'] = array_values(array_filter(explode(',', (string)$f['traits']), fn ($t) => isset(MCC_FAMILY_TRAITS[$t])));
-            $f['papers'] = json_decode((string)$f['papers'], true) ?: [];
-            foreach (['userid', 'motto', 'founded', 'generation', 'born', 'trust', 'trust_level', 'signed', 'letter_next', 'favours', 'wish_from', 'wish_done'] as $k) {
-                $f[$k] = (int)$f[$k];
-            }
-        }
-        $GLOBALS['mcc_family'][$userid] = $f;
+        beside_row('family', $userid);
     }
     return $GLOBALS['mcc_family'][$userid];
 }
+beside('family', '`fa`.*, (SELECT GROUP_CONCAT(`ft`.`trait`) FROM `v4_family_traits` AS `ft` WHERE `ft`.`userid` = `fa`.`userid`) AS `traits`', 'LEFT JOIN `v4_families` AS `fa` ON `fa`.`userid` = `w`.`who`', function (int $id, array $f): void {
+    if (array_key_exists($id, $GLOBALS['mcc_family'])) {
+        return;
+    }
+    if ($f['userid'] !== null) {
+        $f['traits'] = array_values(array_filter(explode(',', (string)$f['traits']), fn ($t) => isset(MCC_FAMILY_TRAITS[$t])));
+        $f['papers'] = json_decode((string)$f['papers'], true) ?: [];
+        foreach (['userid', 'motto', 'founded', 'generation', 'born', 'trust', 'trust_level', 'signed', 'letter_next', 'favours', 'wish_from', 'wish_done'] as $k) {
+            $f[$k] = (int)$f[$k];
+        }
+    }
+    $GLOBALS['mcc_family'][$id] = $f['userid'] === null ? null : $f;
+});
 
 function family_forget(int $userid): void
 {

@@ -209,14 +209,14 @@ function gang_get(int $gang): ?array
         LEFT JOIN `v4_gang_works` AS `k` ON `k`.`gang` = `g`.`gangID` LEFT JOIN `v4_gang_goals` AS `o` ON `o`.`gang` = `g`.`gangID` AND `o`.`week` = ? LEFT JOIN `v4_gang_chair` AS `c` ON `c`.`gang` = `g`.`gangID` AND `c`.`live` = 1 WHERE `g`.`gangID` = ?', [turf_week(), $gang]) : null;
 }
 
-/** Everybody in the gang. 'rank' is the number of the rank they hold, with its rank_name, can, rank_money and rank_crystals; null for most. */
+/** Everybody in the gang, players before residents. 'rank' is the number of the rank they hold, with its rank_name, can, rank_money and rank_crystals; null for most. */
 function gang_members(int $gang): array
 {
     global $db;
-    return $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`daysingang`, `u`.`laston`, `u`.`hospital`, `u`.`jail`, `c`.`cityname`, `r`.`id` AS `rank`, `r`.`name` AS `rank_name`, `r`.`can`, `r`.`money` AS `rank_money`, `r`.`crystals` AS `rank_crystals`, `x`.`made`, COALESCE(`s`.`last_id`, 0) AS `chat_seen`
+    return $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`user_level`, `u`.`level`, `u`.`daysingang`, `u`.`laston`, `u`.`hospital`, `u`.`jail`, `c`.`cityname`, `r`.`id` AS `rank`, `r`.`name` AS `rank_name`, `r`.`can`, `r`.`money` AS `rank_money`, `r`.`crystals` AS `rank_crystals`, `x`.`made`, COALESCE(`s`.`last_id`, 0) AS `chat_seen`
                      FROM `users` AS `u` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location` LEFT JOIN `v4_gang_posts` AS `p` ON `p`.`userid` = `u`.`userid` AND `p`.`gang` = `u`.`gang` LEFT JOIN `v4_gang_ranks` AS `r` ON `r`.`id` = `p`.`rank` AND `r`.`gang` = `u`.`gang`
                      LEFT JOIN `v4_gang_made` AS `x` ON `x`.`gang` = `u`.`gang` AND `x`.`userid` = `u`.`userid` AND `x`.`state` = \'made\' LEFT JOIN `v4_chat_seen` AS `s` ON `s`.`userid` = `u`.`userid` AND `s`.`room` = CONCAT(\'g\', `u`.`gang`)
-                     WHERE `u`.`gang` = ? ORDER BY `u`.`daysingang` DESC, `u`.`level` DESC, `u`.`userid`', [$gang]);
+                     WHERE `u`.`gang` = ? ORDER BY ' . real_first_sql('u') . ', `u`.`daysingang` DESC, `u`.`level` DESC, `u`.`userid`', [$gang]);
 }
 
 function gang_applications(int $gang): array

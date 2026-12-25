@@ -1,6 +1,6 @@
 @charset "ISO-8859-1";
 /* Pets: the room they live in, the pound they come from, and the track. */
-@import url("../people.css?1");
+@import url("../people.css?2");
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .kennel{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:30px;align-items:center;margin-bottom:14px}
 .room{position:relative;padding:30px 16px 26px;background:#2B3440;border-bottom:44px solid #54412D;border-radius:4px;overflow:hidden}

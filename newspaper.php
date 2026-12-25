@@ -93,10 +93,10 @@ $from = (int)strtotime($e['day']);
 $live = [];
 if ($old === null) {
     $hush = courier_hush();
-    $wire = wire_mixed(5, 2, array_filter(wire_lines(60), fn (array $w): bool => $w['kind'] !== 'arrival' && (int)$w['at'] >= $from && !isset($hush[(int)$w['userid']]) && !in_array($w['text'], array_column(DIRT_DEEDS, 6), true) && !array_filter($hush, fn (string $n): bool => $n !== '' && str_contains($w['text'], $n))));
+    $wire = wire_ours_first(wire_mixed(5, 2, array_filter(wire_lines(60), fn (array $w): bool => $w['kind'] !== 'arrival' && (int)$w['at'] >= $from && !isset($hush[(int)$w['userid']]) && !in_array($w['text'], array_column(DIRT_DEEDS, 6), true) && !array_filter($hush, fn (string $n): bool => $n !== '' && str_contains($w['text'], $n)))));
     $late = '';
     foreach ($wire as $w) {
-        $late .= '<li>' . ((int)$w['userid'] > 0 && $w['username'] !== null ? "<a href='viewuser.php?u={$w['userid']}'>" . e($w['username']) . '</a> ' : '') . text_show($w['text']) . (preg_match('/[.!?]\s*\z/', $w['text']) ? '' : '.') . ' <small>' . talk_ago((int)$w['at']) . '</small></li>';
+        $late .= '<li' . (wire_npc($w) ? " class='npc'" : '') . '>' . ((int)$w['userid'] > 0 && $w['username'] !== null ? "<a href='viewuser.php?u={$w['userid']}'>" . e($w['username']) . '</a> ' : '') . text_show($w['text']) . (preg_match('/[.!?]\s*\z/', $w['text']) ? '' : '.') . ' <small>' . talk_ago((int)$w['at']) . '</small></li>';
     }
     $mugger = mugger_of_the_hour();
     $mugged = $mugger === null || isset($hush[(int)$mugger['userid']]) ? '' : "<p><b>Mugger of the hour:</b> <a href='viewuser.php?u={$mugger['userid']}'>" . e((string)$mugger['username']) . '</a>, with ' . money_formatter((int)$mugger['total']) . ' of other people&rsquo;s money.</p>';

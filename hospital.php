@@ -29,8 +29,9 @@ else
 }
 $in = locked_counts('hospital');          // engine/mods/ResidentLists.php
 $n = array_sum($in);
-$rows = $db->all('SELECT u.`userid`, u.`username`, u.`level`, u.`hospital`, u.`user_level`, u.`hospreason`, u.`hp`, u.`maxhp`, g.`gangPREF` FROM `users` AS u LEFT JOIN `gangs` AS g ON u.`gang` = g.`gangID` WHERE u.`hospital` > 0 ORDER BY u.`user_level` = 0, u.`hospital` DESC, u.`userid` LIMIT ' . MCC_LOCKED_LIST);
-$rows = locked_sorted($rows);
+$rows = $db->all('SELECT u.`userid`, u.`username`, u.`level`, u.`hospital`, u.`user_level`, u.`hospreason`, u.`hp`, u.`maxhp`, g.`gangPREF` FROM `users` AS u LEFT JOIN `gangs` AS g ON u.`gang` = g.`gangID` WHERE u.`hospital` > 0
+    ORDER BY ' . locked_order_sql('u') . ', IF(u.`user_level` = 0, (u.`gang` = 0 OR u.`gang` <> ?) * 1000 + ABS(CAST(u.`level` AS SIGNED) - ?), 0), u.`hospital` DESC, u.`userid` LIMIT ' . MCC_LOCKED_LIST, [(int) $ir['gang'], (int) $ir['level']]);        // of the residents, your own gang and those near your level
+$rows = locked_sorted($rows, MCC_LOCKED_RESIDENTS['hospital']);
 echo "<h3>Hospital</h3><p class='lede'>" . (locked_say($in, 'in the beds') ?: ($n === 0 ? 'Every bed is made. A slow night.' : ($n === 1 ? 'One bed taken.' : number_format($n) . ' beds taken.'))) . '</p>';
 echo $said;
 if ($ir['hospital'] > 0)
@@ -61,18 +62,22 @@ if ($ir['hospital'] > 0)
 {
     $guide = guide_held($ir, 'hospital.php');
     $rows = array_filter($rows, fn (array $r): bool => (int) $r['userid'] !== $userid);        // their own bed is drawn above, larger
-    echo held_ward_html($ir) . $guide . held_places_html($ir, 'Also open from here', 'hospital.php', $guide) . ($rows && locked_kind(reset($rows)) === 'players' ? '<h4>Who else is in</h4>' : '');
+    echo held_ward_html($ir) . $guide . held_places_html($ir, 'Also open from here', 'hospital.php', $guide);
 }
 echo fair_own($ir);          // engine/mods/Fair.php
 if ($rows)
 {
     people_prime(array_column($rows, 'userid'));
-    $apart = locked_apart('ward');
+    $apart = locked_apart('ward', $ir['hospital'] > 0 ? 'Who else is in' : 'Players');
+    $shown = 0;
     foreach ($rows as $r)
     {
         $hp = (int) round(100 * $r['hp'] / max(1, $r['maxhp']));
-        echo $apart($r) . "<li><div class='bed'>" . art_face_img((int) $r['userid'], 54) . "<i></i></div><div class='chart'><b>" . (trim((string) $r['gangPREF']) !== '' ? "<span class='pp-gang'>" . e($r['gangPREF']) . '</span>' : '') . "<a href='viewuser.php?u={$r['userid']}'>" . plate_name((int)$r['userid'], $r['username']) . '</a></b><small>Level ' . number_format($r['level']) . ", health {$hp}%</small><p>" . (reason_html($r['hospreason']) ?: 'No notes.') . "</p></div><b class='left'>{$r['hospital']} min</b></li>";
+        $npc = locked_kind($r) === 'residents';
+        $shown += $npc ? 1 : 0;
+        $why = $npc ? str_replace(' ' . MCC_RESIDENT_MARK, '', (string) $r['hospreason']) : $r['hospreason'];         // one mark to a row is enough
+        echo $apart($r) . '<li' . (real_person($r) ? " class='real'" : '') . "><div class='bed'>" . art_face_img((int) $r['userid'], 54) . "<i></i></div><div class='chart'><b>" . (trim((string) $r['gangPREF']) !== '' ? "<span class='pp-gang'>" . e($r['gangPREF']) . '</span>' : '') . "<a href='viewuser.php?u={$r['userid']}'>" . plate_name((int)$r['userid'], $r['username']) . '</a></b><small>Level ' . number_format($r['level']) . ", health {$hp}%</small><p>" . (reason_html($why) ?: 'No notes.') . "</p></div><b class='left'>{$r['hospital']} min</b></li>";
     }
-    echo '</ul>' . locked_rest($in);
+    echo '</ul>' . locked_rest($in, $shown, 'further down the corridor');
 }
 $h->endpage();

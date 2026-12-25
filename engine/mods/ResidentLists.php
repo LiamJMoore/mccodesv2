@@ -11,10 +11,10 @@ const MCC_RESIDENT_GANGS_SHOWN = 30;         // of their gangs, on residents.php
 const MCC_RESIDENT_PAGE = 48;              // windows on one page of the lodging house
 const MCC_RESIDENT_NEW = 10;               // under this level nobody more than MCC_RESIDENT_ABOVE levels up is suggested
 const MCC_RESIDENT_ABOVE = 2;
-const MCC_RESIDENT_FACES = 24;             // of them on "who is about": enough to see that the city is awake
+const MCC_RESIDENT_FACES = 6;              // of them on "who is about": enough to see that the city is awake
 /** A row of attacklogs with a player on either side of it: what the paper counts. The residents have a thousand a day among themselves. */
 const MCC_FIGHT_PLAYERS_SQL = 'EXISTS (SELECT 1 FROM `users` AS `p` WHERE `p`.`userid` IN (`attacker`, `attacked`) AND `p`.`user_level` <> 0)';
-const MCC_LOCKED_RESIDENTS = 40;           // of them listed in the hospital or the jail; players come first, and all of them
+const MCC_LOCKED_RESIDENTS = ['jail' => 12, 'hospital' => 8];      // of them listed there; players come first, and all of them
 
 /** SQL, with a ? for the hour (date('G')): they are here, on their feet, and it is a time of day when they are up. Whether they have had a turn lately has nothing to do with it. */
 function resident_up_sql(string $r, string $u): string
@@ -104,33 +104,40 @@ function locked_kind(array $r): string
     return (int)$r['user_level'] !== 0 ? 'players' : (resident_named((string)$r['username']) ? 'residents' : 'tent');
 }
 
-/** The rows to show: every player, then no more than MCC_LOCKED_RESIDENTS residents, then the tent's fighters. Each needs user_level and username. */
-function locked_sorted(array $rows): array
+/** The rows to show: every player, then no more than $most residents, then the tent's fighters. Each needs user_level and username. */
+function locked_sorted(array $rows, int $most): array
 {
     $of = ['players' => [], 'residents' => [], 'tent' => []];
     foreach ($rows as $r) {
         $of[locked_kind($r)][] = $r;
     }
-    return [...$of['players'], ...array_slice($of['residents'], 0, MCC_LOCKED_RESIDENTS), ...$of['tent']];
+    return [...$of['players'], ...array_slice($of['residents'], 0, $most), ...$of['tent']];
 }
 
-/** Opens the list, and again under a heading of their own when players give way to residents: call it with each of locked_sorted()'s rows, before it is printed. */
-function locked_apart(string $class): Closure
+/** SQL to sort by: players, then the tent's fighters, who are few and would be lost behind the residents, then the residents. */
+function locked_order_sql(string $u): string
+{
+    return real_first_sql($u) . ", `{$u}`.`username` LIKE '%" . MCC_RESIDENT_MARK . "'";
+}
+
+/** Opens the list under a heading, and again when players give way to residents: call it with each of locked_sorted()'s rows, before it is printed. */
+function locked_apart(string $class, string $players = 'Players'): Closure
 {
     $was = '';
-    return function (array $r) use (&$was, $class): string {
+    return function (array $r) use (&$was, $class, $players): string {
         $is = locked_kind($r);
         if ($is === $was) {
             return '';
         }
-        $out = ($was === '' ? '' : '</ul>') . ['players' => '', 'residents' => '<h4>Residents</h4>', 'tent' => '<h4>Fighters from the tent</h4>'][$is] . "<ul class='{$class}'>";
+        $out = ($was === '' ? '' : '</ul>') . ['players' => "<h4>{$players}</h4>", 'residents' => '<h4>Residents</h4>', 'tent' => '<h4>Fighters from the tent</h4>'][$is] . "<ul class='{$class}'>";
         $was = $is;
         return $out;
     };
 }
 
-/** Said under the list when not every resident is on it. */
-function locked_rest(array $n): string
+/** Said under the list when not every resident is on it. $who: what the others are, for the end of the sentence. */
+function locked_rest(array $n, int $shown, string $who): string
 {
-    return $n['residents'] > MCC_LOCKED_RESIDENTS ? "<p class='quiet'>Of the residents, the " . MCC_LOCKED_RESIDENTS . ' with the longest to go are listed.</p>' : '';
+    $rest = $n['residents'] - $shown;
+    return $rest > 0 ? "<p class='quiet locked-rest'>And " . resident_count_word($rest, $shown > 0 ? 'more resident' : 'resident') . ", {$who}.</p>" : '';
 }

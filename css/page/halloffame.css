@@ -1,5 +1,5 @@
 @charset "ISO-8859-1";
-@import url("../people.css?1");
+@import url("../people.css?2");
 /* The hall of fame: three on the steps, the rest on the wall. */
 .hof-who{display:flex;gap:18px;margin:0 0 10px;font-size:14.5px}
 .hof-who a{padding:8px 0;color:var(--mute)}.hof-who a:hover,.hof-who [aria-current]{color:var(--ink)}.hof-who [aria-current]{font-weight:600;text-decoration:underline;text-underline-offset:5px}
