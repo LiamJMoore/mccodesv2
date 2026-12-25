@@ -6,7 +6,7 @@ declare(strict_types=1);
  * of theirs. Word is out for most of a day before, and in that time a player can take a side (BigMoneySide.php). What decides it is in big_job_odds(), and the page shows it.
  *
  * Out of a till come 35 to 60 percent of what is over big_floor(), and never more than MCC_BIG_TILL days of its takings. Out of a vault come 25 to 45 percent of what is over the players' part.
- * One that goes well frightens the company, shames the gang it was paying (which looks for a war sooner), may move it to the robbers' own round, and may put a price on the
+ * One that goes well frightens the company, shames the gang it was paying (which means to have a war with them over it), may move it to the robbers' own round, and may put a price on the
  * leader's head: an ordinary one, on the ordinary board. One that goes badly puts the leader in a cell.
  */
 const MCC_BIG_JOB_WAIT = [36000, 72000];   // seconds from the first word to the night itself
@@ -36,7 +36,7 @@ function big_job_new(int $city): bool
     if (!$free) {
         return false;
     }
-    $been = $db->all("SELECT `kind`, `target` FROM `v4_big_jobs` WHERE `at` > ? OR `state` = 'plan'", [$now - MCC_BIG_JOB_REST]);
+    $been = $db->all("SELECT `kind`, `target` FROM `v4_big_jobs` WHERE `at` > ?", [$now - MCC_BIG_JOB_REST]);
     $been = array_fill_keys(array_map(fn (array $j): string => $j['kind'] . $j['target'], $been), true);
     // where there is most to be had for the least trouble: somebody who pays nobody, or is behind with it, counts double
     $marks = [];
@@ -137,10 +137,11 @@ function big_job_end(int $id, ?array $dice = null): void
     $f = $till ? big_firm($target) : null;
     $cover = $till ? $db->row('SELECT * FROM `v4_big_covers` WHERE `firm` = ? FOR UPDATE', [$target]) : null;
     $paid = (int)($cover['gang'] ?? 0);
-    $lead = $db->row('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`hospital`, `u`.`jail`, `r`.`state` FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` WHERE `u`.`userid` = ? AND `u`.`gang` = ? AND `u`.`user_level` = 0 FOR UPDATE', [(int)$j['leader'], $by]);
+    $who = fn (int $id): ?array => $db->row('SELECT `u`.`userid`, `u`.`username`, `u`.`level` FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` WHERE `u`.`userid` = ? AND `u`.`gang` = ? AND `u`.`user_level` = 0 AND `r`.`state` = 1 AND `u`.`hospital` = 0 AND `u`.`jail` = 0 FOR UPDATE', [$id, $by]);
+    $lead = $who((int)$j['leader']) ?? $who((int)(big_leader($by)['userid'] ?? 0));          // putting one of them in hospital stops nothing: somebody else has the ladder
     $g = big_gangs(...array_values(array_unique(array_filter([$by, $till ? $paid : $target]))));
     [$us, $them] = [(string)$j['gang_name'], (string)$j['name']];
-    if (!isset($g[$by]) || ($till ? $f === null : !isset($g[$target])) || $lead === null || (int)$lead['state'] !== 1 || (int)$lead['hospital'] > 0 || (int)$lead['jail'] > 0) {
+    if (!isset($g[$by]) || ($till ? $f === null : !isset($g[$target])) || $lead === null) {
         big_job_close($j, 'off', 0);
         big_flow($city, 'off', ['gang', $by, $us], [$till ? 'firm' : 'gang', $target, $them], 0, 0, "Nothing came of the business at {$them}. Somebody did not turn up, and it was the one with the keys.");
         return;
@@ -167,7 +168,7 @@ function big_job_end(int $id, ?array $dice = null): void
     $take = min(max(0, intdiv(max(0, $over) * $part, 100)), $till ? MCC_BIG_TILL * firm_gross($f) : MCC_BIG_VAULT);
     if ($dice[1] > $odds) {
         $minutes = random_int(...MCC_BIG_CELL);
-        if ($db->value('SELECT 1 FROM `v4_fights` WHERE `defender` = ? AND `ended` = 0 LIMIT 1', [(int)$lead['userid']]) === null) {      // not out of the hands of a player who is fighting them
+        if (!resident_held((int)$lead['userid'])) {      // not out of the hands of a player who is fighting them
             resident_jailed((int)$lead['userid'], $minutes, $till ? 'Found in the storeroom of ' . $them : 'Found in somebody else\'s vault');
         }
         big_respect($by, -2);
@@ -219,17 +220,56 @@ function big_job_close(array $job, string $state, int $took): void
 {
     global $db;
     $db->exec('UPDATE `v4_big_jobs` SET `state` = ?, `took` = ?, `ended` = ? WHERE `id` = ?', [$state, $took, time(), (int)$job['id']]);
-    big_sides_close((int)$job['id'], $state);
+    big_sides_close((int)$job['id']);
+    if ((int)$job['id'] % 20 === 0) {
+        $old = time() - MCC_BIG_KEEP * 86400;
+        $db->exec("DELETE FROM `v4_big_jobs` WHERE `at` < ? AND `state` <> 'plan' LIMIT 500", [$old]);
+        $db->exec("DELETE FROM `v4_big_contracts` WHERE `at` < ? AND `state` <> 'open' LIMIT 500", [$old]);
+        $db->exec("DELETE FROM `v4_big_sides` WHERE `day` < ? AND `state` <> 'in' LIMIT 500", [date('Y-m-d', $old)]);
+    }
 }
 
-/** A gang of theirs has lost face to another: it looks for a war sooner, and has a little less respect. $g: its row, locked. */
+/** A gang of theirs has lost face to another: it has a little less respect, and means to have a war with that one over it, and with nobody else. $g: its row, locked. */
 function big_shame(array $g, int $to, int $city, string $text): void
 {
     global $db;
     $id = (int)$g['gangID'];
-    $db->exec('UPDATE `v4_resident_gangs` SET `feud` = LEAST(`feud`, ?) WHERE `gang` = ?', [time() + random_int(7200, 43200), $id]);
+    $db->exec('INSERT INTO `v4_big_grudges` (`gang`, `against`, `due`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `against` = VALUES(`against`), `due` = VALUES(`due`)', [$id, $to, time() + random_int(7200, 43200)]);
     big_respect($id, -1);
-    big_flow($city, 'shame', ['gang', $id, big_name($g['gangNAME'])], ['gang', $to, big_name($db->value('SELECT `gangNAME` FROM `gangs` WHERE `gangID` = ?', [$to]))], 0, 35, $text);
+    big_flow($city, 'shame', ['gang', $to, big_name($db->value('SELECT `gangNAME` FROM `gangs` WHERE `gangID` = ?', [$to]))], ['gang', $id, big_name($g['gangNAME'])], 0, 35, $text);
+}
+
+/** One gang with a grudge starts its war, or thinks better of it: by every rule of an ordinary war between two gangs of residents. Whether there was one whose time had come. */
+function big_grudge_step(): bool
+{
+    global $db;
+    $x = $db->row('SELECT `gang`, `against` FROM `v4_big_grudges` WHERE `due` <= ? ORDER BY `due` LIMIT 1', [time()]);
+    if ($x === null) {
+        return false;
+    }
+    big_grudge((int)$x['gang'], (int)$x['against']);
+    return true;
+}
+
+/** Whether there is a war. */
+function big_grudge(int $gang, int $against): bool
+{
+    global $db;
+    $db->exec('DELETE FROM `v4_big_grudges` WHERE `gang` = ?', [$gang]);
+    $both = $db->all('SELECT `g`.`gangID`, `g`.`gangPRESIDENT`, `g`.`gangRESPECT`, `u`.`user_level` FROM `gangs` AS `g` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` INNER JOIN `users` AS `u` ON `u`.`userid` = `g`.`gangPRESIDENT` WHERE `g`.`gangID` IN (?, ?)
+        AND NOT EXISTS (SELECT 1 FROM `gangwars` AS `w` WHERE `w`.`warDECLARER` = `g`.`gangID` OR `w`.`warDECLARED` = `g`.`gangID`)', [$gang, $against]);
+    $both = array_column($both, null, 'gangID');
+    if (count($both) !== 2 || (int)$both[$gang]['user_level'] !== 0 || min(array_column($both, 'gangRESPECT')) < MCC_RESIDENT_WAR_FIT || resident_wars() >= MCC_RESIDENT_WARS || gang_close_gangs($gang) || !pact_free($gang, $against)) {
+        return false;
+    }
+    try {
+        $did = gang_declare($gang, (int)$both[$gang]['gangPRESIDENT'], $against, 0)['ok'];
+    } catch (Throwable $e) {
+        error_log('Residents: big money: a grudge: ' . $e->getMessage());
+        return false;
+    }
+    $did && $db->exec('UPDATE `v4_resident_gangs` SET `feud` = GREATEST(`feud`, ?) WHERE `gang` = ?', [time() + MCC_RESIDENT_FEUD[0], $gang]);      // that was their war for now
+    return $did;
 }
 
 /** Whoever was robbed puts a price on the head of whoever led it, if there is room among the residents' prices. By every rule of the board, out of their own pocket. */

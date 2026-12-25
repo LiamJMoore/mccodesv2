@@ -395,7 +395,7 @@ return [
         'go' => ['residents.php' => 'The lodging house']],
     'bigmoney' => ['group' => 'Other people', 'title' => 'Follow the money', 'icon' => 'mask', 'page' => 'follow.php',
         'text' => ['Gangs of residents take a little every day from companies of residents, rob one another when they can, and get on well or badly with the Hall. The page draws who pays whom in a city, and who is afraid of whom. None of it is ever a player\'s money.',
-            'Word of a robbery is out for most of a day before. Keep watch for the crew, or have a word with whoever is to be robbed. If your side has the better of it you are paid, out of what residents pay you in a day, three times over. Keeping watch draws a little heat.',
+            'Word of a robbery is out for most of a day before. Keep watch for the crew, or have a word with whoever is to be robbed. If your side has the better of it you are paid. It counts three times over against the most that residents pay you in a day. Keeping watch draws a little heat.',
             'Trade in a city is good or bad for reasons the page lists. Good trade adds a little to a shift at a job there. Bad trade takes nothing from players.'],
         'facts' => ['Sides a day' => 1, 'Energy' => $c('MCC_BIG_SIDE_ENERGY', 10), 'From level' => $c('MCC_BIG_SIDE_LEVEL', 5), 'Good trade adds to a shift' => $c('MCC_BIG_BOOM_PAY', 3) . '%'],
         'go' => ['follow.php' => 'Follow the money']],

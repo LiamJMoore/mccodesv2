@@ -46,7 +46,7 @@ hall_state(true);
 $took = $times = [];
 $m = [];
 for ($n = 0; $n < $days * 24; $n++) {                    // an hour at a time
-    foreach (['v4_big_covers' => ['next', 'since'], 'v4_big_flows' => ['at'], 'v4_big_jobs' => ['at', 'due'], 'v4_big_contracts' => ['at', 'due'], 'v4_big_pulse' => ['at', 'since', 'crack'], 'v4_firms' => ['opened'], 'v4_resident_gangs' => ['made', 'feud', 'due']] as $t => $cols) {
+    foreach (['v4_big_covers' => ['next', 'since'], 'v4_big_flows' => ['at'], 'v4_big_grudges' => ['due'], 'v4_wars' => ['started'], 'v4_big_jobs' => ['at', 'due'], 'v4_big_contracts' => ['at', 'due'], 'v4_big_pulse' => ['at', 'since', 'crack'], 'v4_firms' => ['opened'], 'v4_resident_gangs' => ['made', 'feud', 'due']] as $t => $cols) {
         $db->exec("UPDATE `{$t}` SET " . implode(', ', array_map(fn (string $c): string => "`{$c}` = GREATEST(0, CAST(`{$c}` AS SIGNED) - 3600)", $cols)));
     }
     $db->exec('UPDATE `users` SET `hospital` = GREATEST(0, `hospital` - 60), `jail` = GREATEST(0, `jail` - 60) WHERE `user_level` = 0');

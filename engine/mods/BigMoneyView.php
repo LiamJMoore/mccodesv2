@@ -29,8 +29,8 @@ function big_trade_html(array $pulse, string $city): string
     return $o . '</section>';
 }
 
-/** The robberies people are talking about. $u: the player's row. $day: their side of today, or null. */
-function big_jobs_html(array $jobs, array $u, ?array $day, int $firm, string $token): string
+/** The robberies people are talking about. $u: the player's row. $day: their side of today, or null. $took: job => side, whichever day it was. */
+function big_jobs_html(array $jobs, array $u, ?array $day, array $took, int $firm, string $token): string
 {
     if (!$jobs) {
         return "<p class='quiet'>Nobody is planning anything that anybody has heard of.</p>";
@@ -54,8 +54,8 @@ function big_jobs_html(array $jobs, array $u, ?array $day, int $firm, string $to
             }
             $o .= '</ul>';
         }
-        if ($day !== null && (int)$day['job'] === $id) {
-            $o .= "<p class='mine'>" . ($day['side'] === 'crew' ? 'You are keeping watch for them.' : 'You have had a word with ' . e($j['name']) . '.') . ' You will hear how it went.</p></li>';
+        if (isset($took[$id])) {
+            $o .= "<p class='mine'>" . ($took[$id] === 'crew' ? 'You are keeping watch for them.' : 'You have had a word with ' . e($j['name']) . '.') . ' You will hear how it went.</p></li>';
             continue;
         }
         $bar = ['crew' => big_side_bar($u, $j, 'crew', $day, $firm), 'law' => big_side_bar($u, $j, 'law', $day, $firm)];

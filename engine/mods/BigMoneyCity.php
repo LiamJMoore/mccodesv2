@@ -13,6 +13,7 @@ const MCC_BIG_PULSE_EVERY = 6 * 3600;      // a city's trade is worked out this 
 const MCC_BIG_PULSE_BACK = 3 * 86400;      // from what happened in this long
 const MCC_BIG_TURN = [35, 15];             // good or bad times begin past the first of these, and end inside the second
 const MCC_BIG_BOOST = 8;
+const MCC_BIG_FEED = 6;                    // companies at a time that it reaches
 const MCC_BIG_USUAL = 0.84;                // what the residents' companies sell of an ordinary day's takings, taken together
 const MCC_BIG_BOOM_PAY = 3;
 
@@ -125,18 +126,7 @@ function big_pulse_take(int $city): void
     $mood = max(-100, min(100, array_sum(array_column($why, 1))));
     $old = (string)($was['state'] ?? 'even');
     $new = big_times($old, $mood);
-    $today = firm_today();
-    $fed = (int)($was['fed'] ?? 0);
-    $db->exec('UPDATE `v4_big_pulse` SET `mood` = ?, `state` = ?, `since` = IF(? = 1, ?, `since`), `at` = ?, `why` = ?, `fed` = ? WHERE `city` = ?', [$mood, $new, (int)($new !== $old), $now, $now, (string)json_encode($why), $new === 'even' ? $fed : $today, $city]);
-    if ($new !== 'even' && $fed < $today) {              // once a day for each company, for the day that is on
-        foreach ($firms as $one) {
-            $f = big_firm((int)$one['id']);
-            if ($f !== null) {
-                $f['st']['boost'][] = [$new === 'boom' ? MCC_BIG_BOOST : -MCC_BIG_BOOST, 1];
-                firm_save($f);
-            }
-        }
-    }
+    $db->exec('UPDATE `v4_big_pulse` SET `mood` = ?, `state` = ?, `since` = IF(? = 1, ?, `since`), `at` = ?, `why` = ? WHERE `city` = ?', [$mood, $new, (int)($new !== $old), $now, $now, (string)json_encode($why), $city]);
     if ($new !== $old && $new !== 'even' && $firms) {
         $name = city_name($city);
         $first = array_values(array_filter($why, fn (array $w): bool => ($w[1] > 0) === ($new === 'boom')))[0][0] ?? '';
@@ -145,6 +135,38 @@ function big_pulse_take(int $city): void
     }
     big_pulses(true);
     big_boom_keep();
+}
+
+/** Good or bad times reach the companies of one city: once a day for each, for the day that is on, and a few of them at a time. Whether there was anything to do. */
+function big_feed_step(): bool
+{
+    global $db;
+    $city = (int)$db->value("SELECT `city` FROM `v4_big_pulse` WHERE `state` <> 'even' AND `fed` < ? ORDER BY `city` LIMIT 1", [firm_today()], 0);
+    if ($city > 0) {
+        big_try(fn () => big_feed($city), fn () => $db->exec('UPDATE `v4_big_pulse` SET `upto` = `upto` + 1 WHERE `city` = ?', [$city]));       // whoever is held misses it, sooner than everybody waiting for them
+    }
+    return $city > 0;
+}
+
+/** The next few companies of a city. In a transaction. Whether that was all of them. */
+function big_feed(int $city): bool
+{
+    global $db;
+    $p = $db->row('SELECT * FROM `v4_big_pulse` WHERE `city` = ? FOR UPDATE', [$city]);
+    if ($p === null || $p['state'] === 'even' || (int)$p['fed'] >= firm_today()) {
+        return true;
+    }
+    $next = array_map('intval', array_column($db->all("SELECT `id` FROM `v4_firms` WHERE `npc` = 1 AND `state` = 'open' AND `city` = ? AND `id` > ? ORDER BY `id` LIMIT " . MCC_BIG_FEED, [$city, (int)$p['upto']]), 'id'));
+    foreach ($next as $id) {
+        $f = big_firm($id);
+        if ($f !== null) {
+            $f['st']['boost'][] = [$p['state'] === 'boom' ? MCC_BIG_BOOST : -MCC_BIG_BOOST, 1];
+            firm_save($f);
+        }
+    }
+    $all = count($next) < MCC_BIG_FEED;
+    $db->exec('UPDATE `v4_big_pulse` SET `upto` = ?, `fed` = ? WHERE `city` = ?', [$all ? 0 : end($next), $all ? firm_today() : (int)$p['fed'], $city]);
+    return $all;
 }
 
 /** The cities where a boom is on, for big_boom_bonus(): in a setting, so that it costs no page a query. It runs out by itself if nobody looks after it. */

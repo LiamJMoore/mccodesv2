@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 /**
  * LMCodes: a player's side of a robbery among residents (BigMoneyJobs.php). Keep watch for the crew, or have a word with whoever is to be robbed. If your side has the better of the
- * night you are paid; if nothing came of it you are paid as somebody who had a word, for your trouble. If not, you are out by some energy.
+ * night you are paid. If the company pays them to stay at home, both sides are paid as somebody who had a word. If not, or if the whole thing falls through, you are out by some energy.
+ * Everybody hears, either way.
  *
  * WHAT IT IS WORTH. MCC_BIG_SIDE_PAY percent of an ordinary day at the player's level, once a day (the primary key is player and day), and only out of what residents may still pay them
  * that day: resident_room() counts it three times over, as it does all profit, so it takes the place of other money from residents and adds none. With no room left it waits for the next day, for
@@ -83,30 +84,46 @@ function big_side_take(int $userid, int $job, string $side): ?string
     return $done ? null : $why;
 }
 
-/** The robbery is over: who is owed, and who is not. In its transaction. No player's row is touched here: they may be holding it. */
-function big_sides_close(int $job, string $state): void
+/** Whether this side is paid: the job's `state` and `took`, and which side it was. A job that is off with money in it is one the company bought off. */
+function big_side_won(string $how, int $took, string $side): bool
 {
-    global $db;
-    $db->exec("UPDATE `v4_big_sides` SET `state` = 'owed', `next` = ? WHERE `job` = ? AND `state` = 'in'" . ($state === 'off' ? '' : ' AND `side` = ?'), [time(), $job, ...($state === 'off' ? [] : [$state === 'won' ? 'crew' : 'law'])]);
-    $db->exec("UPDATE `v4_big_sides` SET `state` = 'lost' WHERE `job` = ? AND `state` = 'in'", [$job]);
+    return match ($how) {
+        'won' => $side === 'crew', 'lost' => $side === 'law', default => $took > 0,
+    };
 }
 
-/** Pay one player what one night came to. In a transaction. */
+/** The robbery is over, and everybody with a side in it is to hear. In its transaction. No player's row is touched here: they may be holding it. */
+function big_sides_close(int $job): void
+{
+    global $db;
+    $db->exec("UPDATE `v4_big_sides` SET `state` = 'owed', `next` = ? WHERE `job` = ? AND `state` = 'in'", [time(), $job]);
+}
+
+/** Tell one player what one night came to, and pay them if it came to anything. In a transaction. */
 function big_side_pay(int $userid, string $day): void
 {
     global $db;
     $u = $db->row('SELECT `userid`, `level` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
-    $s = $db->row("SELECT `s`.*, `j`.`name`, `j`.`gang_name`, `j`.`state` AS `how` FROM `v4_big_sides` AS `s` LEFT JOIN `v4_big_jobs` AS `j` ON `j`.`id` = `s`.`job` WHERE `s`.`userid` = ? AND `s`.`day` = ? AND `s`.`state` = 'owed' FOR UPDATE", [$userid, $day]);
+    $s = $db->row("SELECT `s`.*, `j`.`name`, `j`.`gang_name`, `j`.`state` AS `how`, `j`.`took` FROM `v4_big_sides` AS `s` LEFT JOIN `v4_big_jobs` AS `j` ON `j`.`id` = `s`.`job` WHERE `s`.`userid` = ? AND `s`.`day` = ? AND `s`.`state` = 'owed' FOR UPDATE", [$userid, $day]);
     if ($s === null) {
         return;
     }
-    if ($u === null) {
+    if ($u === null || $s['how'] === null) {
         $db->exec("UPDATE `v4_big_sides` SET `state` = 'late' WHERE `userid` = ? AND `day` = ?", [$userid, $day]);
+        return;
+    }
+    $where = e((string)$s['name']);
+    if (!big_side_won((string)$s['how'], (int)$s['took'], $s['side'])) {
+        $db->exec("UPDATE `v4_big_sides` SET `state` = 'lost' WHERE `userid` = ? AND `day` = ?", [$userid, $day]);
+        event_add($userid, match (true) {
+            $s['how'] === 'off' => "Nothing came of the business at {$where}. Nobody turned up but you, so there is nobody to pay you.",
+            $s['side'] === 'crew' => e((string)$s['gang_name']) . " went to {$where} and were expected. There is nothing to share, and nobody saw you.",
+            default => "You had a word at {$where}, and they came all the same. The heavy cupboard went too.",
+        } . " <a href='follow.php'>Follow the money</a>");
         return;
     }
     $sum = big_side_worth((int)$u['level'], $s['how'] === 'off' ? 'law' : $s['side']);
     $all = MCC_RESIDENT_PRICE_ROOM * $sum;
-    $where = e((string)$s['name']);
     if (resident_room($userid, (int)$u['level'], $all) < $all) {
         if ((int)$s['tries'] + 1 >= MCC_BIG_SIDE_TRIES) {
             $db->exec("UPDATE `v4_big_sides` SET `state` = 'late' WHERE `userid` = ? AND `day` = ?", [$userid, $day]);
@@ -120,7 +137,7 @@ function big_side_pay(int $userid, string $day): void
     resident_book('sides', $sum);
     $db->exec("UPDATE `v4_big_sides` SET `state` = 'paid', `paid` = ? WHERE `userid` = ? AND `day` = ?", [$sum, $userid, $day]);
     event_add($userid, match (true) {
-        $s['how'] === 'off' => "Nothing came of the business at {$where}, and you were paid " . money_formatter($sum) . ' for standing in the rain.',
+        $s['how'] === 'off' => "They were paid to stay at home, and {$where} is as it was. You had " . money_formatter($sum) . ' of it, for standing in the rain.',
         $s['side'] === 'crew' => e((string)$s['gang_name']) . " came out of {$where} at a walk. Your share for keeping watch is " . money_formatter($sum) . '.',
         default => "They were waiting behind the door at {$where}, because of you. You are " . money_formatter($sum) . ' better off and were never there.',
     } . " <a href='follow.php'>Follow the money</a>");

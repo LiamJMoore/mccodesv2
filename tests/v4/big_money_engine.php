@@ -137,7 +137,7 @@ $id = $plan('vault', $C, $B, 'The Birch Boys (residents)');
 $in(fn () => big_job_end($id, [100, 1]));
 $took = (int)$job($id)['took'];
 check($job($id)['state'] === 'won' && $took >= 5000 && $took <= 9000 && $vault($B) === 75000 - $took, 'a vault is robbed, and the player\'s money is not in it', [$took, $vault($B)]);
-check($one('SELECT `feud` FROM `v4_resident_gangs` WHERE `gang` = ?', [$B]) < time() + 86400, 'they will want a war over it');
+check($one('SELECT `against` FROM `v4_big_grudges` WHERE `gang` = ? AND `due` < ?', [$B, time() + 86400]) > 0 && $one('SELECT `feud` FROM `v4_resident_gangs` WHERE `gang` = ?', [$B]) > time() + 8 * 86400, 'they want a war over it, with whoever did it: their ordinary wars, which may be with players, come no sooner');
 $db->exec('UPDATE `gangs` SET `gangMONEY` = 55000 WHERE `gangID` = ?', [$B]);
 $id = $plan('vault', $C, $B, 'The Birch Boys (residents)');
 $in(fn () => big_job_end($id, [100, 1]));
@@ -155,8 +155,30 @@ $db->exec("INSERT INTO `v4_big_sides` (`userid`, `day`, `job`, `side`) VALUES (4
 $in(fn () => big_job_end($id, [1, 1]));
 $paid = (int)(firm_gross($firm($R)) * MCC_BIG_BUY_OFF[1] / 100);
 check($job($id)['state'] === 'off' && $firm($R)['till'] === 900000 - $paid && $vault($C) === 1000 + $paid && $vault($A) === 1000, 'a company pays the other gang to stay away', [$paid, $vault($C)]);
-check($one('SELECT `rate` FROM `v4_big_covers` WHERE `firm` = ?', [$R]) === 7 && $one('SELECT `feud` FROM `v4_resident_gangs` WHERE `gang` = ?', [$A]) < time() + 86400, 'its own gang hears of it: dearer, and looking for a fight');
+check($one('SELECT `rate` FROM `v4_big_covers` WHERE `firm` = ?', [$R]) === 7 && $one('SELECT `against` FROM `v4_big_grudges` WHERE `gang` = ?', [$A]) === $C, 'its own gang hears of it: dearer, and looking for a fight');
 check($db->value('SELECT `state` FROM `v4_big_sides` WHERE `userid` = 4') === 'owed', 'a player who took a side in it is not out of pocket');
+
+$db->exec('UPDATE `gangs` SET `gangRESPECT` = 100 WHERE `gangID` IN (?, ?)', [$A, $C]);
+$db->exec('UPDATE `v4_big_grudges` SET `due` = 1 WHERE `gang` = ?', [$A]);
+check(big_grudge_step() && $one('SELECT COUNT(*) FROM `gangwars`') === $one('SELECT COUNT(*) FROM `gangwars` WHERE `warDECLARER` = ? AND `warDECLARED` = ?', [$A, $C]) && $one('SELECT COUNT(*) FROM `v4_big_grudges` WHERE `gang` = ?', [$A]) === 0, 'and when its time comes there is a war with that gang and no other, or none', $db->all('SELECT * FROM `gangwars`'));
+$db->exec('DELETE FROM `gangwars`');
+$db->exec('DELETE FROM `v4_wars`');
+check(!big_grudge($A, $ours) && !big_grudge($ours, $A), 'a player\'s gang is no party to a grudge, on either side of it');
+
+echo "\n# money put in at the wrong moment\n";
+$db->exec('UPDATE `gangs` SET `gangMONEY` = 1000 WHERE `gangID` = ?', [$A]);
+$two = new database();
+$two->configure($_CONFIG['hostname'], $_CONFIG['username'], $_CONFIG['password'], $_CONFIG['database']);
+$two->connect();
+$spare = $in(function () use ($db, $two, $A): int {
+    $db->value('SELECT COUNT(*) FROM `v4_gang_deeds`');  // the transaction has begun, and sees the world as it is now
+    $two->exec('UPDATE `gangs` SET `gangMONEY` = `gangMONEY` + 500000 WHERE `gangID` = ?', [$A]);
+    $two->run("INSERT INTO `v4_gang_deeds` (`gang`, `userid`, `week`, `stat`, `amount`) VALUES (?, 2, ?, 'vault', 500000)", [$A, turf_week()]);
+    return big_spare(big_gangs($A)[$A]);
+});
+check($spare === 1000, 'what a player puts in a moment before is a player\'s all the same', $spare);
+$db->exec("DELETE FROM `v4_gang_deeds` WHERE `gang` = ? AND `userid` = 2", [$A]);
+$db->exec('UPDATE `gangs` SET `gangMONEY` = 60000 WHERE `gangID` = ?', [$A]);
 
 echo "\n# the Hall\n";
 $give = function (string $how) use ($db, $in): array {
@@ -211,10 +233,13 @@ $in(fn () => big_flow(1, 'work', ['hall', 1, 'The Hall'], ['firm', $F, 'x'], 100
 $in(fn () => big_pulse_take(1));
 $p = big_pulse(1);
 check($p['state'] === 'boom' && array_sum(array_column($p['why'], 1)) === $p['mood'], 'new doors, work from the Hall and quiet nights make a boom, and the reasons add up to it', $p);
+$db->exec('UPDATE `v4_big_pulse` SET `upto` = 0');
+check(!big_feed_step() || $in(fn () => big_feed(1)), 'it reaches the companies a few at a time');
 $boost = fn (int $id): array => $firm($id)['st']['boost'] ?? [];
 check(end($firm($F)['st']['boost']) === [MCC_BIG_BOOST, 1] && ($db->value('SELECT `st` FROM `v4_firms` WHERE `id` = ?', [$mine['id']]) === $before[0]['st']), 'their companies have a better day of it. The player\'s has the day it had', $boost($F));
 $n = count($boost($F));
 $in(fn () => big_pulse_take(1));
+$in(fn () => big_feed(1));
 check(count($boost($F)) === $n, 'once a day, however often it is looked at');
 $GLOBALS['ir'] = $db->row('SELECT * FROM `users` WHERE `userid` = 2');
 check(big_boom_bonus(2, 'job_pay') === MCC_BIG_BOOM_PAY && big_boom_bonus(2, 'crime_pay') === 0, 'a player there has a little more for a shift');
@@ -267,6 +292,7 @@ $in(fn () => big_side_pay(3, date('Y-m-d')));
 $worth = big_side_worth(40, 'crew');
 check($has(2) === $m[0] + $worth && $has(3) === $m[1], 'then the right side is paid, once, and the wrong one is not', [$has(2) - $m[0], $worth]);
 check($one('SELECT `spent` FROM `v4_resident_sales` WHERE `userid` = 2') === 3 * $worth, 'three times over out of what residents pay them in a day');
+check($one("SELECT COUNT(*) FROM `events` WHERE `evUSER` = 3 AND `evTEXT` LIKE '%they came all the same%'") === 1, 'and is told so');
 $db->exec("DELETE FROM `v4_big_sides` WHERE `userid` = 4");
 $other2 = $plan('till', $A, $W, 'Wren Laundry (resident)');
 check(big_side_take(4, $other2, 'law') === null, 'another player has a word with the laundry');

@@ -17,6 +17,7 @@ return [
     `price` INT UNSIGNED NOT NULL DEFAULT 0,
     `cut` INT UNSIGNED NOT NULL DEFAULT 0,
     KEY `due` (`state`, `due`),
-    KEY `in_city` (`city`, `at`)
+    KEY `in_city` (`city`, `at`),
+    KEY `at` (`at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1',
 ];

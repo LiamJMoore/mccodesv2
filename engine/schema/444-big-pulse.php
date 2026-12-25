@@ -8,6 +8,7 @@ return [
     `since` INT UNSIGNED NOT NULL,
     `at` INT UNSIGNED NOT NULL,
     `fed` INT UNSIGNED NOT NULL DEFAULT 0,
+    `upto` INT UNSIGNED NOT NULL DEFAULT 0,
     `crack` INT UNSIGNED NOT NULL DEFAULT 0,
     `why` TEXT NOT NULL,
     KEY `at` (`at`)

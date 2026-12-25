@@ -32,4 +32,10 @@ return [
     KEY `in_city` (`city`, `at`),
     KEY `at` (`at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1',
+'CREATE TABLE IF NOT EXISTS `v4_big_grudges` (
+    `gang` INT NOT NULL PRIMARY KEY,
+    `against` INT NOT NULL,
+    `due` INT UNSIGNED NOT NULL,
+    KEY `due` (`due`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1',
 ];

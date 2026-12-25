@@ -16,7 +16,8 @@ return [
     `took` INT UNSIGNED NOT NULL DEFAULT 0,
     `ended` INT UNSIGNED NOT NULL DEFAULT 0,
     KEY `due` (`state`, `due`),
-    KEY `in_city` (`city`, `at`)
+    KEY `in_city` (`city`, `at`),
+    KEY `at` (`at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1',
 'CREATE TABLE IF NOT EXISTS `v4_big_sides` (
     `userid` INT UNSIGNED NOT NULL,
@@ -29,6 +30,7 @@ return [
     `tries` TINYINT UNSIGNED NOT NULL DEFAULT 0,
     PRIMARY KEY (`userid`, `day`),
     UNIQUE KEY `once` (`job`, `userid`),
-    KEY `owed` (`state`, `next`)
+    KEY `owed` (`state`, `next`),
+    KEY `day` (`day`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1',
 ];

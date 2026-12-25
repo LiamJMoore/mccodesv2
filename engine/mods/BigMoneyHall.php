@@ -148,7 +148,7 @@ function big_crackdown(int $city): bool
         $fine > 0 ? big_flow($city, 'fine', ['gang', (int)$id, $name], ['hall', 0, 'The Hall'], $fine, 60, "The police went through {$name} and left with " . money_formatter($fine) . ', counted twice.')
             : big_flow($city, 'crack', ['hall', 0, 'The Hall'], ['gang', (int)$id, $name], 0, 60, "The police went through {$name} and left with a sofa.");
     }
-    if ($lead !== null && $db->value('SELECT 1 FROM `v4_fights` WHERE `defender` = ? AND `ended` = 0 LIMIT 1', [(int)$lead['userid']]) === null) {
+    if ($lead !== null && !resident_held((int)$lead['userid'])) {
         resident_jailed((int)$lead['userid'], random_int(...MCC_BIG_CELL), 'Asked to explain several envelopes');
         resident_news('jail', (int)$lead['userid'], 'was asked to explain several envelopes, and is still explaining', $city, 2, 0, $gangs[0]);
     }

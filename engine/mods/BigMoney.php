@@ -10,6 +10,8 @@ declare(strict_types=1);
  *   the Hall gives out work: under a friendly policy to a company with the right friends, at a price; under a hard one straight, with the police round now and then (BigMoneyHall.php)
  *   and all of that makes trade in the city good or bad, for reasons that are listed (BigMoneyCity.php). Bad trade makes robberies, robberies make bad trade.
  *
+ * A gang that has lost face has a war over it with the gang that did it, and with no other (v4_big_grudges): players' gangs see no more of residents' wars for any of this.
+ *
  * WHO CAN LOSE BY IT. Only residents. Every company here has `npc` = 1 and is asked again under its lock. Every gang is in v4_resident_gangs. A company keeps
  * big_floor() in its till, so the wages of the players who work there are never part of it. A gang of theirs that has players in it keeps everything they
  * have put into the vault (big_spare()). No turf is given, no tender is touched, and nothing is taken from a city fund.
@@ -17,8 +19,8 @@ declare(strict_types=1);
  * WHO CAN GAIN BY IT. A player is paid for the right side of one robbery a day, out of resident_room(), which already bounds all that residents pay
  * one player in a day: three times over, as profit is. A price on a robber's head is an ordinary one of the residents' (resident_price_pays()).
  *
- * MONEY. What a company pays a gang moves from a till to a vault and is not new. Two things make money: the Hall's price for a contract, which is under two days of
- * the company's own takings, once in MCC_BIG_WORK_REST for a city; and nothing else. A vault of theirs holds MCC_BIG_VAULT of it at most, and is trimmed each week besides.
+ * MONEY. What a company pays a gang moves from a till to a vault and is not new. One thing makes money: the Hall's price for a contract, which is under two days of
+ * the company's own takings, once in MCC_BIG_WORK_REST for a city. A vault of theirs holds MCC_BIG_VAULT of it at most, and is trimmed each week besides.
  *
  * It is one house step of the residents (big_step), a thing or a few small ones at a time, each a transaction of its own. Locks: a row of ours, companies by number, people by number, gangs by number.
  */
@@ -91,8 +93,17 @@ function big_spare(array $g): int
 {
     global $db;
     $id = (int)$g['gangID'];
-    return max(0, (int)$g['gangMONEY'] - (int)$db->value("SELECT COALESCE(SUM(`d`.`amount`), 0) FROM (SELECT `userid`, `amount` FROM `v4_gang_tally` WHERE `gang` = ? AND `stat` = 'vault' UNION ALL
-        SELECT `userid`, `amount` FROM `v4_gang_deeds` WHERE `gang` = ? AND `stat` = 'vault' AND `week` > COALESCE((SELECT `rolled` FROM `v4_gang_house` WHERE `gang` = ?), '')) AS `d` INNER JOIN `users` AS `u` ON `u`.`userid` = `d`.`userid` AND `u`.`user_level` <> 0", [$id, $id, $id], 0));
+    // what is there now, and not what was there when the transaction began: money put in while this waited for the gang is in the row, and has to be in the sum
+    $rolled = (string)$db->value('SELECT `rolled` FROM `v4_gang_house` WHERE `gang` = ? LOCK IN SHARE MODE', [$id], '');
+    $put = [...$db->all("SELECT `userid`, `amount` FROM `v4_gang_tally` WHERE `gang` = ? AND `stat` = 'vault' LOCK IN SHARE MODE", [$id]),
+        ...$db->all("SELECT `userid`, `amount` FROM `v4_gang_deeds` WHERE `gang` = ? AND `stat` = 'vault' AND `week` > ? LOCK IN SHARE MODE", [$id, $rolled])];
+    $who = array_values(array_unique(array_map('intval', array_column($put, 'userid'))));
+    $theirs = $who ? array_flip(array_column($db->all('SELECT `userid` FROM `users` WHERE `user_level` = 0 AND `userid` IN (' . implode(', ', $who) . ')'), 'userid')) : [];
+    $players = 0;
+    foreach ($put as $p) {
+        $players += isset($theirs[$p['userid']]) ? 0 : (int)$p['amount'];
+    }
+    return max(0, (int)$g['gangMONEY'] - max(0, $players));
 }
 
 /** Money into a vault of theirs, as much as it may hold. The rest is spent there and then. $g: its row, locked. */
@@ -159,21 +170,23 @@ function big_step(array &$m): void
         big_try(fn () => big_contract_end($id), fn (int $at) => $db->exec("UPDATE `v4_big_contracts` SET `due` = ? WHERE `id` = ? AND `state` = 'open'", [$at, $id]));
         return;
     }
-    // the small things: players who are owed, then the companies' days
-    $n = 0;
-    foreach ($db->all("SELECT `userid`, `day` FROM `v4_big_sides` WHERE `state` = 'owed' AND `next` <= ? ORDER BY `next` LIMIT " . MCC_BIG_MANY, [$now]) as $s) {
-        if ($time()) {
-            $n++;
+    // every other step looks at trade first, and whatever is waiting besides, none of these can keep the others from their turn
+    $m['big_turn'] = 1 - (int)($m['big_turn'] ?? 0);
+    if ($m['big_turn'] === 1 && (big_pulse_step() || big_feed_step() || big_grudge_step())) {
+        return;
+    }
+    // the small things: players who have something to hear, then the companies' days
+    foreach ($db->all("SELECT `userid`, `day` FROM `v4_big_sides` WHERE `state` = 'owed' AND `next` <= ? ORDER BY `next` LIMIT " . MCC_BIG_MANY, [$now]) as $i => $s) {
+        if ($i === 0 || (hrtime(true) - $began) / 1e6 < MCC_BIG_MS / 2) {
             big_try(fn () => big_side_pay((int)$s['userid'], (string)$s['day']), fn (int $at) => $db->exec('UPDATE `v4_big_sides` SET `next` = ? WHERE `userid` = ? AND `day` = ?', [$at, $s['userid'], $s['day']]));
         }
     }
-    foreach ($n >= MCC_BIG_MANY ? [] : $db->all('SELECT `firm` FROM `v4_big_covers` WHERE `next` <= ? ORDER BY `next` LIMIT ' . MCC_BIG_MANY, [$now]) as $c) {
+    foreach ($db->all('SELECT `firm` FROM `v4_big_covers` WHERE `next` <= ? ORDER BY `next` LIMIT ' . MCC_BIG_MANY, [$now]) as $c) {
         if ($time()) {
-            $n++;
             big_try(fn () => big_cover_day((int)$c['firm']), fn (int $at) => $db->exec('UPDATE `v4_big_covers` SET `next` = ? WHERE `firm` = ?', [$at, $c['firm']]));
         }
     }
-    if ($n >= MCC_BIG_MANY || !$time() || big_pulse_step()) {
+    if (!$time()) {
         return;
     }
     if ((int)($m['big'] ?? 0) <= $now) {

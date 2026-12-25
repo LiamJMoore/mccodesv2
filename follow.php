@@ -57,10 +57,12 @@ echo "<section><h4>The last seven days</h4><p class='quiet'>" . match ($don > 0 
     . ($web['nodes'] ? big_drawing($web, $name) . big_in_words($web) : "<p class='quiet'>Nothing has changed hands yet. Two men have been seen looking at windows.</p>") . '</section>';
 
 $jobs = $db->all("SELECT * FROM `v4_big_jobs` WHERE `state` = 'plan' AND `city` = ? AND `due` > ? ORDER BY `due` LIMIT 5", [$city, $now]);
-$mine = $db->row('SELECT `s`.*, `j`.`name`, `j`.`city`, `j`.`state` AS `how` FROM `v4_big_sides` AS `s` LEFT JOIN `v4_big_jobs` AS `j` ON `j`.`id` = `s`.`job` WHERE `s`.`userid` = ? AND `s`.`day` = ?', [$userid, date('Y-m-d')]);
+// a night lies up to a day ahead, so a side may be yesterday's
+$sides = $db->all('SELECT `job`, `day`, `side` FROM `v4_big_sides` WHERE `userid` = ? AND `day` >= ?', [$userid, date('Y-m-d', $now - 3 * 86400)]);
+$mine = array_column($sides, null, 'day')[date('Y-m-d')] ?? null;
 $post = $jobs ? (int)$db->value('SELECT `firm` FROM `v4_firm_staff` WHERE `userid` = ?', [$userid], 0) : 0;
-echo "<section><h4>What people are saying will happen</h4><p class='quiet'>Take a side in one a day, for " . MCC_BIG_SIDE_ENERGY . ' energy. What you are paid comes out of what residents pay anybody in a day.</p>'
-    . big_jobs_html($jobs, $ir, $mine, $post, $token) . '</section>';
+echo "<section><h4>What people are saying will happen</h4><p class='quiet'>Take a side in one a day, for " . MCC_BIG_SIDE_ENERGY . ' energy. What you are paid comes out of what residents pay anybody in a day. Three times in ten a company that can spare it pays them to stay at home. Then nobody is robbed, and either side has the smaller sum.</p>'
+    . big_jobs_html($jobs, $ir, $mine, array_column($sides, 'side', 'job'), $post, $token) . '</section>';
 
 $covers = $db->all('SELECT `c`.*, `f`.`name` AS `shop`, `g`.`gangNAME` FROM `v4_big_covers` AS `c` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `c`.`firm` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `c`.`gang` WHERE `c`.`city` = ? ORDER BY `c`.`paid` DESC LIMIT 8', [$city]);
 $work = $db->all('SELECT * FROM `v4_big_contracts` WHERE `city` = ? ORDER BY `at` DESC LIMIT 5', [$city]);

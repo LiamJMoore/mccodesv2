@@ -92,14 +92,40 @@ function big_card(array $n, float $x, float $y, array $size): string
     return "<a class='k-{$n['kind']}' href='{$url}'>{$box}{$top}{$text}</a>";
 }
 
-/** A line between two cards. $side: how far to one side of the middle it runs, so that money and fear lie next to each other. [the path, its arrowhead's]. */
-function big_line(array $a, array $b, float $side, array $size): string
+/** Where a line between the Hall and a company can go through the row of gangs: between two of them, or past the last. $x: where the gangs are. */
+function big_gaps(array $x, float $card, float $wide): array
+{
+    sort($x);
+    $out = [];
+    foreach ($x as $i => $at) {
+        $i > 0 && $out[] = ($x[$i - 1] + $at) / 2;
+    }
+    if ($x) {
+        $x[0] - $card / 2 >= 24 && $out[] = $x[0] - $card / 2 - 14;
+        end($x) + $card / 2 <= $wide - 24 && $out[] = end($x) + $card / 2 + 14;
+    }
+    return $out;
+}
+
+/** A line between two cards: money or fear. Each colour has a side of its own going up and another going down, so that no two lines between the same two cards lie on each other. $gaps: big_gaps(). */
+function big_line(array $a, array $b, bool $money, array $size, array $gaps): string
 {
     [[$ax, $ay, $ar], [$bx, $by, $br]] = [$a, $b];
+    $side = $ar > $br ? ($money ? -7 : 16) : ($money ? -16 : 7);
+    if (abs($ar - $br) === 2 && $gaps) {
+        usort($gaps, fn (float $p, float $q): int => abs($p - ($ax + $bx) / 2) <=> abs($q - ($ax + $bx) / 2));
+        [$x, $foot] = [$gaps[0] + ($money ? -2 : 3), $size[1]];
+        [$hall, $row, $shop] = $ar === 0 ? [$ay + 78, MCC_BIG_DRAW[$size[0] < 120 ? 'narrow' : 'wide']['y'][1], $by] : [$by + 78, MCC_BIG_DRAW[$size[0] < 120 ? 'narrow' : 'wide']['y'][1], $ay];
+        [$hx, $sx] = $ar === 0 ? [$ax + $side, $bx + $side] : [$bx + $side, $ax + $side];
+        [$m, $n] = [($hall + $row) / 2, ($row + $foot + $shop) / 2];
+        return $ar === 0 ? "M{$hx} {$hall}C{$hx} {$m} {$x} {$m} {$x} {$row}V" . ($row + $foot) . "C{$x} {$n} {$sx} {$n} {$sx} " . ($shop - 4)
+            : "M{$sx} {$shop}C{$sx} {$n} {$x} {$n} {$x} " . ($row + $foot) . "V{$row}C{$x} {$m} {$hx} {$m} {$hx} " . ($hall + 4);
+    }
     if ($ar === $br) {                                   // neighbours: over the top
-        $up = 34 + abs($ax - $bx) * 0.10 + abs($side);
         $go = $ax < $bx ? 1 : -1;
-        return 'M' . round($ax + $go * 30) . " {$ay}C" . round($ax + $go * 40) . ' ' . round($ay - $up) . ' ' . round($bx - $go * 40) . ' ' . round($by - $up) . ' ' . round($bx - $go * 30) . ' ' . ($by - 4);
+        $up = 41 + abs($ax - $bx) * 0.10 + ($go > 0 ? 0 : 16);
+        $in = $go > 0 ? 30 : 44;                         // and back again a little further out
+        return 'M' . round($ax + $go * $in) . " {$ay}C" . round($ax + $go * 40) . ' ' . round($ay - $up) . ' ' . round($bx - $go * 40) . ' ' . round($by - $up) . ' ' . round($bx - $go * $in) . ' ' . ($by - 4);
     }
     $down = $ar < $br;
     [$y1, $y2] = $down ? [$ay + ($ar === 0 ? 78 : $size[1]), $by - ($br === 1 ? 27 : 4)] : [$ay - ($ar === 1 ? 24 : 0), $by + ($br === 0 ? 78 : $size[1]) + 4];
@@ -148,14 +174,15 @@ function big_drawing(array $web, string $city): string
         }
         $top = max(1, ...array_column($web['money'], 2) ?: [1]);
         $lines = '';
+        $gaps = big_gaps(array_column(array_filter($at, fn (array $p): bool => $p[2] === 1), 0), $d['card'][0], $d['w']);
         foreach ($web['fear'] as [$a, $b, $n]) {
             if (isset($at[$a], $at[$b])) {
-                $lines .= "<path class='fear' marker-end='url(#bf-{$which})' d='" . big_line($at[$a], $at[$b], 7, $d['card']) . "' style='--o:" . round(0.45 + $n / 180, 2) . "'><title>" . e($web['nodes'][$a]['name'] . ' is feared by ' . $web['nodes'][$b]['name']) . '</title></path>';
+                $lines .= "<path class='fear' marker-end='url(#bf-{$which})' d='" . big_line($at[$a], $at[$b], false, $d['card'], $gaps) . "' style='--o:" . round(0.45 + $n / 180, 2) . "'><title>" . e($web['nodes'][$a]['name'] . ' is feared by ' . $web['nodes'][$b]['name']) . '</title></path>';
             }
         }
         foreach (array_reverse($web['money']) as [$a, $b, $n]) {
             if (isset($at[$a], $at[$b])) {
-                $path = big_line($at[$a], $at[$b], -7, $d['card']);
+                $path = big_line($at[$a], $at[$b], true, $d['card'], $gaps);
                 $width = round(2 + 7 * sqrt($n / $top), 1);
                 $lines .= "<g><path class='bed' d='{$path}' stroke-width='" . ($width + 3) . "'/><path class='money' marker-end='url(#bm-{$which})' d='{$path}' stroke-width='{$width}'/><path class='run' d='{$path}'/><title>" . e($web['nodes'][$a]['name'] . ' to ' . $web['nodes'][$b]['name']) . ': ' . money_formatter($n) . '</title></g>';
             }
