@@ -234,6 +234,7 @@ check(!isset($people($g)[3]) && str_contains($said(3), 'two days') && firm_get($
 $press = array_keys(MCC_FIRMS['press']['posts']);
 $free = array_map('intval', array_column($db->all('SELECT `r`.`userid` FROM `v4_residents` AS `r` WHERE `r`.`state` = 1 AND NOT EXISTS (SELECT 1 FROM `v4_firms` AS `f` WHERE `f`.`owner` = `r`.`userid`) LIMIT 2'), 'userid'));
 foreach ($free as $id) {
+    $db->exec('DELETE FROM `v4_firm_staff` WHERE `userid` = ?', [$id]);  // whatever they did before
     $db->run('INSERT INTO `v4_firm_staff` (`userid`, `firm`, `post`, `wage`, `since`) VALUES (?, ?, ?, 100, ?)', [$id, $c, $press[0], time()]);
 }
 check(resident_firm_places('press')['press'][$c]['posts'][$press[0]] === 2, 'places residents hold are places a player can have');
@@ -241,7 +242,7 @@ $db->exec('UPDATE `users` SET `laston` = ? WHERE `userid` = 4', [time()]);
 $ask(4, $c, $press[0]);
 $step();
 $now = $people($c);
-check(($now[4] ?? '') === $press[0] && count(array_intersect($free, array_keys($now))) <= 1, 'one of them goes when a player asks', $now);
+check(($now[4] ?? '') === $press[0] && count(array_intersect($free, array_keys($now, $press[0], true))) <= 1, 'one of them goes when a player asks', $now);
 check(count(array_filter($now, fn (string $p): bool => $p === $press[0])) <= firm_places('press', 1)[$press[0]], 'and nobody is squeezed in');
 for ($i = 0; $i < 30; $i++) {
     $db->transaction(function () use ($c): void {
