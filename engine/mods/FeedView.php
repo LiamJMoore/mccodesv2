@@ -123,7 +123,7 @@ function feed_ready(int $userid, array $posts, array $staff): array
     if ($ids) {
         // the same two reasons as courier_hush(), asked of these few only
         foreach ($db->all("SELECT `u`.`userid`, `u`.`username` FROM `users` AS `u` WHERE `u`.`fedjail` = 0 AND NOT EXISTS (SELECT 1 FROM `v3_perks` AS `p` WHERE `p`.`userid` = `u`.`userid` AND `p`.`perk` = 'unnamed') AND `u`.`userid` IN (" . implode(',', array_fill(0, count($ids), '?')) . ')', $ids) as $r) {
-            $names[(int)$r['userid']] = resident_plain((string)$r['username']);
+            $names[(int)$r['userid']] = (string)$r['username'];
         }
     }
     $by = array_values(array_unique(array_filter(array_map(fn (array $p): int => (int)$p['userid'], $posts))));
@@ -149,12 +149,15 @@ function feed_words(array $p, array $c): string
     if ((int)$p['userid'] > 0) {
         $html = chat_words((string)$p['text'], (string)$p['tags'], $c['me']);
     } else {
-        $html = (string)preg_replace_callback(MCC_FEED_NAME_TAG, function (array $m) use ($c, $p): string {
+        $said = [];
+        $html = (string)preg_replace_callback(MCC_FEED_NAME_TAG, function (array $m) use ($c, $p, &$said): string {
             $name = $c['names'][(int)$m[1]] ?? null;
             if ($name === null) {
                 return str_starts_with((string)$p['text'], $m[0]) ? 'Somebody' : 'somebody';
             }
-            return "<a href='viewuser.php?u={$m[1]}'>" . e($name) . '</a>';
+            $mark = resident_named($name) && !isset($said[$m[1]]) ? ' <small>(resident)</small>' : '';      // computer-run, said once in a post
+            $said[$m[1]] = true;
+            return "<a href='viewuser.php?u={$m[1]}'>" . e(resident_plain($name)) . "</a>{$mark}";
         }, text_show((string)$p['text']));
     }
     return (string)preg_replace('/(?<![&\w])#([A-Za-z][A-Za-z0-9]{1,23})(?![A-Za-z0-9;])/', "<a class='ew-tag' href='feed.php?tag=$1'>#$1</a>", $html);

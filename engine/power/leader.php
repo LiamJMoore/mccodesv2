@@ -375,4 +375,17 @@ return [
             'The pencil goes back behind the ear, and the ledger goes back on the shelf, within reach. We are not asleep. We should like that to be understood in certain quarters, where a quiet newspaper has been mistaken before now for a deaf one.',
         ],
     ],
+// when there were stories, and too few of any one sort to give a figure for: the rest is taken from whichever theme was the heaviest
+'any' => ['open' => [
+    '{best} There may have been bigger weeks. A city is not run on big weeks alone, and this column has something to say about the ordinary kind.',
+    'Somebody will say that it was a small week. They are generally people to whom nothing happened in it. {best}',
+    '{best} It is one entry in a long ledger, and we have been looking at it for some time, with the lamp turned up.',
+    'The week can be read in these pages, a story at a time. {best} What it comes to when it is all put together is the business of this column.',
+    'Not every week arrives with a drum. {best} That is enough to be going on with, for anybody who wants to think about how the city works.',
+    'The stories of the week are on the other pages, with the names in them. This column is for what is left over when the names have been taken out.',
+    'We do not give a figure this week. Some things are better looked at than counted, and the week had a few of them.',
+    'What happened this week has been told already, by people with better shoes. Our part is to sit down with it, and to ask what sort of city it happens in.',
+    'It would take a longer column to say what everything meant this week. We have a short one, and shall pick out the part that will still be true on Friday.',
+    'The week had its stories, and they had their readers. One thing about them was not said at the time, because it was not news. It is only so.',
+]],
 ];

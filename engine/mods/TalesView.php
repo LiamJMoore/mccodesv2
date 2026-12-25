@@ -9,26 +9,26 @@ const MCC_TALE_SHELVES = [
     'people' => ['People', ['climb', 'retired', 'scandal', 'priced', 'any', 'r_city', 'profile']], 'columns' => ['The columns', ['gossip', 'leader']],
 ];
 
-/** A marked text as HTML: every person, gang and company a way to it, and a resident said to be one where they are first named. $links false for a headline that is a link itself. */
-function tale_html(string $text, array $names, bool $links = true): string
+/** A marked text as HTML: every person, gang and company a way to it, and a resident said to be one where they are first named. $links false for a headline that is a link itself, $mark whether it says so there. */
+function tale_html(string $text, array $names, bool $links = true, ?bool $mark = null): string
 {
     $said = [];
-    return (string)preg_replace_callback('/\[\[([pgf]):(\d+)\]\]/', function (array $m) use ($names, $links, &$said): string {
-        [$name, $resident, $gone] = ($names[$m[1] . $m[2]] ?? ['', false]) + [2 => false];
+    return tale_fill(text_show($text), function (string $k, int $id) use ($names, $links, $mark, &$said): array {
+        [$name, $resident, $gone] = ($names[$k . $id] ?? ['', false]) + [2 => false];
         if ($name === '') {
-            return ['p' => 'somebody whose name is withheld', 'g' => 'a gang', 'f' => 'a company'][$m[1]];
+            return [['p' => 'somebody whose name is withheld', 'g' => 'a gang', 'f' => 'a company'][$k], false, true];
         }
-        $to = ['p' => 'viewuser.php?u=', 'g' => 'gangs.php?action=view&amp;ID=', 'f' => 'firms.php?f='][$m[1]];
-        $mark = $resident && !isset($said[$m[2]]) ? ' <small>(resident)</small>' : '';
-        $said += $resident ? [$m[2] => true] : [];
-        return $links && !$gone ? "<a href='{$to}{$m[2]}'>" . text_show($name) . "</a>{$mark}" : text_show($name);
-    }, text_show($text));
+        $to = ['p' => 'viewuser.php?u=', 'g' => 'gangs.php?action=view&amp;ID=', 'f' => 'firms.php?f='][$k];
+        $tag = ($mark ?? $links) && $resident && !isset($said[$id]) ? ' <small>(resident)</small>' : '';
+        $said += $resident ? [$id => true] : [];
+        return [($links && !$gone ? "<a href='{$to}{$id}'>" . text_show($name) . '</a>' : text_show($name)) . $tag, $tag === '' && str_ends_with($name, '.'), false];
+    });
 }
 
-/** The button to follow somebody, on any page: no query. $on: whether they are followed already, where the page knows. $say: the words on it. */
-function follow_button(string $kind, int $id, bool $on = false, string $say = ''): string
+/** The button to follow somebody, on any page: no query. $on: whether they are followed already, where the page knows. $say: the words on it. $to: the page of stories to be on afterwards. */
+function follow_button(string $kind, int $id, bool $on = false, string $say = '', string $to = 'stories.php?see=mine'): string
 {
-    return talk_form('stories.php', "<button class='btn ghost'>" . ($say !== '' ? e($say) : ($on ? 'Stop following' : 'Follow')) . '</button>', ['do' => $on ? 'unfollow' : 'follow', 'kind' => $kind, 'id' => $id], 'fo');
+    return talk_form($to, "<button class='btn ghost'>" . ($say !== '' ? e($say) : ($on ? 'Stop following' : 'Follow')) . '</button>', ['do' => $on ? 'unfollow' : 'follow', 'kind' => $kind, 'id' => $id], 'fo');
 }
 
 /** Buttons for everybody and everything a story is about. $mine: "p12" and so on, as keys. Nobody follows themselves, or what is gone. */
@@ -36,11 +36,14 @@ function tale_buttons(array $s, array $names, array $mine, int $me): string
 {
     $out = '';
     $left = array_filter(["p{$s['who']}" => (int)($s['who_state'] ?? 1), "p{$s['them']}" => (int)($s['them_state'] ?? 1)], fn (int $state): bool => $state !== 1);
-    foreach (tale_about($s) as $k) {
+    preg_match_all('/\[\[([pgf]:\d+)\]\]/', "{$s['head']} {$s['body']} {$s['watch']}", $m);
+    $in = array_unique(array_map(fn (string $k): string => str_replace(':', '', $k), $m[1]));
+    // a line of the record may be about somebody whom it does not name, and election night is about everybody in it
+    foreach ($s['kind'] === 'night' ? array_slice(array_filter($in, fn (string $k): bool => $k[0] === 'p'), 0, 4) : (str_starts_with((string)$s['kind'], 'r_') ? array_intersect(tale_about($s), $in) : tale_about($s)) as $k) {
         $id = (int)substr($k, 1);
         $name = $names[$k][0] ?? '';
         if ($name !== '' && $k !== "p{$me}" && (isset($mine[$k]) || (empty($names[$k][2]) && !isset($left[$k])))) {
-            $out .= follow_button($k[0], $id, isset($mine[$k]), (isset($mine[$k]) ? 'Stop following ' : 'Follow ') . $name);
+            $out .= follow_button($k[0], $id, isset($mine[$k]), (isset($mine[$k]) ? 'Stop following ' : 'Follow ') . $name, "stories.php?id={$s['id']}");
         }
     }
     return $out !== '' ? "<div class='st-follow'>{$out}</div>" : '';
@@ -124,7 +127,7 @@ function tale_since(int $since, int $most): string
         return '';
     }
     $names = tale_names(array_column($all, 'head'), $all);
-    return "<section class='digest'><h5>The " . (count($all) === 1 ? 'story' : 'stories') . " to catch up on</h5><ul class='news'>" . implode('', array_map(fn (array $s): string => "<li><a href='stories.php?id={$s['id']}'>" . tale_html((string)$s['head'], $names, false) . '</a></li>', $all)) . '</ul></section>';
+    return "<section class='digest'><h5>The " . (count($all) === 1 ? 'story' : 'stories') . " to catch up on</h5><ul class='news'>" . implode('', array_map(fn (array $s): string => "<li><a href='stories.php?id={$s['id']}'>" . tale_html((string)$s['head'], $names, false, true) . '</a></li>', $all)) . '</ul></section>';
 }
 
 /** The home page's card: the one story to have read today, or ''. One query. */

@@ -306,6 +306,11 @@ function mate_a_follow(array $x): array
     return ['say' => $out[0][0], 'go' => [['stories.php?see=mine', 'All of it']], 'list' => array_slice($out, 1), 'then' => ['tale', 'news']];
 }
 
+function mate_a_following(array $x): array
+{
+    return ['say' => 'Press Follow on a profile, on the page of a gang or a company, or under a story. You may have ' . MCC_FOLLOW_MOST . ' at once. To let one go, press Stop beside the name in the list of those you follow. They are not told of either.', 'go' => [['stories.php?see=mine', 'Those you follow'], ['stories.php', 'Find somebody']], 'then' => ['follow', 'tale']];
+}
+
 // ---- the player
 
 function mate_a_me(array $x): array

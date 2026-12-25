@@ -31,5 +31,5 @@
 .st-people span{min-width:0;overflow-wrap:anywhere}.st-people span>small:last-child{display:block;color:var(--mute)}
 .st-page .pager{display:flex;gap:10px;margin:14px 0 24px}
 @media (max-width:1000px){.st-page{grid-template-columns:minmax(0,1fr);gap:26px}.st-page>aside{padding:22px 0 0;border:solid var(--line);border-width:1px 0 0}}
-@media (max-width:900px){.st-tabs{flex-wrap:nowrap;overflow-x:auto;gap:0 20px;scrollbar-width:none}.st-tabs a{flex:none}.st-body{font-size:17px}}
+@media (max-width:900px){.st-tabs{flex-wrap:nowrap;overflow-x:auto;gap:0 20px;scrollbar-width:none;padding-right:44px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 44px),transparent)}.st-tabs a{flex:none}.st-body{font-size:17px}}
 .st-tabs b{margin-left:6px;padding:2px 7px;border-radius:9px;background:var(--acc);color:#17130A;font-size:13px}

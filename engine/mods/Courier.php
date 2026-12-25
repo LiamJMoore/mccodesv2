@@ -509,6 +509,7 @@ function courier_unname(int $userid, bool $out): void
     global $db;
     $out ? $db->exec("INSERT INTO `v3_perks` (`userid`, `perk`, `value`, `bought`) VALUES (?, 'unnamed', '1', ?) ON DUPLICATE KEY UPDATE `value` = '1'", [$userid, time()])
         : $db->exec("DELETE FROM `v3_perks` WHERE `userid` = ? AND `perk` = 'unnamed'", [$userid]);
+    $out ? tale_unname((string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$userid], '')) : null;
     $GLOBALS['mcc_perks_stale'][$userid] = true;
 }
 

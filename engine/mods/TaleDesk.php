@@ -123,7 +123,8 @@ function tdesk_profile(int $ref, int $now, array $used): ?array
     $r = tale_dice("profile{$ref}");
     $had = array_map('intval', array_column($db->all("SELECT `who` FROM `v4_tales` WHERE `kind` = 'profile' AND `at` > ?", [$now - MCC_TALE_PROFILE]), 'who'));
     $new = array_column($db->all("SELECT DISTINCT `a` FROM (SELECT `a` FROM `v4_resident_news` WHERE `big` IN (2, 3) AND `at` > ? AND `kind` = 'rose' ORDER BY `at` DESC LIMIT 200) AS `x`", [$now - MCC_TDESK_CLIMBED]), 'a');
-    $new = array_values(array_diff(array_map('intval', $new), $had, array_map(fn (string $k): int => (int)substr($k, 1), array_keys(array_filter(tale_resting($now), fn (mixed $v, string $k): bool => $k[0] === 'p', ARRAY_FILTER_USE_BOTH)))));
+    array_push($had, ...array_map(fn (string $k): int => $k[0] === 'p' ? (int)substr($k, 1) : 0, array_keys(tale_resting($now))));      // nor whoever is in another story today
+    $new = array_values(array_diff(array_map('intval', $new), $had));
     $id = $new ? $new[$r(0, count($new) - 1)] : 0;
     if ($id === 0) {                                                             // nobody has got anywhere lately: somebody who has within the month. Not anybody of that level, since they come to the city at all levels
         $some = array_map('intval', array_column($db->all("SELECT DISTINCT `a` FROM `v4_resident_news` WHERE `big` IN (2, 3) AND `at` > ? AND `kind` = 'rose' LIMIT 400", [$now - MCC_TALE_PROFILE]), 'a'));
@@ -169,10 +170,10 @@ function tdesk_counts(int $now): array
     $n['hall'] = (int)$db->value('SELECT COALESCE(SUM((`userid` > 0 OR `soul` <> \'\') + (`ousted` > 0)), 0) FROM `v4_hall_terms` WHERE `week` = ?', [turf_week($now)], 0);
     // the record of power knows coups, takeovers and laws that the residents' book does not. Both may have the same founding, so it is the longer list that counts, and never the two together
     $power = ['gang' => 0, 'firm' => 0];
-    foreach ($db->all("SELECT `field`, `kind`, COUNT(*) AS `n` FROM `v4_power_log` WHERE `field` IN ('hall', 'gang', 'firm') AND `at` > ? AND `weight` >= 2 GROUP BY `field`, `kind`", [$now - 7 * 86400]) as $r) {
+    foreach ($db->all("SELECT `field`, `kind`, COUNT(DISTINCT `gang`, `firm`, `at` DIV 60) AS `n` FROM `v4_power_log` WHERE `field` IN ('hall', 'gang', 'firm') AND `at` > ? AND `weight` >= 2 GROUP BY `field`, `kind`", [$now - 7 * 86400]) as $r) {
         if ($r['field'] === 'hall') {
-            $n['hall'] += preg_match('/^law/', $r['kind']) ? (int)$r['n'] : 0;
-        } elseif (preg_match($r['field'] === 'gang' ? '/^(coup|seiz|overthr|depos|found|made$|new$|fold)/' : '/^(open|found|broke|bankrupt|clos|takeover|bought)/', $r['kind'])) {
+            $n['hall'] += in_array($r['kind'], ['law', 'laws'], true) ? (int)$r['n'] : 0;
+        } elseif (in_array($r['kind'], $r['field'] === 'gang' ? ['coup', 'founded', 'folded'] : ['opened', 'founded', 'broke', 'bankrupt', 'closed', 'takeover'], true)) {
             $power[$r['field']] += (int)$r['n'];
         }
     }
@@ -204,10 +205,11 @@ function tdesk_leader(int $ref, int $now, array $used): ?array
     count($week) > 1 ? $week = array_diff_key($week, [$last => 1]) : null;
     arsort($week);
     $counts = $week ? tdesk_counts($now) : [];
-    $week = array_filter($week, fn (string $k): bool => $counts[$k] >= 2, ARRAY_FILTER_USE_KEY);
-    $theme = (string)(array_key_first($week) ?? 'quiet');
+    $many = array_filter($week, fn (string $k): bool => $counts[$k] >= 2, ARRAY_FILTER_USE_KEY);
+    $theme = (string)(array_key_first($many) ?? array_key_first($week) ?? 'quiet');      // quiet is a week without a story, and nothing else
     $n = $counts[$theme] ?? 0;
     $bank = tale_bank('leader')[$theme];
+    $week && !$many ? $bank['open'] = tale_bank('leader')['any']['open'] : null;         // there was something, and no figure worth giving
     $mine = [];
     $f = ['n' => number_format($n)];
     $top = $best[$theme] ?? null;
@@ -222,7 +224,7 @@ function tdesk_leader(int $ref, int $now, array $used): ?array
         return null;
     }
     $about = ($f['best'] ?? '') !== '' && str_contains((string)$open, $f['best']) ? $top : null;      // who may be followed from here
-    $s = tale_item('leader', 'd', $ref, $now, []);
+    $s = tale_item('leader', 'd', $ref, $now, ['line' => $about !== null ? "#{$about['id']}" : '']);      // which story has a sentence in it (tale_drop)
     $s['gangn'] = $theme;
     $s['them'] = 0;
     $s['who'] = (int)($about['who'] ?? 0);

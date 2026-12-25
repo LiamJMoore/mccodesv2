@@ -283,7 +283,8 @@ function feed_news(int $from, int $now, array &$s): array
         if (isset(feed_book('events')[$kind]) && $kind !== 'any') {
             $res = resident_named((string)$r['who_name']) || (int)$r['who'] === 0 ? 14 : 0;
             $add($kind, (int)$r['weight'] - 20 - $res, array_filter(['who' => (int)$r['who'] > 0 ? $p((int)$r['who']) : '', 'them' => (int)$r['them'] > 0 && $r['them_name'] !== null ? $p((int)$r['them']) : '', 'gang' => $r['gang_name'] !== null ? tale_name('g', $r['gang_name']) : $r['gangn'],
-                'firm' => $r['firm_name'] !== null ? tale_name('f', $r['firm_name']) : $r['firmn'], 'city' => (int)$r['city'] > 0 ? city_name((int)$r['city']) : '', 'line' => preg_replace('/\[\[[gf]:\d+\]\]/', '', $r['line']) === $r['line'] ? $r['line'] : ''], fn (string $v): bool => $v !== ''), (int)$r['at'], (int)$r['who']);
+                'firm' => $r['firm_name'] !== null ? tale_name('f', $r['firm_name']) : $r['firmn'], 'city' => (int)$r['city'] > 0 ? city_name((int)$r['city']) : '', 'n' => in_array($r['kind'], ['climb', 'retired'], true) ? $r['line'] : '',
+                'line' => !in_array($r['kind'], ['climb', 'retired'], true) && preg_replace('/\[\[[gf]:\d+\]\]/', '', $r['line']) === $r['line'] ? $r['line'] : ''], fn (string $v): bool => $v !== ''), (int)$r['at'], (int)$r['who']);
         }
     }
 

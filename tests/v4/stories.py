@@ -87,7 +87,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     p.get("/stories.php", {"do": "follow", "kind": "p", "id": who[0], "tk": "x" * 20})
     check(n() == 0, "a link or a form without the token follows nobody")
     b = p.get("/stories.php", {"do": "follow", "kind": "p", "id": who[0], "tk": tk})[2]
-    check(n() == 1 and "You follow them now" in b and "Stop following" in b, "the button does")
+    check(n() == 1 and "You follow " in b and "Back to" in b and "Stop following" in b, "the button does")
     for kind, i in (("p", 2), ("p", 0), ("p", -4), ("q", 3), ("g", 999999), ("f", 999999), ("p", "1 OR 1")):
         p.get("/stories.php", {"do": "follow", "kind": kind, "id": i, "tk": tk})
     check(n() <= 2 and int(one("SELECT COUNT(*) FROM v4_follow WHERE target IN (0, 2, 999999)")) == 0, "oneself, nobody and what is not there cannot be followed", sql("SELECT kind, target FROM v4_follow"))

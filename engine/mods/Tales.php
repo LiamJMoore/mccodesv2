@@ -37,6 +37,10 @@ const MCC_TALE_KINDS = [
     'r_hall' => ['City Hall', 56, 'hall'], 'r_gang' => ['Gangland', 58, 'gang'], 'r_firm' => ['Business', 54, 'firm'], 'r_city' => ['The city', 50, 'people'],
     'profile' => ['A profile', 60, 'people'], 'gossip' => ['The Lace Curtain', 40, 'desk'], 'leader' => ['Leading article', 40, 'desk'],
 ];
+/** Words of the record of power that are told as a story of their own kind, when the tables bear them out... */
+const MCC_TALE_WORDS = ['coup' => 'coup', 'founded' => 'founded', 'takeover' => 'takeover', 'broke' => 'broke', 'bankrupt' => 'broke'];
+/** ...and those of the Hall that are not told from there, because the Hall's terms have them. */
+const MCC_TALE_HALL = ['won', 'win', 'elected', 'election', 'ousted', 'night', 'don'];
 /** What the paper writes for itself, and not from one row of a book. */
 const MCC_TALE_DESK = ['profile', 'gossip', 'leader'];
 
@@ -70,7 +74,7 @@ function tale_say(array $lines, array $f, Closure $r, array &$used, array &$mine
     foreach ($f as $k => $v) {
         $fill['{' . $k . '}'] = (string)$v;
     }
-    return (string)preg_replace('/\.\.(?!\.)/', '.', ucfirst(strtr($line, $fill)));
+    return (string)preg_replace(['/\.\.(?!\.)/', '/([!?]["\']?|\.["\'])\.(?!\.)/'], ['.', '$1'], ucfirst(strtr($line, $fill)));      // a line of the record may bring its own end
 }
 
 function tale_piece(string $line): string
@@ -156,9 +160,9 @@ function tale_from_book(array $n): ?array
             $line = (string)preg_replace(['/^and (\[\[p:\d+\]\]) have a feud on\. (\d+) fights so far, and it stands at (\d+ to \d+)$/', '/ for the third time running\. It stands at (\d+ to \d+)$/'], ['has a feud on with $1, $2 fights old, and it stands at $3', ' for the third time running, which makes it $1'], $line);
             return $b > 0 && !str_contains($line, '.') ? $tell(str_starts_with($line, 'has settled') ? 'settled' : 'feud', ['line' => $line]) : null;
         case 'rose':
-            return preg_match('/level (\d+)$/', $text, $m) ? $tell('climb', ['n' => $m[1]], ['more' => intdiv((int)$m[1], 4) + ((int)$n['big'] >= 3 ? 6 : 0)]) : null;
+            return preg_match('/level (\d+)$/', $text, $m) ? $tell('climb', ['n' => $m[1], 'line' => $m[1]], ['more' => intdiv((int)$m[1], 4) + ((int)$n['big'] >= 3 ? 6 : 0)]) : null;
         case 'gone':
-            return preg_match('/at level (\d+), ([\d,]+) days? /', $text, $m) ? $tell('retired', ['n' => $m[1], 'days' => $m[2]]) : null;
+            return preg_match('/at level (\d+), ([\d,]+) days? /', $text, $m) ? $tell('retired', ['n' => $m[1], 'line' => $m[1], 'days' => $m[2]]) : null;
         case 'hot':
         case 'jail':
             $line = (string)preg_replace('/^is in a cell for (\d+) minutes\b.*$/', 'has been put in a cell for $1 minutes', $line);
@@ -197,22 +201,28 @@ function tale_read(int $now): array
 
 /**
  * A line of the record of power (v4_power_log, with `who_name`, `other_name`, `gang_name`, `firm_name`) as a sentence with marks for whom it names, and no full stop at its end.
- * A line that does not name whoever did it is put after their name. '' when it is about somebody and has room for neither.
+ * A line that begins in the middle and does not name whoever did it is put after their name; '' when they are gone and there is no name to put.
  */
 function tale_record(array $n): string
 {
     $line = rtrim(courier_plain((string)$n['line']), '. ');
     $mark = [];
-    foreach ([['p', 'who', 'who_name'], ['p', 'other', 'other_name'], ['g', 'gang', 'gang_name'], ['f', 'firm', 'firm_name']] as [$k, $id, $name]) {
-        $say = (int)$n[$id] > 0 && $n[$name] !== null ? tale_name($k, (string)$n[$name]) : '';
-        $say !== '' ? $mark += [$say => "[[{$k}:{$n[$id]}]]"] : null;
+    $of = [['p', 'who', 'who_name'], ['p', 'other', 'other_name'], ['g', 'gang', 'gang_name'], ['f', 'firm', 'firm_name']];
+    foreach ([false, true] as $short) {                                          // names as they are stored before the short ones: a player may be called what a resident is, but for the word after it
+        foreach ($of as [$k, $id, $name]) {
+            $say = (int)$n[$id] <= 0 || $n[$name] === null ? '' : ($short || $k === 'g' ? tale_name($k, (string)$n[$name]) : courier_plain((string)$n[$name]));
+            $say !== '' ? $mark += [$say => "[[{$k}:{$n[$id]}]]"] : null;
+        }
     }
     if ($mark) {                                                                 // all of them in one go, the longest first: a gang called 39 is not to be found in the mark of whoever has that number
         $all = array_map(strval(...), array_keys($mark));
         usort($all, fn (string $a, string $b): int => strlen($b) <=> strlen($a));
-        $line = (string)preg_replace_callback('/(?<![A-Za-z0-9_])(' . implode('|', array_map(fn (string $s): string => preg_quote($s, '/'), $all)) . ')(?: \(resident\))?(?![A-Za-z0-9_])/', fn (array $m): string => $mark[$m[1]], $line);
+        $line = (string)preg_replace_callback('/(?<![A-Za-z0-9_])(' . implode('|', array_map(fn (string $s): string => preg_quote($s, '/'), $all)) . ')(?![A-Za-z0-9_])/', fn (array $m): string => $mark[$m[1]], $line);
     }
-    if ((int)$n['who'] > 0 && $n['who_name'] !== null && preg_match('/^[a-z]/', $line)) {
+    if ((int)$n['who'] > 0 && preg_match('/^[a-z]/', $line) && !str_contains($line, "[[p:{$n['who']}]]")) {
+        if ($n['who_name'] === null) {
+            return '';
+        }
         $line = "[[p:{$n['who']}]] {$line}";
     }
     return ucfirst($line);
@@ -231,6 +241,9 @@ function tale_records(string $where, array $args, string $end): array
  * What the record of power has (ResidentSway.php). Anybody may write there, in a word of their own, so a word is believed only as far as the tables bear it out: a coup is told as one
  * when whoever is said to have made it sits at the head of the gang now. Everything else is told with the record's own line, and nothing added to it. Who was elected and who was
  * thrown out is read from the Hall's terms (tale_hall), and not here as well. One query.
+ *
+ * The words are whole words, MCC_TALE_WORDS and MCC_TALE_HALL. A coup that failed is to be put down as anything else (coup_failed), and is told as it was written.
+ * A row has room for two people; a resident who is a third in the line has to have (resident) after the name there.
  */
 function tale_from_power(int $from, int $now, ?array $hush = null): array
 {
@@ -239,19 +252,21 @@ function tale_from_power(int $from, int $now, ?array $hush = null): array
     foreach (tale_records("`n`.`weight` >= 2 AND `n`.`at` > ? AND `n`.`at` <= ? AND NOT EXISTS (SELECT 1 FROM `v4_tales` AS `s` WHERE `s`.`src` = 'l' AND `s`.`ref` = `n`.`id`)", [$from, $now], 'ORDER BY `n`.`weight` DESC, `n`.`at` DESC LIMIT 100') as $n) {
         [$who, $them, $gang, $firm, $city] = [(int)$n['who'], (int)$n['other'], (int)$n['gang'], (int)$n['firm'], (int)$n['city']];
         $word = strtolower((string)$n['kind']);
-        if (($n['field'] === 'hall' && preg_match('/^(won|win|elect|oust|night|don$)/', $word)) || $said((string)$n['line']) || ($who > 0 && $n['who_name'] === null)) {
+        if (($n['field'] === 'hall' && in_array($word, MCC_TALE_HALL, true)) || $said((string)$n['line']) || ($who > 0 && $n['who_name'] === null)) {
             continue;
         }
         $runs = $gang > 0 && $who > 0 && (int)$n['gang_head'] === $who;
         $owns = $firm > 0 && $who > 0 && (int)$n['firm_owner'] === $who && $n['firm_state'] !== 'closed';
+        $tell = preg_match('/\b(?:fail|put down|fought off|survived|tried|attempt|bid)/i', (string)$n['line']) ? '' : (MCC_TALE_WORDS[$word] ?? '');
         $kind = match (true) {
-            $runs && $them > 0 && $them !== $who && (bool)preg_match('/^(coup|seiz|overthr|depos)/', $word) => 'coup',
-            $runs && (bool)preg_match('/^(found|made$|new$)/', $word) => 'founded',
-            $owns && $them > 0 && $them !== $who && (bool)preg_match('/^(takeover|bought)/', $word) => 'takeover',
-            $firm > 0 && $who > 0 && $n['firm_state'] === 'closed' && (bool)preg_match('/^(broke|bankrupt|closed)/', $word) => 'broke',
+            $tell === 'coup' && $runs && $them > 0 && $them !== $who, $tell === 'founded' && $runs, $tell === 'takeover' && $owns && $them > 0 && $them !== $who,
+            $tell === 'broke' && $firm > 0 && $who > 0 && $n['firm_state'] === 'closed' && (int)$n['firm_owner'] === $who => $tell,
             default => 'r_' . (isset(MCC_POWER_FIELDS[$n['field']]) ? $n['field'] : 'city'),
         };
         $line = tale_record($n);
+        if ($line === '') {
+            continue;
+        }
         $f = ['who' => $who > 0 ? "[[p:{$who}]]" : '', 'them' => $them > 0 && $n['other_name'] !== null ? "[[p:{$them}]]" : '', 'gang' => $n['gang_name'] !== null ? "[[g:{$gang}]]" : '', 'firm' => $n['firm_name'] !== null ? "[[f:{$firm}]]" : '', 'city' => $city > 0 ? city_name($city) : '', 'line' => $line];
         $out[] = tale_item($kind, 'l', (int)$n['id'], (int)$n['at'], $f, ['who' => $who, 'them' => $n['other_name'] !== null ? $them : 0, 'gang' => $gang, 'firm' => $firm, 'city' => $city, 'more' => (int)$n['weight'] >= 3 ? 26 : 0,
             'gangn' => $n['gang_name'] === null ? '' : tale_name('g', (string)$n['gang_name']), 'firmn' => $n['firm_name'] === null ? '' : tale_name('f', (string)$n['firm_name'])]);
@@ -259,10 +274,10 @@ function tale_from_power(int $from, int $now, ?array $hush = null): array
     return $out;
 }
 
-/** Whether a story has to wait because somebody in it was in another lately. Big news does not wait for small, unless it is the same kind of news, or is only known from the record's own line. Whoever is thrown out of office does not wait at all: that they were elected is not to stand alone. */
+/** Whether a story has to wait because somebody in it was in another lately. Big news does not wait for small, unless it is the same kind of news, or is only known from the record's own line. Whoever is thrown out of office does not wait at all: that they were elected is not to stand alone. Nor does a company that has shut before the day in its notice. */
 function tale_waits(array $s, array $rest): bool
 {
-    if ($s['kind'] === 'ousted') {
+    if ($s['kind'] === 'ousted' || ($s['kind'] === 'broke' && isset($rest["p{$s['who']}"]['notice']))) {
         return false;
     }
     foreach (tale_about($s) as $k) {
@@ -349,14 +364,15 @@ function tale_hall(int $now, ?array $hush = null): array
     $week = turf_week($now);
     $ref = tale_week($now) * 1000;
     $past = strtotime('monday this week', $now) - 43200;                         // last week, for whoever was thrown out in its last hours
-    $out = $won = [];
+    $out = $won = $sits = [];
     $fresh = tale_monday($now) > $now - 86400;
     foreach ($db->all('SELECT `t`.*, `c`.`cityname` FROM `v4_hall_terms` AS `t` INNER JOIN `cities` AS `c` ON `c`.`cityid` = `t`.`city` WHERE (`t`.`week` = ? OR (`t`.`week` = ? AND `t`.`ousted` > ?)) AND (`t`.`userid` > 0 OR `t`.`soul` <> \'\') ORDER BY `t`.`week` DESC, `t`.`city` LIMIT 120', [$week, turf_week($past), $now - MCC_TALE_BACK]) as $t) {
         $of = $t['week'] === $week ? $ref : tale_week($past) * 1000;
         $id = (int)$t['userid'];
         $city = (int)$t['city'];
         $f = ['who' => "[[p:{$id}]]", 'city' => courier_plain((string)$t['cityname'])];
-        if ($id > 0 && (int)$t['ousted'] > $now - MCC_TALE_BACK && $city < 500) {
+        $of === $ref ? $sits[$city] = $id : null;
+        if ($id > 0 && (int)$t['ousted'] > $now - MCC_TALE_BACK && $city < 500 && ($of === $ref || ($sits[$city] ?? 0) !== $id)) {
             $out[] = tale_item('ousted', 'h', $of + 500 + $city, (int)$t['ousted'], $f, ['who' => $id, 'city' => $city]);
         }
         if ($fresh && $of === $ref && (int)$t['ousted'] === 0) {
@@ -494,15 +510,40 @@ function tale_tidy(int $now): void
     $db->exec('DELETE FROM `v4_tale_used` WHERE `at` < ? LIMIT 500', [$now - MCC_TALE_AGAIN - 86400]);
 }
 
-/** Staff take a story away, from here and out of the papers that printed it. */
+/** Staff take a story away, from here and out of the papers that printed it, and a leading article that has a sentence of it goes with it. */
 function tale_drop(int $id): bool
 {
     global $db;
+    foreach ($db->all("SELECT `id` FROM `v4_tales` WHERE `kind` = 'leader' AND `line` = ?", ["#{$id}"]) as $l) {
+        tale_drop((int)$l['id']);
+    }
     $at = (int)$db->value('SELECT `at` FROM `v4_tales` WHERE `id` = ?', [$id], 0);
     if ($at > 0) {
         courier_untell("stories.php?id={$id}", date('Y-m-d', $at), date('Y-m-d', $at + 3 * 86400));
     }
     return $db->exec("UPDATE `v4_tales` SET `kind` = 'gone', `head` = '', `body` = '', `watch` = '', `who` = 0, `them` = 0, `gang` = 0, `firm` = 0, `gangn` = '', `firmn` = '' WHERE `id` = ? AND `kind` <> 'gone'", [$id]) === 1;      // the row stays, so that it is not told again
+}
+
+/** Somebody is not to be named any more: stories go that have the name in plain letters, as a line of the record has that of a third. Those with a mark for them look after themselves. */
+function tale_unname(string $name): void
+{
+    global $db;
+    $said = courier_hushed([$name]);
+    foreach ($name === '' ? [] : $db->all("SELECT `id`, `head`, `body`, `watch` FROM `v4_tales` WHERE `src` = 'l' AND `kind` <> 'gone' AND `line` LIKE ?", ['%' . addcslashes($name, '%_\\') . '%']) as $s) {
+        $said("{$s['head']} {$s['body']} {$s['watch']}") ? tale_drop((int)$s['id']) : null;
+    }
+}
+
+/**
+ * A marked text with something put for every mark: $put(kind, number) gives [what is put, whether it ends with a full stop, whether it stands in for a name]. What stands in for a name
+ * has a capital where a sentence begins, and a name with a full stop at its end takes the sentence's own for it.
+ */
+function tale_fill(string $text, Closure $put): string
+{
+    return (string)preg_replace_callback('/(^|[.!?]\s+|\n)?\[\[([pgf]):(\d+)\]\](\.?)/', function (array $m) use ($put): string {
+        [$say, $dot, $some] = $put($m[2], (int)$m[3]);
+        return $m[1] . ($some && $m[1] !== null ? ucfirst($say) : $say) . ($dot ? '' : $m[4]);
+    }, $text, -1, $n, PREG_UNMATCHED_AS_NULL);
 }
 
 /* ---- reading ---- */
@@ -586,7 +627,10 @@ function tale_print(int $from, int $to, array &$people): array
     $names = tale_names(array_merge([], ...array_map(fn (array $s): array => [$s['head'], $s['body'], $s['watch']], $all)), $all);
     $out = ['news' => [], 'columns' => []];
     foreach ($all as $s) {
-        $put = fn (string $t): string => (string)preg_replace_callback('/\[\[([gf]):(\d+)\]\]/', fn (array $m): string => ($names[$m[1] . $m[2]][0] ?? '') ?: ($m[1] === 'g' ? 'a gang' : 'a company'), $t);
+        $put = fn (string $t): string => tale_fill($t, function (string $k, int $id) use ($names): array {
+            $name = $k === 'p' ? "[[p:{$id}]]" : (string)($names[$k . $id][0] ?? '');
+            return [$name !== '' ? $name : ($k === 'g' ? 'a gang' : 'a company'), str_ends_with($name, '.'), $name === ''];
+        });
         $p = array_map($put, explode("\n", (string)$s['body']));
         foreach (courier_names_in([$s['head'], $s['body'], $s['watch']]) as $id) {
             $people[$id] = $names["p{$id}"] ?? ['', false];
@@ -607,10 +651,11 @@ function tale_name(string $kind, string $name): string
 /** A stored text as plain words. $mark: say of residents that they are. */
 function tale_plain(string $text, array $names, bool $mark = false): string
 {
-    return (string)preg_replace_callback('/\[\[([pgf]):(\d+)\]\]/', function (array $m) use ($names, $mark): string {
-        [$name, $resident] = $names[$m[1] . $m[2]] ?? ['', false];
-        return $name === '' ? ['p' => 'somebody', 'g' => 'a gang', 'f' => 'a company'][$m[1]] : $name . ($mark && $resident ? ' (resident)' : '');
-    }, $text);
+    return tale_fill($text, function (string $k, int $id) use ($names, $mark): array {
+        [$name, $resident] = $names[$k . $id] ?? ['', false];
+        $say = $name . ($mark && $resident ? ' (resident)' : '');
+        return $name === '' ? [['p' => 'somebody', 'g' => 'a gang', 'f' => 'a company'][$k], false, true] : [$say, str_ends_with($say, '.'), false];
+    });
 }
 
 resident_house_step('tales', MCC_TALE_EVERY, function (array &$m): void {

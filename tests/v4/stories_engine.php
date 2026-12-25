@@ -275,8 +275,8 @@ if ($firm > 0) {
     tale_step(time());
     $s = $told()[0] ?? [];
     check(($s['kind'] ?? '') === 'notice' && (int)$s['firm'] === $firm && !str_contains($s['head'] . $s['body'], 'landlord'), 'notice is given, and the company can still be followed', $s);
-    resident_firm_shut($firm);
-    $db->exec("UPDATE `v4_tales` SET `at` = `at` - 3 * 86400");
+    resident_firm_shut($firm);                                                   // before the day in the notice, and not an hour later
+    $db->exec('UPDATE `v4_tales` SET `at` = `at` - 5');
     tale_step(time());
     $s = array_column($told(), null, 'kind')['broke'] ?? [];
     $tell = tale_list('1 = 1', [], 1)[0];
@@ -292,6 +292,7 @@ $step = function (int $now) use (&$m): void {                              // th
     follow_step($m, $now);
     follow_step($m, $now);
 };
+$news('jail', $ids[1], 'is in a cell for 5 minutes', 0, 1, 0, $now - 900);           // so that the book is not empty, and is read from its end
 $step($now - 300);
 check(follow_on(2, 'p', $ids[1]) === null && follow_on(2, 'p', $ids[1]) !== null && follow_on(2, 'p', 2) !== null && follow_on(2, 'p', 999999) !== null && follow_on(2, 'x', 1) !== null && follow_on(2, 'g', 0) !== null, 'somebody can be followed once, and not oneself, nobody or nothing');
 courier_unname(4, true);
@@ -425,12 +426,12 @@ $jail = function (int $at) use ($news, $ids): void {
     }
 };
 $bell = fn (): array => array_column($db->all('SELECT `evTEXT` FROM `events` WHERE `evUSER` = 3 ORDER BY `evID`'), 'evTEXT');
-follow_quiet(3, true);
+follow_quiet(3, true, $t);
 $jail($t + 110);
 for ($i = 0; $i < 4; $i++) {
     $step($t + 120 + $i);
 }
-follow_quiet(3, false);
+follow_quiet(3, false, $t + 125);
 $step($t + 130);
 check($bell() === [], 'what happened while the bell was off is not rung for afterwards', $bell());
 $t += 90000;
@@ -451,7 +452,7 @@ foreach ($all as $id) {                                                    // th
 $in = implode(',', $all);
 $db->exec("UPDATE `users` SET `user_level` = 1, `laston` = {$t} WHERE `userid` IN ({$in})");
 $rang = 0;
-for ($i = 0; $i < 4; $i++) {
+for ($i = 0; $i < 5; $i++) {
     $rang += $x = follow_ring($t + 100 + $i);
     $x > MCC_FOLLOW_RINGS ? $rang = -99 : null;
 }
@@ -473,6 +474,156 @@ $l = follow_lines(6, 10);
 check(count($l) === 1 && follow_say($l[0]) === "[[p:{$ids[12]}]] founded The Twice Told.", 'what two books have is told once', $l);
 follow_forget(2);
 check($one('SELECT COUNT(*) FROM `v4_follow` WHERE `userid` = 2') + $one('SELECT COUNT(*) FROM `v4_follow_me` WHERE `userid` = 2') === 0, 'an account that goes takes it along');
+
+// ---- the record of power, in words that nobody has agreed on
+$clean();
+$db->exec('DELETE FROM `v4_hall_terms`');
+$put = function (string $field, string $kind, string $line, array $more = []) use ($db): array {
+    $db->exec('DELETE FROM `v4_tales`');
+    $db->exec('DELETE FROM `v4_tale_used`');
+    $db->exec('DELETE FROM `v4_power_log`');
+    power_note($field, $kind, $line, $more + ['weight' => 3]);
+    $told = tale_step(time());
+    return $told ? $db->row('SELECT * FROM `v4_tales` WHERE `id` = ?', [$told[0]]) : [];
+};
+$full = fn (int $i): string => (string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$ids[$i]]);
+$lot = (int)$db->insert('gangs', ['gangNAME' => 'The Lot', 'gangDESC' => '', 'gangRESPECT' => 100, 'gangPRESIDENT' => $ids[1], 'gangVICEPRES' => $ids[1], 'gangCAPACITY' => 5]);
+$of = ['who' => $ids[1], 'other' => $ids[2], 'gang' => $lot];
+$s = $put('gang', 'coup', "{$name(1)} has taken the chair of The Lot from {$name(2)}", $of);
+check(($s['kind'] ?? '') === 'coup', 'a coup is a coup', $s);
+foreach ([['coup_failed', "{$name(1)} saw off {$name(2)} at The Lot"], ['coup', "{$name(1)} put down a coup by {$name(2)} at The Lot"], ['seized', "{$name(1)} seized a warehouse from {$name(2)}"], ['foundout', "{$name(1)} was found out: the till of The Lot was short"]] as [$kind, $line]) {
+    $s = $put('gang', $kind, $line, $of);
+    check(($s['kind'] ?? '') === 'r_gang' && str_contains($s['body'], explode(' ', strtr($line, [$name(1) . ' ' => '']))[0]), "and what is not is told as it was written: {$kind}", $s);
+}
+$db->exec("INSERT INTO `v4_firms` (`name`, `owner`, `kind`, `state`) VALUES ('Bodkin Bakery', ?, 'pub', 'closed')", [$ids[3]]);
+$shop = (int)$db->value('SELECT MAX(`id`) FROM `v4_firms`');
+$s = $put('firm', 'broke', "{$name(1)} had Bodkin Bakery closed for unpaid tax", ['who' => $ids[1], 'other' => $ids[3], 'firm' => $shop]);
+check(($s['kind'] ?? '') === 'r_firm', 'whoever called in the debts is not the bankrupt', $s);
+check(($put('hall', 'elect_fraud', "{$name(1)} is accused of buying 200 votes", ['who' => $ids[1]])['kind'] ?? '') === 'r_hall' && $put('hall', 'elected', "{$name(1)} is Don", ['who' => $ids[1]]) === [], 'the Hall has only its own words to itself');
+$row = fn (string $line, array $more = []): array => $more + ['line' => $line, 'who' => $ids[1], 'who_name' => $full(1), 'other' => $ids[2], 'other_name' => $full(2), 'gang' => 0, 'gang_name' => null, 'firm' => 0, 'firm_name' => null];
+check(tale_record($row("the vote went to {$name(1)}")) === "The vote went to [[p:{$ids[1]}]]" && tale_record($row('has gone fishing')) === "[[p:{$ids[1]}]] has gone fishing" && tale_record($row('has gone fishing', ['who_name' => null])) === '', 'a name is put before a line that needs one, and before no other');
+check(tale_record($row("Eli Fettle has taken a chair from Eli Fettle (resident)", ['who' => 3, 'who_name' => 'Eli Fettle', 'other_name' => 'Eli Fettle (resident)'])) === "[[p:3]] has taken a chair from [[p:{$ids[2]}]]" && tale_record($row("Eli Fettle has taken a chair from Eli Fettle (resident)", ['who' => $ids[2], 'who_name' => 'Eli Fettle (resident)', 'other' => 3, 'other_name' => 'Eli Fettle'])) === "[[p:3]] has taken a chair from [[p:{$ids[2]}]]", 'a player and a resident of one name are two');
+$used = $mine = [];
+check(tale_say(['It is said: {line}.'], ['line' => 'Who took it?'], tale_dice('x'), $used, $mine) === 'It is said: Who took it?', 'one mark at the end of a sentence is enough');
+check(tale_plain("[[p:1]] won. [[p:1]] lost, and [[p:1]] of [[f:9]].", ['p1' => ['', false], 'f9' => ['Pelt and Co.', false]]) === 'Somebody won. Somebody lost, and somebody of Pelt and Co.' && tale_html('It is [[p:1]].', ['p1' => ['Ada', true]], false, true) === 'It is Ada <small>(resident)</small>.', 'nor does a sentence begin small because a name is withheld');
+// a third person has only their name
+courier_unname(4, false);
+$third = (string)$db->value('SELECT `username` FROM `users` WHERE `userid` = 4');
+follow_on(6, 'p', $ids[1]);
+$s = $put('gang', 'party', "{$name(1)}, {$name(2)} and {$third} were seen on the roof", ['who' => $ids[1], 'other' => $ids[2]]);
+check(str_contains($s['body'] ?? '', $third), 'somebody is named third', $s);
+courier_unname(4, true);
+check(tale_list('`s`.`id` = ?', [(int)$s['id']], 1) === [], 'and the story goes when they ask not to be');
+courier_unname(4, false);
+$db->exec('DELETE FROM `v4_follow`');
+// a petition late on a Sunday, and the count at midnight
+$clean();
+$mon = tale_monday($now);
+foreach ([[turf_week($mon - 43200), $mon - 600], [turf_week($now), 0]] as [$w, $out]) {
+    $db->exec('INSERT INTO `v4_hall_terms` (`week`, `city`, `userid`, `soul`, `votes`, `turnout`, `score`, `outof`, `ousted`) VALUES (?, 1, 2, \'\', 3, 4, 9, 12, ?)', [$w, $out]);
+}
+check(array_column(tale_hall($mon + 300), 'kind') === ['elected'], 'whoever is Don again by Monday is not said to be out');
+$db->exec('DELETE FROM `v4_hall_terms`');
+// one story on its own is not a quiet week, and a leader goes with the story that it quotes
+$news('price', $ids[1], "has put \$9,000 on {$name(2)}", $ids[2], 3);
+tale_step($now);
+$s = tdesk_leader(300000002, $now, []);
+check($s !== null && !in_array($s['told']['head'], tale_bank('leader')['quiet']['h'], true) && !preg_match('/\{|\b0\b/', implode(' ', $s['told']['body'])), 'a week with a story in it is not called quiet', $s['told'] ?? null);
+check(in_array(tdesk_leader(300000003, $now + 30 * 86400, [])['told']['head'] ?? '', tale_bank('leader')['quiet']['h'], true), 'and one without is');
+$used = [];
+$first = (int)$db->value('SELECT `id` FROM `v4_tales` LIMIT 1');
+$s['f']['line'] = "#{$first}";
+$lead = tale_tell($s, $now, $used);
+tale_drop($first);
+check($lead > 0 && $db->value('SELECT `kind` FROM `v4_tales` WHERE `id` = ?', [$lead]) === 'gone', 'a leader goes with the story that it quotes');
+
+// ---- the bell and the page, tried harder
+$clean();
+$m = [];
+$news('jail', $ids[1], 'is in a cell for 5 minutes', 0, 1, 0, $now - 900);
+$t = $now + 300000;
+$step($t);
+follow_on(3, 'p', $ids[1]);
+follow_on(3, 'g', $lot);
+$db->exec('UPDATE `v4_follow` SET `since` = ?', [$t]);
+for ($i = 1; $i <= 8; $i++) {
+    $news('jail', $ids[1], "is in a cell for {$i} minutes", 0, 2, $lot, $t + 10);
+}
+$news('gone', $ids[1], 'has hung up their coat at level 80, 45 days after getting off the train, and will not be back', 0, 3, 0, $t + 11);
+$step($t + 20);
+$db->exec('DELETE FROM `gangs` WHERE `gangID` = ?', [$lot]);
+$step($t + 30);
+$step($t + 40);
+$a = implode("\n", array_column(follow_lines(3, 40), 'text'));
+check(str_contains($a, 'hung up') && str_contains($a, 'no more') && !str_contains($a, 'for 7 minutes'), 'however much there was in a day, the end is told', $a);
+$firm = resident_firm_open();
+if ($firm > 0) {
+    $boss = (int)$db->value('SELECT `owner` FROM `v4_firms` WHERE `id` = ?', [$firm]);
+    $db->exec('UPDATE `v4_resident_news` SET `at` = ? WHERE `at` > ?', [$t + 45, $t + 45]);
+    follow_on(3, 'f', $firm);
+    $db->exec('UPDATE `v4_follow` SET `since` = ?', [$t]);
+    $step($t + 50);
+    $db->transaction(function () use ($firm): void {
+        $f = firm_get($firm, true);
+        resident_firm_down($f, ', and leaving the trade to others');
+        firm_save($f);
+    });
+    $db->exec('UPDATE `v4_resident_news` SET `at` = ? WHERE `text` LIKE \'is closing%\'', [$t + 55]);
+    $step($t + 60);
+    $a = implode("\n", array_column(array_filter(follow_lines(3, 40), fn (array $l): bool => $l['kind'] === 'f'), 'text'));
+    check(str_contains($a, 'is closing'), 'whoever follows a company of residents hears that it is closing', $a);
+} else {
+    check(false, 'a company of residents could be opened again');
+}
+// two rows for one coup, a fountain in between, and a chair that changes hands twice
+$db->exec('DELETE FROM `v4_follow_log`');
+$db->exec('DELETE FROM `v4_follow`');
+$lot = (int)$db->insert('gangs', ['gangNAME' => 'The Lot', 'gangDESC' => '', 'gangRESPECT' => 100, 'gangPRESIDENT' => $ids[6], 'gangVICEPRES' => $ids[6], 'gangCAPACITY' => 5]);
+follow_on(3, 'g', $lot);
+follow_on(3, 'p', $ids[7]);
+$t += 1000;
+$db->exec('UPDATE `v4_follow` SET `since` = ?', [$t]);
+$note = function (string $kind, string $line, int $at, array $more) use ($db): void {
+    power_note('gang', $kind, $line, $more + ['weight' => 2]);
+    $db->exec('UPDATE `v4_power_log` SET `at` = ? ORDER BY `id` DESC LIMIT 1', [$at]);
+};
+$note('coup', "{$name(7)} took The Lot from {$name(6)}", $t + 1, ['who' => $ids[7], 'other' => $ids[6], 'gang' => $lot]);
+$note('ousted', "{$name(6)} was thrown out of The Lot by {$name(7)}", $t + 1, ['who' => $ids[6], 'other' => $ids[7], 'gang' => $lot]);
+$news('jail', $ids[7], 'is in a cell for 9 minutes', 0, 2, 0, $t + 2);
+$db->exec('UPDATE `gangs` SET `gangPRESIDENT` = ? WHERE `gangID` = ?', [$ids[7], $lot]);
+$step($t + 10);
+$step($t + 20);
+$a = array_column(follow_lines(3, 40), 'text');
+check(count($a) === 2 && str_contains(implode($a), 'took The Lot') && str_contains(implode($a), '9 minutes'), 'one coup is one line, and does not swallow what else there was', $a);
+$db->exec('UPDATE `gangs` SET `gangPRESIDENT` = ? WHERE `gangID` = ?', [$ids[6], $lot]);
+$step($t + 30);
+$step($t + 40);
+$a = array_column(follow_lines(3, 40), 'text');
+check(count($a) === 3 && str_contains($a[0], "[[p:{$ids[6]}]] at the head"), 'and when the chair goes back, that is told', $a);
+$db->exec('DELETE FROM `gangs` WHERE `gangID` = ?', [$lot]);
+$l = follow_lines(3, 40);
+check(str_contains(tale_plain(implode(' ', array_map(follow_say(...), $l)), follow_names($l)), 'took The Lot'), 'a gang keeps its name in what was told of it');
+// a page with something withheld on it is a page all the same
+$db->exec('DELETE FROM `v4_follow_log`');
+for ($i = 1; $i <= MCC_FOLLOW_PAGE + 5; $i++) {
+    $db->exec("INSERT INTO `v4_follow_log` (`kind`, `target`, `src`, `ref`, `at`, `who`, `text`) VALUES ('p', ?, 'w', ?, ?, 0, ?)", [$ids[7], $i, $t + $i, $i === 20 ? "mugged {$third} for \$5" : "did thing {$i}"]);
+}
+courier_unname(4, true);
+$one1 = follow_lines(3, MCC_FOLLOW_PAGE, 0, 1, null, $more1, $kept);
+$two2 = follow_lines(3, MCC_FOLLOW_PAGE, 0, 2, null, $more2);
+check(count($one1) === MCC_FOLLOW_PAGE - 1 && $kept === 1 && $more1 && count($two2) === 5 && !$more2, 'one line withheld does not hide the pages after it', [count($one1), $kept, $more1, count($two2), $more2]);
+$db->exec('UPDATE `v4_follow_me` SET `rung` = 0, `told` = 0, `loud` = 0 WHERE `userid` = 3');
+$db->exec('UPDATE `users` SET `laston` = ? WHERE `userid` = 3', [$t]);
+$db->exec('DELETE FROM `events` WHERE `evUSER` = 3');
+$db->exec("DELETE FROM `v4_follow_log` WHERE `ref` NOT IN (19, 20)");
+follow_ring($t + 100);
+check(count($bell()) === 1 && !str_contains($bell()[0], 'more thing') && !str_contains($bell()[0], $third), 'nor is it counted when the bell is rung', $bell());
+follow_on(3, 'p', $ids[8]);
+$db->exec("INSERT INTO `v3_perks` (`userid`, `perk`, `value`, `bought`) VALUES (?, 'unnamed', '1', 0)", [$ids[8]]);
+check(follow_unnamed(3) === 1 && $one('SELECT COUNT(*) FROM `v4_follow` WHERE `userid` = 3') === 2, 'whoever cannot be told of can be let go of, and nobody else goes');
+$db->exec("DELETE FROM `v3_perks` WHERE `userid` = ? AND `perk` = 'unnamed'", [$ids[8]]);
+courier_unname(4, false);
+$db->exec("DELETE FROM `events` WHERE `evUSER` <> 2 AND `evTEXT` LIKE 'Word of those%'");
 
 // ---- the paper: players first
 $clean();
