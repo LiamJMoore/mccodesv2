@@ -99,9 +99,9 @@ function city_scene_clocks(): void
 
 /**
  * One round for the residents, by whoever moves its due time on. $timer: this is the host's timer, which need not wait
- * for the due time. $most: turns at most. Returns how many were taken.
+ * for the due time. $most: turns at most. $steps: house steps at most. Returns how many were taken.
  */
-function resident_round(float $ms, int $most, bool $timer = false): int
+function resident_round(float $ms, int $most, bool $timer = false, int $steps = 3): int
 {
     global $db;
     $now = time();
@@ -110,7 +110,7 @@ function resident_round(float $ms, int $most, bool $timer = false): int
         return 0;
     }
     $more = false;
-    $turns = resident_run($ms, $most, $more);
+    $turns = resident_run($ms, $most, $more, $steps);
     if ($more) {
         resident_set('engine_resident_due', (string)(time() + MCC_ROUND_AGAIN));
     }
@@ -121,8 +121,14 @@ function resident_round(float $ms, int $most, bool $timer = false): int
 function resident_timer(int $last, int $now, int $here = 0): array
 {
     $most = $here > 2000 ? MCC_ROUND_THRONG : MCC_ROUND_TIMER;
-    $times = max(1, min(MCC_ROUND_TIMES, (int)round(($now - $last) / 60)));
+    $times = resident_times($last, $now);
     return [$most[0] * $times, $most[1] * $times];
+}
+
+/** How many minutes the timer has to make up for. */
+function resident_times(int $last, int $now): int
+{
+    return max(1, min(MCC_ROUND_TIMES, (int)round(($now - $last) / 60)));
 }
 
 /** A round without the claim, for tests and tools. */
@@ -137,7 +143,7 @@ function resident_tick(?float $ms = null): int
  * of its own. The time is looked at before every piece of work: on MySQL, where a held row costs a whole second, the
  * first one ends the round. $more: whether anybody is still waiting.
  */
-function resident_run(float $ms, int $most, ?bool &$more = null): int
+function resident_run(float $ms, int $most, ?bool &$more = null, int $steps = 3): int
 {
     global $db;
     $began = hrtime(true);
@@ -164,7 +170,7 @@ function resident_run(float $ms, int $most, ?bool &$more = null): int
         if ($left() > 0) {
             resident_quietly(fn () => resident_housekeeping($s, fn (): float => $left(0.3)));      // a third of the time at most goes on people arriving: the rest have business too
         }
-        for ($n = 0; $n < 3 && $left(0.5) > 0 && resident_steps() !== ''; $n++);                // their gangs, companies and the rest: three at most, and only in the first half of the time
+        for ($n = 0; $n < $steps && $left(0.5) > 0 && resident_steps() !== ''; $n++);                // their gangs, companies and the rest: three at most for each minute, and only in the first half of the time
         $due = array_column($db->all('SELECT `userid` FROM `v4_residents` WHERE `state` = 1 AND `due` <= ? ORDER BY `due` LIMIT ' . ($most + 1), [time()]), 'userid');
         $more = count($due) > $most;
         foreach (array_slice($due, 0, $most) as $id) {
