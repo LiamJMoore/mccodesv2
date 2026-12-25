@@ -1113,8 +1113,8 @@ function uw_case_shown(array $c, bool $all): array
 
 /* ---- the clocks ---- */
 
-/** Whom to look at next, or 0: the gang with the most on the desk that has not had a file for a while and has no player about it. $live: uw_cases(). */
-function uw_bureau_pick(array $gangs, array $live, int $now): int
+/** Whom to look at next, the likeliest first, two at most: the gangs with the most on the desk that have not had a file for a while. $live: uw_cases(). */
+function uw_bureau_pick(array $gangs, array $live, int $now): array
 {
     global $db;
     $rest = array_flip(array_map('intval', array_column($db->all('SELECT `gang` FROM `v4_uw_cases` WHERE `ended` > ?', [$now - MCC_BUREAU_REST]), 'gang')));
@@ -1126,12 +1126,7 @@ function uw_bureau_pick(array $gangs, array $live, int $now): int
         }
     }
     arsort($most);
-    foreach (array_slice(array_keys($most), 0, 3) as $id) {
-        if ($most[$id] >= 10 && uw_free([$id]) === null) {
-            return $id;
-        }
-    }
-    return 0;
+    return array_slice(array_keys(array_filter($most, fn (int $n): bool => $n >= 10)), 0, 2);
 }
 
 /** The bureau's turn: what is new goes where it belongs, and then one case, the one that has waited longest, or a new file. Returns what it did, for the tests. */
@@ -1144,7 +1139,8 @@ function uw_bureau_step(array &$st, int $now): string
         return '';
     }
     $live = uw_cases();
-    foreach (uw_bureau_read($st, $now, $gangs) as $gang => $pieces) {
+    $new = uw_bureau_read($st, $now, $gangs);
+    foreach ($new as $gang => $pieces) {
         uw_bureau_put($gang, uw_bureau_worth($pieces, isset($live[$gang]) ? $cops[$live[$gang]['cop']] ?? null : null), $now, $live[$gang] ?? null, $gangs[$gang]);
     }
     $r = $db->row('SELECT * FROM `v4_uw_cases` WHERE `ended` = 0 AND `next` <= ? ORDER BY `next`, `id` LIMIT 1', [$now]);
@@ -1159,14 +1155,14 @@ function uw_bureau_step(array &$st, int $now): string
     if (count($live) >= min(MCC_BUREAU_LIVE[1], intdiv(count($cops), MCC_BUREAU_LIVE[0])) || $now < (int)($st['open_at'] ?? 0)) {
         return '';
     }
-    $gangs = uw_gangs(true);                             // with what has just been put on the desk
-    $gang = uw_bureau_pick($gangs, $live, $now);
     $st['open_at'] = $now + 4 * 3600;
-    if ($gang === 0 || uw_case_open($gang, $now, 'They had the most on the desk') !== null) {
-        return '';
+    foreach (uw_bureau_pick($new ? uw_gangs(true) : $gangs, $live, $now) as $gang) {                        // with what has just been put on the desk
+        if (uw_case_open($gang, $now, 'They had the most on the desk') === null) {                          // and not where there is a player about
+            $st['open_at'] = $now + random_int(...MCC_BUREAU_NEW);
+            return "open:{$gang}";
+        }
     }
-    $st['open_at'] = $now + random_int(...MCC_BUREAU_NEW);
-    return "open:{$gang}";
+    return '';
 }
 
 /** There is no such gang any more, or not enough of it. The file goes in a box, and nobody says anything. */

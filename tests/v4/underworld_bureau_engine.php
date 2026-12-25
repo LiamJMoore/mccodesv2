@@ -176,7 +176,7 @@ check($over['how'] === 'convicted' && $over['st']['votes'] === [7, 0] && $u['jai
 $heir = $value('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?', [$a]);
 check($heir !== $boss && $value('SELECT `gang` FROM `users` WHERE `userid` = ?', [$heir]) === $a && $value('SELECT COUNT(*) FROM `users` WHERE `gang` = ?', [$a]) === $people - 1, 'and somebody else has the chair');
 check($heard === [['convicted', ['gang' => $a, 'case' => $id]]] && uw_cop($over['cop'])['won'] === 1 && $all() === $sum, 'the others hear of it, and no money was made', $heard);
-check(uw_bureau_pick(uw_gangs(true), [], $now + 5 * 86400) !== $a, 'and the gang is left alone for a while');
+check(!in_array($a, uw_bureau_pick(uw_gangs(true), [], $now + 5 * 86400), true), 'and the gang is left alone for a while');
 
 echo "# not guilty\n";
 $set($b, 'trial', [10], ['charges' => ['x', 'y', 'z'], 'boss' => uw_gang($b)['boss'], 'boss_name' => uw_gang($b)['boss_name'], 'jury' => array_map(fn (int $i): array => ['id' => $i, 'name' => "J{$i}", 'paid' => 0], range(1, 7)), 'day' => 2, 'days' => 2]);
