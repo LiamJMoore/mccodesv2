@@ -68,8 +68,17 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check("Gang number 1" in body and "Level 16." in body, "one they founded has a page like the others, and says who it takes", re.findall(r"Level \d+\.", body)[:3])
     for path in ("/gangcentral.php", "/gangcentral.php?p=3", "/gangcentral.php?fit=1", "/gangs.php?action=view&ID=3000", "/pacts.php", "/spy.php", "/siege.php", "/turf.php", "/stats.php", "/halloffame.php", "/yourgang.php"):
         look(path)
-    for act in ("house", "members", "vault", "wars", "ladder", "events"):
+    for act in ("house", "members", "vault", "warview", "ladder", "log", "atklogs", "staff"):
         look(f"/yourgang.php?action={act}")
+    # and for the president of a players' gang, who may start on any of them
+    sql("INSERT INTO gangs (gangID, gangNAME, gangDESC, gangPREF, gangRESPECT, gangPRESIDENT, gangVICEPRES, gangCAPACITY, gangAMENT) VALUES (2999, 'The Real People', 'x', 'REAL', 200, 2, 2, 10, '')")
+    sql("INSERT INTO v4_gang (gang, week) VALUES (2999, ''); UPDATE users SET gang = 2999 WHERE userid = 2")
+    for path in ("/yourgang.php?action=warview", "/yourgang.php?action=ladder", "/yourgang.php", "/pacts.php", "/spy.php", "/siege.php", "/gangs.php?action=view&ID=3000"):
+        look(path)
+    ladder = look("/yourgang.php?action=ladder")
+    check("The Real People" in ladder and "Gang number" not in ladder, "the ladder of the best gangs is the players' own")
+    war = look("/yourgang.php?action=warview")
+    check("Gang number" in war, "but any gang of theirs can be fought", len(war))
     check(not slow, "with a hundred and fifty gangs no page asks for more than 24 things", slow)
     check(not big, "nor is more than 24,000 bytes", big)
     check(not broken, "and none is broken", broken)
