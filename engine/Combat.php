@@ -74,6 +74,8 @@ function fight_win(array $me, int $loser_id, string $how, string $log = '', stri
         if ($r === null || (int)$r['hp'] === 1 || $loser_id === $userid) {
             return;
         }
+        // the gangs before anything is read without a lock: what a gang has when it is broken is what it has now, and not what it had before the wait
+        $locked = (int)$me['gang'] > 0 && (int)$r['gang'] > 0 ? gang_lock('SELECT * FROM `gangs` WHERE `gangID` IN (%s) ORDER BY `gangID` FOR UPDATE', 'gangID', [...$gangs, (int)$r['gang']]) : [];
         $stole = 0;
         $exp = 0;
         $share = fair_share($me, $r);          // the same person again, or somebody far weaker, is worth less (engine/mods/Fair.php)
@@ -121,7 +123,6 @@ function fight_win(array $me, int $loser_id, string $how, string $log = '', stri
         // left is finished. (It used to be finished by any lost fight once it had none, at war or not. Now only a war can.)
         $respect = 0;
         if ((int)$me['gang'] > 0 && (int)$r['gang'] > 0) {
-            $locked = gang_lock('SELECT * FROM `gangs` WHERE `gangID` IN (%s) ORDER BY `gangID` FOR UPDATE', 'gangID', [...$gangs, (int)$r['gang']]);
             $ga = $locked[(int)$r['gang']] ?? null;
             if ($ga !== null && fight_at_war((int)$me['gang'], (int)$r['gang'])) {
                 $points = $respect = MCC_FIGHT_RESPECT[$how];

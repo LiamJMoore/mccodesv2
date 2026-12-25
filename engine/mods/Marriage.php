@@ -246,6 +246,9 @@ function marriage_divorce(int $userid): ?string
     $spouse = (int)$sp['spouse'];
     $why = 'You are not married.';
     $ok = $db->attempt(function () use ($db, $userid, $spouse, &$why) {
+        // both of them first, and not only for the order: a transaction that has locked nothing yet lets go of what marriage_move_out() looked at when there is nobody to
+        // move, and somebody could move in before the marriage is struck out
+        players_lock($userid, $spouse);
         // anyone living with their spouse goes home first; if the filing fails below, this is undone with it
         marriage_move_out($userid);
         marriage_move_out($spouse);
