@@ -278,6 +278,24 @@ function funny_plate(int $userid, string $hand): array|string
     });
 }
 
+/** What a page calls the note or plate with this number. What is wrong with it is worked out from the number, so that is never shown. */
+function funny_tag(int $seed): int
+{
+    global $_CONFIG;
+    return (int)hexdec(substr(hash_hmac('sha256', "funny|{$seed}", (string)($_CONFIG['code'] ?? '')), 0, 7));
+}
+
+/** Which of these odd notes is meant by what a form sent: what the page calls it, or its number, as a page opened before that still does. */
+function funny_which(array $strays, int $k): int|false
+{
+    foreach ($strays as $i => $s) {
+        if ($k === funny_tag((int)$s['k']) || $k === (int)$s['k']) {
+            return $i;
+        }
+    }
+    return false;
+}
+
 /** The things that are wrong with a note that has $n of them, by its number. */
 function funny_wrong(int $seed, int $n): array
 {
@@ -515,7 +533,7 @@ function funny_stray_wrong(array $s): array
 function funny_look(int $userid, int $k, array $marks): array|string
 {
     return funny_do($userid, function (array $u, array $f) use ($userid, $k, $marks): array|string {
-        $i = array_search($k, array_column($f['strays'], 'k'), true);
+        $i = funny_which($f['strays'], $k);
         $marks = array_values(array_unique(array_filter($marks, fn ($m): bool => is_string($m) && isset(FUNNY_TELLS[$m]))));
         if ($i === false || $f['strays'][$i]['l'] > 0) {
             return $i === false ? 'You do not have that one.' : 'You have looked at it. It looks like a note now, the way a word does when you say it too often.';
@@ -535,7 +553,7 @@ function funny_look(int $userid, int $k, array $marks): array|string
 function funny_stray_do(int $userid, int $k, string $do): array|string
 {
     return funny_do($userid, function (array $u, array $f, array &$later) use ($userid, $k, $do): array|string {
-        $i = array_search($k, array_column($f['strays'], 'k'), true);
+        $i = funny_which($f['strays'], $k);
         if ($i === false || !in_array($do, ['spend', 'hand'], true)) {
             return 'You do not have that one.';
         }
