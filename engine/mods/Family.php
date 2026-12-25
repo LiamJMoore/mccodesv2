@@ -484,6 +484,7 @@ function family_retire(int $userid, int $generation, string $typed, ?int $now = 
         job_quit($userid);                                               // left like any other job: the trade lends the heir half, and there is a line in the record
         $db->exec('UPDATE `users` SET `username` = ?, `level` = 1, `exp` = 0, `energy` = 12, `maxenergy` = 12, `brave` = 5, `maxbrave` = 5, `hp` = 100, `maxhp` = 100, `will` = `maxwill`, `crimexp` = 0,
                    `job` = 0, `jobrank` = 0, `course` = 0, `cdays` = 0, `location` = 1 WHERE `userid` = ?', [$p['name'] !== '' ? $p['name'] : $me['username'], $userid]);
+        name_was($userid, (string)$me['username']);
         $db->exec('UPDATE `userstats` SET `strength` = ?, `agility` = ?, `guard` = ?, `labour` = ?, `IQ` = ? WHERE `userid` = ?', [...array_values($stats), $userid]);
         $db->exec('DELETE FROM `v4_skills` WHERE `userid` = ?', [$userid]);
         $db->exec('DELETE FROM `coursesdone` WHERE `userid` = ?', [$userid]);
@@ -552,9 +553,11 @@ function family_undo(int $elder, ?int $now = null): ?string
         $b = json_decode((string)$el['before'], true);
         $u = $b['user'] + ['username' => preg_replace('/[\x00-\x1F\x7F]/', ' ', (string)hex2bin($b['name']))];
         job_quit($id);                                                   // whatever the heir did for a living
-        $name = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `username` = ? AND `userid` != ?', [$u['username'], $id]) === 0 ? $u['username'] : $db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$id]);
+        $heir = (string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$id], '');
+        $name = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `username` = ? AND `userid` != ?', [$u['username'], $id]) === 0 ? $u['username'] : $heir;
         $db->exec('UPDATE `users` SET `username` = ?, `level` = ?, `exp` = ?, `energy` = ?, `maxenergy` = ?, `brave` = ?, `maxbrave` = ?, `hp` = ?, `maxhp` = ?, `crimexp` = ?, `job` = ?, `jobrank` = ?, `course` = ?, `cdays` = ? WHERE `userid` = ?',
             [$name, $u['level'], $u['exp'], $u['maxenergy'], $u['maxenergy'], $u['maxbrave'], $u['maxbrave'], $u['maxhp'], $u['maxhp'], $u['crimexp'], $u['job'], $u['jobrank'], $u['course'], $u['cdays'], $id]);
+        name_was($id, $heir);
         $db->exec('UPDATE `userstats` SET `strength` = ?, `agility` = ?, `guard` = ?, `labour` = ?, `IQ` = ? WHERE `userid` = ?', [...array_values($b['stats']), $id]);
         $db->exec('DELETE FROM `v4_skills` WHERE `userid` = ?', [$id]);
         foreach ($b['skills'] as $s) {

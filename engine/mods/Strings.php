@@ -365,6 +365,16 @@ function string_keep(array $s, ?int $next = null): void
     $db->exec('UPDATE `v4_strings` SET `phase` = ?, `ends` = ?, `st` = ?, `next` = ? WHERE `id` = ? AND `ended` = 0', [$s['phase'], $s['ends'], string_pack($s['st']), $next ?? $s['next'], $s['id']]);
 }
 
+/** Say something that is said once, and keep what the string remembers of it, both or neither. */
+function string_told(array $s, callable $say): void
+{
+    global $db;
+    $db->transaction(function () use ($s, $say): void {
+        $say();
+        string_keep($s);
+    });
+}
+
 /** One string is over: what is left of it is settled, and the city is drawn as it is now. Once, whoever gets there first. */
 function string_close(int $id, string $how): bool
 {
@@ -1003,7 +1013,7 @@ function string_robbery_step(array &$s, int $now): int
             if ($now < $s['ends']) {
                 return $now + 600;
             }
-            $db->transaction(fn () => big_job_close(['id' => (int)$s['st']['job']], 'off', 0));               // two days late: nobody is coming
+            $db->transaction(fn () => big_job_close(['id' => (int)$s['st']['job']], 'off', 0, true));         // two days late: nobody is coming
             return 0;
         }
         $s['st'] = ['won' => (string)($j['state'] ?? 'off'), 'money' => (int)($j['took'] ?? 0)] + $s['st'];
@@ -1017,7 +1027,7 @@ function string_robbery_stop(array $s, int $now): string
 {
     global $db;
     if ($db->value("SELECT 1 FROM `v4_big_jobs` WHERE `id` = ? AND `state` = 'plan' FOR UPDATE", [(int)$s['st']['job']]) !== null) {
-        big_job_close(['id' => (int)$s['st']['job']], 'off', 0);
+        big_job_close(['id' => (int)$s['st']['job']], 'off', 0, true);          // whoever took a side has back what it cost
     }
     return 'stopped';
 }
@@ -1069,21 +1079,22 @@ function string_crack_stop(array $s, int $now): string
 /* ---- companies, a few at a time ---- */
 
 /**
- * Good or bad days for the companies of theirs in a city, once a day for each and a few at a time, for the day that is on. $st remembers how far it has got. One with a player at a post is left
- * out when the days are bad, and one with next to nothing in the till gets half of it. Whether there was anything to do.
+ * Good or bad days for the companies of theirs in a city, once a day for each and a few at a time, for the day that is on. The string remembers how far it has got, and with each company, so
+ * that none has the day twice. One with a player at a post is left out when the days are bad, and one with next to nothing in the till gets half of it. Whether there was anything to do.
  */
-function string_feed(array &$st, int $city, int $percent, int $now): bool
+function string_feed(array &$s, int $city, int $percent, int $now): bool
 {
     global $db;
     $today = firm_today($now);
-    [$day, $upto] = $st['fed'][$city] ?? [0, 0];
+    [$day, $upto] = $s['st']['fed'][$city] ?? [0, 0];
     if ($percent === 0 || ($day >= $today && $upto < 0)) {
         return false;
     }
     $upto = $day < $today ? 0 : $upto;
     $next = array_map('intval', array_column($db->all("SELECT `id` FROM `v4_firms` WHERE `npc` = 1 AND `state` = 'open' AND `city` = ? AND `id` > ? ORDER BY `id` LIMIT 5", [$city, $upto]), 'id'));
     foreach ($next as $id) {                             // each by itself: one that somebody holds has an ordinary day, and the rest do not wait for it
-        big_try(function () use ($id, $percent): void {
+        $s['st']['fed'][$city] = [$today, $id];
+        big_try(function () use ($s, $id, $percent): void {
             $f = big_firm($id);
             if ($f === null || ($percent < 0 && !string_firm_free($id, true))) {
                 return;
@@ -1091,8 +1102,9 @@ function string_feed(array &$st, int $city, int $percent, int $now): bool
             $p = $percent < 0 && $f['till'] < big_floor($f) ? intdiv($percent, 2) : $percent;
             $f['st']['boost'][] = [$p, 1];
             firm_save($f);
+            string_keep($s);
         }, fn () => null);
     }
-    $st['fed'][$city] = [$today, count($next) < 5 ? -1 : end($next)];
+    $s['st']['fed'][$city] = [$today, count($next) < 5 ? -1 : end($next)];
     return true;
 }

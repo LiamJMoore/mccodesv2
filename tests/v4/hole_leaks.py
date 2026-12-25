@@ -132,6 +132,33 @@ def notes(a):
     sql("DELETE FROM v4_funny WHERE userid = 2")
 
 
+# ---- names --------------------------------------------------------------------------------------------------------------
+def names(a, b):
+    """Player 2 is left out of the paper. What they are called, and were called, is looked for on the front page and in the city's news."""
+    a.get("/newspaper.php")                                                                      # today's is made
+    told = lambda: sql("DELETE FROM v4_wire; INSERT INTO v4_wire (kind, userid, city, text, at) VALUES ('fight', 4, 0, 'mugged Tobias Reck for $77', UNIX_TIMESTAMP()), ('event', 4, 0, 'reached level 41', UNIX_TIMESTAMP())")
+    late = lambda: page(a, "/newspaper.php")
+    was = one("SELECT username FROM users WHERE userid = 3")
+
+    def call(name):
+        body = page(b, "/preferences.php?action=namechange")
+        m = re.search(r"name=['\"]verf['\"][^>]*value=['\"]([^'\"]+)", body.split("namechange2", 1)[1])
+        return page(b, "/preferences.php?action=namechange2", {"newname": name, "verf": m.group(1)})
+
+    call("Tobias Reck")
+    told()
+    body = late()
+    check("mugged Tobias Reck" in body and "reached level 41" in body, "the late news has both lines while nobody minds")
+    call("Anna Lund")
+    sql("INSERT INTO v3_perks (userid, perk, value, bought) VALUES (3, 'unnamed', '1', 1)")
+    body = late()
+    check("Tobias Reck" not in body and "reached level 41" in body, "a name somebody had before they asked to be left out is left out too", "Tobias Reck" in body)
+    call("level")
+    body = late()
+    check("reached level 41" in body and one("SELECT username FROM users WHERE userid = 3") == "level", "and a word for a name takes no other line out of it")
+    sql(f"DELETE FROM v3_perks WHERE userid = 3 AND (perk = 'unnamed' OR perk LIKE 'was:%'); UPDATE users SET username = '{was}' WHERE userid = 3; DELETE FROM v4_wire")
+
+
 def main():
     global failed
     r = subprocess.run(["php", "-d", "display_errors=1", "tests/v4/hole_leaks_engine.php"], cwd=ROOT, capture_output=True, text=True, errors="replace")       # first, while nobody has been seen to share a computer
@@ -145,6 +172,7 @@ def main():
         forum(a, b)
         hunter(a)
         notes(a)
+        names(a, b)
         log = open(os.path.join(ROOT, ".smoke-server.log"), errors="replace").read()
         bad = [x for x in log.splitlines() if re.search(r"PHP (Warning|Notice|Fatal|Deprecated)", x)]
         check(not bad, "no PHP errors", "\n".join(bad[:4]))

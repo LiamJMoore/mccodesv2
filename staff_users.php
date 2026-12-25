@@ -138,8 +138,9 @@ function new_user_create(bool &$done): string
     if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || $type === '' || $level < 1) {
         return staff_error('Fill in the email, the type and a level of 1 or more.');
     }
-    // more than anybody starts with is a gift like any other. A level is one too: the medals for it pay money and gold
-    if (($n('money', 100) > 100 || $n('crystals', 0) > 0 || $n('donatordays', 0) > 0 || $level > 1) && ($why = staff_limited()) !== '') {
+    // more than anybody starts with is a gift like any other. A level is one too: the medals for it pay money and gold. So is what others have to train for
+    $strong = max(array_map(fn (string $k): int => $n($k, 10), ['strength', 'agility', 'guard', 'labour', 'iq'])) > 10;
+    if (($n('money', 100) > 100 || $n('crystals', 0) > 0 || $n('donatordays', 0) > 0 || $level > 1 || $strong) && ($why = staff_limited()) !== '') {
         return staff_error($why);
     }
     $salt = generate_pass_salt();
@@ -308,8 +309,8 @@ function edit_user_save(int $id): string
             if ($f[1] === 'name' && name_taken($col, (string)$value, $id)) {
                 return staff_error("{$f[0]}: that name is in use, choose another.");
             }
-            // a house sells for its price, and the medals for a level pay money and gold
-            if (in_array($col, [...MCC_WALLETS, 'maxwill', 'level'], true) && (int)$value > (int)$now[$col] && ($why = staff_limited()) !== '') {
+            // a house sells for its price, the medals for a level pay money and gold, and stats win fights and open posts
+            if ((in_array($col, [...MCC_WALLETS, 'maxwill', 'level'], true) || $f[1] === 'stat') && (float)$value > (float)$now[$col] && ($why = staff_limited()) !== '') {
                 return staff_error($why);
             }
             if (isset($bans[$col])) {
@@ -322,8 +323,13 @@ function edit_user_save(int $id): string
                     return staff_error("{$f[0]}: {$why}");
                 }
             }
-            $most = in_array($col, ['mailban', 'forumban'], true) ? staff_limit('max_ban') : null;
-            if ($most !== null && (int)$value > max($most, (int)$now[$col])) {
+            // letting somebody out is anybody's who edits players. Putting them in, or for longer, is a punishment
+            $longer = in_array($col, ['jail', 'hospital'], true) && (int)$value > (int)$now[$col];
+            if ($longer && !staff_can('manage_punishments')) {
+                return staff_error("{$f[0]}: your role does not cover that.");
+            }
+            $most = in_array($col, ['mailban', 'forumban'], true) ? staff_limit('max_ban') : ($longer ? staff_limit('max_jail') : null);
+            if ($most !== null && (int)$value > max($most * ($longer ? 1440 : 1), (int)$now[$col])) {
                 return staff_error("{$f[0]}: your rank can give {$most} days at most.");
             }
             $set[$col] = $value;
@@ -351,6 +357,7 @@ function edit_user_save(int $id): string
                 $db->exec("UPDATE `{$table}` SET " . implode(', ', array_map(fn ($c) => "`{$c}` = ?", array_keys($cols))) . ' WHERE `userid` = ?', [...array_values($cols), $id]);
             }
         }
+        isset($set['username']) && name_was($id, (string)$now['username']);
         foreach (MCC_WALLETS as $w) {
             if (isset($set[$w])) {
                 ledger_add($id, $w, max(0, $set[$w]) - max(0, (int)$now[$w]), 'edited by staff');

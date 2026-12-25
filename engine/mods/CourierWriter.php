@@ -58,6 +58,38 @@ function courier_ai_figures(string $text): array
     return array_unique(array_map(fn (string $n): string => str_replace(',', '', $n), $m[0]));
 }
 
+/**
+ * Whether there is an address in a text, as one or in the ways people write one that is to be read past: a space at the dot, or the word for it. Any letters after a dot will do, since any
+ * may be an ending. The endings by name are only for where an honest sentence could look the same.
+ */
+function courier_ai_address(string $text): bool
+{
+    $ends = 'com|net|org|info|biz|io|gg|co|uk|ru|xyz|php|app|dev|eu|cc|tv|ly|shop|store|site|online|link|click|club|vip|bet';
+    return preg_match('~https?:|www\.|@|[\p{L}\p{N}_-]\.\p{L}{2,}|[\p{L}\p{N}_-]\s+\.\s*\p{L}~iu', $text) === 1
+        || preg_match('~[\p{L}\p{N}_-]{2}\.\s+(?:' . $ends . '|' . strtoupper($ends) . ')\b~u', $text) === 1
+        || preg_match('~[\p{L}\p{N}_-][\s(]+(?:dot[\s)]+(?:' . $ends . ')|point[\s)]+(?:com|net|org))\b~iu', $text) === 1;
+}
+
+/** A text without the words that look like an address and were in what was sent: a gang may be called St.James Boys, and a story about it has to say so. The whole word has to be the same. */
+function courier_ai_known(string $text, string $sent): string
+{
+    $like = '~[\p{L}\p{N}_.:/@?&=#%+-]*\.[\p{L}\p{N}_.:/@?&=#%+-]+~u';
+    $bare = fn (string $w): string => rtrim($w, '.:?-');
+    preg_match_all($like, $sent, $m);
+    $was = array_fill_keys(array_map($bare, $m[0]), true);
+    return $was ? (string)preg_replace_callback($like, fn (array $w): string => isset($was[$bare($w[0])]) ? 'Somebody' . substr($w[0], strlen($bare($w[0]))) : $w[0], $text) : $text;
+}
+
+/**
+ * Whether there is a character in it that the paper does not print: figures of another script or in small type, which nobody would check, what cannot be seen or turns the line round, wide letters,
+ * and other dots. Letters and signs beyond the accents of Europe are let in only if they were in what was sent.
+ */
+function courier_ai_odd(string $text, string $sent): bool
+{
+    preg_match_all('/[^\x{09}\x{0A}\x{0D}\x{20}-\x{7E}\x{A0}\x{A3}\x{C0}-\x{24F}\x{2002}-\x{200A}\x{2010}-\x{2015}\x{2018}-\x{201E}\x{2026}\x{202F}\x{20AC}]/u', $text, $m);
+    return (bool)array_filter(array_unique($m[0]), fn (string $c): bool => preg_match('/^[\x{FF00}-\x{FFEF}\x{1D400}-\x{1D7FF}]|^[^\p{L}\p{M}\p{S}]/u', $c) === 1 || !str_contains($sent, $c));
+}
+
 /** Look over an answer. Returns ['h' => headline, 'p' => sentences] fit to print, or why it is not, as text. */
 function courier_ai_check(array $out, array $lead): array|string
 {
@@ -66,6 +98,11 @@ function courier_ai_check(array $out, array $lead): array|string
     if (!is_string($h) || !is_array($p) || !array_is_list($p) || count(array_filter($p, 'is_string')) !== count($p)) {
         return 'it was not in the shape asked for';
     }
+    $own = courier_ai_own($lead);
+    $sent = writer_out(implode(' ', [$lead['h'], ...$own, ...array_map('strval', array_values($lead['f'] ?? []))]));
+    if (array_filter([$h, ...$p], fn (string $t): bool => !mb_check_encoding($t, 'UTF-8') || courier_ai_odd(html_entity_decode($t, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $sent))) {
+        return 'it had a letter or a sign in it that the paper does not print';
+    }
     $h = rtrim(writer_in($h), '.');
     $p = array_map('writer_in', $p);
     $size = fn (string $t): int => text_length((string)preg_replace('/\[\[p:\d+\]\]/', 'Somebody', $t));
@@ -73,17 +110,17 @@ function courier_ai_check(array $out, array $lead): array|string
         return 'it was too long or too short';
     }
     $all = implode(' ', [$h, ...$p]);
-    $bare = (string)preg_replace('/\[\[p:\d+\]\]/', '', $all);
-    if (preg_match('~[<>{}\[\]\\\\`*_|]|https?:|www\.|\b[a-z0-9-]+\.(?:com|net|org|io|gg|co|uk|ru|xyz|php|me|app|dev)\b|@~i', $bare)) {
+    $read = writer_out($all);                            // as it will be read: a number for a letter is that letter
+    $bare = (string)preg_replace('/\[\[p:\d+\]\]/', 'Somebody', $read);
+    if (preg_match('~[<>{}\[\]\\\\`*_|]~', $bare) || courier_ai_address(courier_ai_known($bare, $sent))) {
         return 'it had markup or an address in it';
     }
-    $own = courier_ai_own($lead);
     $before = courier_names_in([$lead['h'], ...$own]);
     $after = courier_names_in([$all]);
     if (array_diff($before, $after) || array_diff($after, $before)) {
         return 'it was not about the same people';
     }
-    if (array_diff(courier_ai_figures($all), courier_ai_figures(implode(' ', [$lead['h'], ...$own, ...array_map('strval', array_values($lead['f'] ?? []))])))) {
+    if (array_diff(courier_ai_figures($read), courier_ai_figures($sent))) {
         return 'it had a figure that is not in the facts';
     }
     return ['h' => $h, 'p' => $p];
@@ -219,6 +256,9 @@ function courier_ai_do(string $do): string
         $done = courier_ai_undo(date('Y-m-d'));
         $done ? stafflog_add('Took the AI writer\'s lead out of today\'s paper') : null;
         return play_outcome('info', $done ? 'Put back' : 'Nothing changed', $done ? 'Today&rsquo;s lead is the paper&rsquo;s own again.' : 'It was the paper&rsquo;s own already.');
+    }
+    if ((string)($GLOBALS['set']['writer_paper'] ?? '0') !== '1') {
+        return play_outcome('info', 'It is switched off', 'Nothing was sent. Tick the box and keep it so first.');
     }
     courier_today();
     $why = courier_ai_write(date('Y-m-d'));

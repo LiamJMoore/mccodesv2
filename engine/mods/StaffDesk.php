@@ -226,7 +226,7 @@ function staff_carry_jail(int $id, string $name, int $days, string $reason, int 
     }
     $db->run('DELETE FROM `fedjail` WHERE `fed_userid` = ?', [$id]);
     $db->insert('fedjail', ['fed_userid' => $id, 'fed_days' => $days, 'fed_jailedby' => $by, 'fed_reason' => $reason]);
-    tale_unname($name);                                                          // whoever is shut away is not named in the news either
+    tale_unname($name, $id);                                                     // whoever is shut away is not named in the news either
     $db->insert('jaillogs', ['jaJAILER' => $by, 'jaJAILED' => $id, 'jaDAYS' => $days, 'jaREASON' => $reason, 'jaTIME' => time()]);
     staff_log("Fedded {$name} [{$id}] for {$days} days, reason: {$reason}");
     return null;
@@ -294,9 +294,10 @@ function pardon_wrong(string $kind, int $id, int $act = 0, bool $now = false): s
     if ($last === null || ($act > 0 && (int)$last['id'] !== $act)) {
         return '';                                     // with a later one in its place, nothing would change
     }
-    // everybody who gave or signed off one that runs, however many there are: the newest counts whatever its days say
-    $rows = $db->all("SELECT DISTINCT `by`, `ok` FROM `v4_staff_acts` WHERE `target` = ? AND `kind` = ? AND `undone` = 0 AND `id` <> ? AND (`id` = ? OR `at` + `amount` * ? > ?){$lock}",
-        [$id, $kind, $act, $last['id'], $kind === 'mute' ? 60 : 86400, time()]);
+    // everybody who gave or signed off one that runs, however many there are: the newest counts whatever its days say. A day is over at midnight, whenever it began
+    $here = (int)date('Z');
+    $rows = $db->all("SELECT DISTINCT `by`, `ok` FROM `v4_staff_acts` WHERE `target` = ? AND `kind` = ? AND `undone` = 0 AND `id` <> ? AND (`id` = ? OR (`at` + ?) DIV ? + `amount` * ? > ?){$lock}",
+        [$id, $kind, $act, $last['id'], ...($kind === 'mute' ? [0, 1, 60, time()] : [$here, 86400, 1, intdiv(time() + $here, 86400)])]);
     $who = array_unique(array_map('intval', [...array_column($rows, 'by'), ...array_column($rows, 'ok')]));
     foreach (array_diff($who, [0, (int)$userid], $act > 0 ? [(int)$last['by'], (int)$last['ok']] : []) as $by) {
         if (staff_place($by) >= staff_place((int)$userid)) {

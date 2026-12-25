@@ -4,6 +4,7 @@ declare(strict_types=1);
 /**
  * LMCodes: a player's side of a robbery among residents (BigMoneyJobs.php). Keep watch for the crew, or have a word with whoever is to be robbed. If your side has the better of the
  * night you are paid. If the company pays them to stay at home, both sides are paid as somebody who had a word. If not, or if the whole thing falls through, you are out by some energy.
+ * One that an administrator asked for and that is called off again costs nobody anything: the energy, the side of that day and the heat are given back.
  * Everybody hears, either way.
  *
  * WHAT IT IS WORTH. MCC_BIG_SIDE_PAY percent of an ordinary day at the player's level, once a day (the primary key is player and day), and only out of what residents may still pay them
@@ -19,6 +20,8 @@ const MCC_BIG_SIDE_PAY = ['crew' => 2.0, 'law' => 1.2];
 const MCC_BIG_SIDE_HEAT = 6;
 const MCC_BIG_SIDE_SHUT = 1800;            // seconds before the night when it is too late
 const MCC_BIG_SIDE_TRIES = 3;
+const MCC_BIG_SIDE_BACK = 99;              // in `tries`: nothing is owed here, and what it cost is to be given back
+const MCC_BIG_SIDE_SEEN = 'were seen keeping watch in a doorway';
 
 /** What a side pays somebody of this level: never more than residents could pay them in an empty day. */
 function big_side_worth(int $level, string $side): int
@@ -95,7 +98,7 @@ function big_side_take(int $userid, int $job, string $side): ?string
         return true;
     });
     if ($done && $side === 'crew') {
-        heat_add($userid, MCC_BIG_SIDE_HEAT, 'were seen keeping watch in a doorway');
+        heat_add($userid, MCC_BIG_SIDE_HEAT, MCC_BIG_SIDE_SEEN);
     }
     return $done ? null : $why;
 }
@@ -108,11 +111,31 @@ function big_side_won(string $how, int $took, string $side): bool
     };
 }
 
-/** The robbery is over, and everybody with a side in it is to hear. In its transaction. No player's row is touched here: they may be holding it. */
-function big_sides_close(int $job): void
+/** The robbery is over, and everybody with a side in it is to hear. In its transaction. No player's row is touched here: they may be holding it. $back: they are to have back what it cost them. */
+function big_sides_close(int $job, bool $back = false): void
 {
     global $db;
-    $db->exec("UPDATE `v4_big_sides` SET `state` = 'owed', `next` = ? WHERE `job` = ? AND `state` = 'in'", [time(), $job]);
+    $db->exec("UPDATE `v4_big_sides` SET `state` = 'owed', `next` = ?, `tries` = ? WHERE `job` = ? AND `state` = 'in'", [time(), $back ? MCC_BIG_SIDE_BACK : 0, $job]);
+}
+
+/** It never was: the energy, the side of that day, and what is left of the heat for being seen. $s: their side, locked, and their row before it. In a transaction. */
+function big_side_back(array $s): void
+{
+    global $db;
+    [$userid, $day] = [(int)$s['userid'], (string)$s['day']];
+    $db->exec('DELETE FROM `v4_big_sides` WHERE `userid` = ? AND `day` = ?', [$userid, $day]);
+    $db->exec('UPDATE `users` SET `energy` = GREATEST(`energy`, LEAST(`maxenergy`, `energy` + ?)) WHERE `userid` = ?', [MCC_BIG_SIDE_ENERGY, $userid]);
+    $s['side'] !== 'crew' ?: heat_change($userid, function (array $row) use ($day): array {
+        $file = json_decode((string)$row['file'], true) ?: [];
+        foreach ($file as $i => [$at, $points, $why]) {
+            if ($why === MCC_BIG_SIDE_SEEN && date('Y-m-d', (int)$at) === $day) {
+                unset($file[$i]);
+                return ['points' => $row['points'] - max(0, $points - (time() - $at) * MCC_HEAT_FADE / 3600), 'file' => json_encode(array_values($file))];
+            }
+        }
+        return [];
+    });
+    event_add($userid, 'The business at ' . e((string)$s['name']) . " was called off before anybody had put a coat on. You have your energy back, and nobody remembers seeing you. <a href='follow.php'>Follow the money</a>");
 }
 
 /** Tell one player what one night came to, and pay them if it came to anything. In a transaction. */
@@ -126,6 +149,10 @@ function big_side_pay(int $userid, string $day): void
     }
     if ($u === null || $s['how'] === null) {
         $db->exec("UPDATE `v4_big_sides` SET `state` = 'late' WHERE `userid` = ? AND `day` = ?", [$userid, $day]);
+        return;
+    }
+    if ((int)$s['tries'] === MCC_BIG_SIDE_BACK) {
+        big_side_back($s);
         return;
     }
     $where = e((string)$s['name']);
