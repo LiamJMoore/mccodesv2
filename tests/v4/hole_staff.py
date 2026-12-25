@@ -5,6 +5,7 @@
 
 Player numbers in here: 1 admin, 2 player1, 3 player2 (whose rank changes), 4 player3, 5 player4 (who is deleted), 6 player5 and 7 player6.
 """
+import datetime
 import json
 import os
 import re
@@ -106,6 +107,22 @@ def accounts(admin, head):
     edit(head, 2, maxwill=150, level=5)
     check(sql("SELECT maxwill, level FROM users WHERE userid = 2") == [["150", "5"]], "and a rank with a limit still puts either down")
     sql("UPDATE users SET maxwill = 100, will = 100, level = 1 WHERE userid = 2")
+    # what is trained for wins fights and opens posts, so it is given like anything else
+    five = ("strength", "agility", "guard", "labour", "IQ")
+    ten = "UPDATE userstats SET " + ", ".join(f"{stat} = 10" for stat in five) + " WHERE userid = 2"
+    has = f"SELECT {', '.join(five)} FROM userstats WHERE userid = 2"
+    sql(ten)
+    for stat in five:
+        make(head, f"strong {stat}", **{stat.lower(): 11})
+        check(num(f"SELECT COUNT(*) FROM users WHERE username = 'strong {stat}'") == 0, f"a rank with a limit makes no account with more {stat} than anybody starts with")
+        edit(head, 2, **{stat: "10.5"})
+        check(set(map(float, sql(has)[0])) == {10}, f"and gives nobody {stat}, not even half a point", sql(has))
+    for s, n, what in ((admin, 20.5, "an administrator does"), (head, 19.5, "and a rank with a limit still takes some away")):
+        edit(s, 2, **{stat: n for stat in five})
+        check(set(map(float, sql(has)[0])) == {n}, what, sql(has))
+    make(admin, "strongest", strength=5000, iq=70)
+    check(num("SELECT COUNT(*) FROM users INNER JOIN userstats USING (userid) WHERE username = 'strongest' AND strength = 5000 AND IQ = 70") == 1, "an administrator makes an account as strong as they like")
+    sql(ten)
 
 
 def bans(admin, mod):
@@ -143,6 +160,18 @@ def bans(admin, mod):
     file_act(mod, 2, "mail", 2, "Mine again")
     pardon(mod, "mail", 2)
     check(num("SELECT mailban FROM users WHERE userid = 2") == 0, "one from long ago that has run out stands in nobody's way")
+    # a day of a ban ends at midnight, whatever the hour it was given: two days given late in the evening the day before yesterday are over
+    for kind, col in (("mail", "mailban"), ("forum", "forumban")):
+        for ago, days, left in ((2, 2, 0), (1, 3, 2)):
+            late = int(time.mktime((datetime.date.today() - datetime.timedelta(days=ago)).timetuple())) + 86000
+            sql(CLEAN + f"; INSERT INTO v4_staff_acts (`by`, target, kind, amount, reason, at) VALUES (1, 2, '{kind}', {days}, 'From above', {late})")
+            file_act(mod, 2, kind, 2, "Mine again")
+            pardon(mod, kind, 2)
+            check(num(f"SELECT {col} FROM users WHERE userid = 2") == left, "and one that still runs is" if left else f"a {kind} ban from above that is over is not in the way", sql("SELECT `by`, amount, at, undone FROM v4_staff_acts"))
+        # the newest is the one that runs, whatever its days say: the game counts them down
+        sql(CLEAN + f"; UPDATE users SET {col} = 2 WHERE userid = 2; INSERT INTO v4_staff_acts (`by`, target, kind, amount, reason, at) VALUES (1, 2, '{kind}', 2, 'From above', 1000)")
+        pardon(mod, kind, 2)
+        check(num(f"SELECT {col} FROM users WHERE userid = 2") == 2, f"a {kind} ban that is still on is its giver's, though by the calendar it is over")
 
 
 def chat_lifts(admin, mod):
@@ -297,6 +326,29 @@ def form_right(admin, s):
         check(num(f"SELECT {col} FROM users WHERE userid = 2") == 0 and "does not cover" in words(out), f"a role without punishments sets no {col} on the edit form", words(out)[:300])
     edit(s, 2, duties="Sweeps up")
     check(one("SELECT duties FROM users WHERE userid = 2") == "Sweeps up", "and still edits the rest")
+    # jail and hospital are punishments too, and jail has a longest
+    for col in ("jail", "hospital"):
+        sql(f"UPDATE users SET {col} = 0 WHERE userid = 2")
+        out = edit(s, 2, **{col: 5})
+        check(num(f"SELECT {col} FROM users WHERE userid = 2") == 0 and "does not cover" in words(out), f"a role without punishments puts nobody in {col} on the edit form", words(out)[:300])
+        sql(f"UPDATE users SET {col} = 5 WHERE userid = 2")
+        edit(s, 2, **{col: 7})
+        check(num(f"SELECT {col} FROM users WHERE userid = 2") == 5, "nor for longer")
+        edit(s, 2, **{col: 0})
+        check(num(f"SELECT {col} FROM users WHERE userid = 2") == 0, "and lets them out")
+        edit(admin, 2, **{col: 90000})
+        check(num(f"SELECT {col} FROM users WHERE userid = 2") == 90000, "an administrator sets what they like")
+        sql(f"UPDATE users SET {col} = 0 WHERE userid = 2")
+    of = "(SELECT id FROM staff_roles WHERE name = 'Clerk')"
+    sql(f"UPDATE staff_roles SET manage_punishments = 1 WHERE name = 'Clerk'; DELETE FROM v4_staff_ranks WHERE role = {of}; INSERT INTO v4_staff_ranks (role, seniority, max_jail) SELECT id, 5, 2 FROM staff_roles WHERE name = 'Clerk'")
+    out = edit(s, 2, jail=2881)
+    check(num("SELECT jail FROM users WHERE userid = 2") == 0 and "2 days" in words(out), "a rank that may jail for two days does not jail for longer there", words(out)[:300])
+    edit(s, 2, jail=2880, hospital=30)
+    check(sql("SELECT jail, hospital FROM users WHERE userid = 2") == [["2880", "30"]], "and does for two", sql("SELECT jail, hospital FROM users WHERE userid = 2"))
+    sql("UPDATE users SET jail = 5000, hospital = 0 WHERE userid = 2")
+    edit(s, 2, jail=4000)
+    check(num("SELECT jail FROM users WHERE userid = 2") == 4000, "a longer one it may make shorter")
+    sql(f"UPDATE users SET jail = 0 WHERE userid = 2; DELETE FROM v4_staff_ranks WHERE role = {of}")
     rank(3, "")
     sql("DELETE FROM staff_roles WHERE name = 'Clerk'; UPDATE users SET duties = 'N/A' WHERE userid = 2")
 
@@ -325,6 +377,10 @@ def sentence(admin, mod):
     check(num("SELECT fedjail FROM users WHERE userid = 2") == 1, "nor by taking the first one back")
     pardon(admin, "fed", 2)
     check(num("SELECT fedjail FROM users WHERE userid = 2") == 0, "an administrator can")
+    sql(CLEAN)
+    file_act(admin, 2, "fed", 30, "A month")
+    out = send(mod, PLACE + "fedeform", "name='days'", {"user": 2, "days": 1, "reason": "Much better"}, PLACE + "fedesub")
+    check(sql("SELECT fed_days, fed_reason FROM fedjail WHERE fed_userid = 2") == [["30", "A month"]] and num("SELECT COUNT(*) FROM v4_staff_acts") == 1, "nor does a Moderator make a sentence from above shorter on the page that changes one", words(out)[:300])
 
 
 def form_bans(admin, head):
@@ -426,6 +482,19 @@ def contests(admin, gm):
     sql("UPDATE v4_contests SET status = 'cancelled', mark_paid = 1, ends = UNIX_TIMESTAMP() + 40000")
     send(admin, "/staff_contests.php", "value='again'", start)
     check(num(runs) == 1, "an administrator starts it whenever they like")
+    # a ready one is as it is with its own time: the same prizes for a night's work are prizes of their own
+    house = {**start, "from": "house"}
+    for hours in (12, 72):
+        sql(CLEAN + "; DELETE FROM v4_contests")
+        out = send(gm, "/staff_contests.php", "value='again'", {**house, "hours": hours})
+        check(num(runs) == 0, f"one made for five days is not run in {hours} hours past the day's limit", words(out)[:300])
+    for hours in (120, 168):
+        sql(CLEAN + "; DELETE FROM v4_contests")
+        send(gm, "/staff_contests.php", "value='again'", {**house, "hours": hours})
+        check(sql("SELECT ends - starts FROM v4_contests WHERE status = 'open'") == [[str(hours * 3600)]], "it is for five days, or longer")
+    sql(CLEAN + "; DELETE FROM v4_contests")
+    send(admin, "/staff_contests.php", "value='again'", {**house, "hours": 12})
+    check(num(runs) == 1, "an administrator makes it as short as they like")
     sql(CLEAN + "; DELETE FROM v4_contests")
 
 
