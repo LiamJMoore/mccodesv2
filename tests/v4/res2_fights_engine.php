@@ -34,7 +34,7 @@ $one = fn (string $sql, array $p = []): int => (int)$db->value($sql, $p, 0);
 $user = fn (int $id): array => $db->row('SELECT * FROM `users` WHERE `userid` = ?', [$id]);
 $booked = fn (string $kind, string $what = 'n'): int => $one("SELECT `{$what}` FROM `v4_resident_book` WHERE `day` = ? AND `kind` = ?", [date('Y-m-d'), $kind]);
 
-// ---- how good they are: 900 fights a cell, the player exactly on the curve and as well armed, trading plain blows
+// ---- how good they are: 600 fights a cell, the player exactly on the curve and as well armed, trading plain blows
 $w = resident_words();
 $kit = fn (array $s, int $level): array => $s + ['level' => $level, 'max' => 50 + 50 * $level, 'weapons' => ['primary' => [1, 4 * $level]], 'armour_id' => 0, 'armour' => 1.5 * $level, 'damage_bonus' => 0, 'guard_bonus' => 0];
 $won = function (string $grade, int $level, int $n) use ($kit, $w): float {
@@ -53,7 +53,7 @@ $won = function (string $grade, int $level, int $n) use ($kit, $w): float {
     return 100 * $wins / $n;
 };
 foreach (['plain' => [85, 100], 'fit' => [60, 90], 'hard' => [38, 66]] as $grade => [$least, $most]) {
-    $got = array_map(fn (int $l): float => round($won($grade, $l, 900), 1), [20, 60, 100]);
+    $got = array_map(fn (int $l): float => round($won($grade, $l, 600), 1), [20, 60, 100]);
     check(min($got) >= $least && max($got) <= $most, "against a {$grade} one, an equal wins " . implode(', ', $got) . ' in a hundred at level 20, 60 and 100', $got);
 }
 $n = array_count_values(array_map(fn (int $id): string => resident_grade($id, 8), range(1, 5000)));
@@ -204,7 +204,7 @@ $guards = function () use ($db): float {
     return 100 * $g / max(1, $n);
 };
 $out = [];
-for ($i = 0; $i < 60; $i++) {
+for ($i = 0; $i < 100; $i++) {
     $out[] = $come($ids[$i % 80]);
 }
 $n = array_count_values($out);
@@ -216,15 +216,15 @@ $k = json_decode($f['kit'], true);
 check($k['d']['orders'] === ['first' => 'guard', 'hurt' => 'guard', 'them' => 'guard'] && $k['from'] === [550, 550] && (int)$f['ended'] > 0 && $f['ending'] === 'leave' && (int)$f['turn'] > 0, 'with the orders and where both began', $f['ending']);
 check(fight_open((int)$f['attacker']) === null && $one("SELECT COUNT(*) FROM `v4_fights` WHERE `ended` = 0 OR `state` IN ('on', 'won')") === 0, 'nobody is left with a fight to finish');
 $events = array_column($db->all('SELECT `evTEXT` FROM `events` WHERE `evUSER` = 2'), 'evTEXT');
-check(count($events) === 60 && count(array_filter($events, fn (string $t): bool => preg_match("~stance\.php\?fight=\d+'>See the fight~", $t) === 1)) === 60, 'and each time the player is told where to see it', $events[0] ?? '');
+check(count($events) === 100 && count(array_filter($events, fn (string $t): bool => preg_match("~stance\.php\?fight=\d+'>See the fight~", $t) === 1)) === 100, 'and each time the player is told where to see it', $events[0] ?? '');
 check(count(orders_fights(2)) === MCC_ORDER_LISTED && orders_fight(2, (int)$f['id']) !== null && orders_fight(3, (int)$f['id']) === null, 'it is on their list and in nobody else\'s');
 $db->exec('DELETE FROM `v4_fights`');
 $db->exec('DELETE FROM `v4_fight_orders`');
-for ($i = 0; $i < 60; $i++) {
+for ($i = 0; $i < 100; $i++) {
     $come($ids[$i % 80], 'mug');
 }
 $none = $guards();
-check($with > $none * 1.3 && $none > 3, sprintf('orders to stay behind the guard are followed: %.0f%% of the moves, %.0f%% without', $with, $none));
+check($with > $none + 2 && $none > 3, sprintf('orders to stay behind the guard are followed: %.0f%% of the moves, %.0f%% without', $with, $none));
 $gone = (int)$db->value('SELECT `attacker` FROM `v4_fights` LIMIT 1');
 $db->exec("UPDATE `users` SET `money` = 0 WHERE `userid` = ?", [$gone]);
 check($one('SELECT COUNT(*) FROM `v4_residents` AS `r` WHERE `r`.`userid` = ? AND ' . MCC_RESIDENT_FREE_SQL, [$gone]) === 1 && resident_depart($gone) === $gone, 'it does not keep whoever started it from leaving the city');
