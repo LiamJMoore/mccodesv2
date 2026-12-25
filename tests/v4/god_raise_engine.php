@@ -348,6 +348,13 @@ $undone(function () use ($db, $id, $vault, $one): void {                // throu
 $undone(function () use ($db, $id, $why, $ids, $start): void {
     $db->insert('v4_hall_terms', ['city' => 1, 'week' => turf_week(), 'userid' => 4]);
     check(str_contains((string)$why('ballot', $id), 'A player is Don'), 'not against a player who is Don');
+    $GLOBALS['set']['engine_hall_snap'] = '1:' . (time() - 60) . ':' . (time() + 600) . ':' . (time() + 1200) . ':' . (int)$db->value('SELECT `location` FROM `users` WHERE `userid` = ?', [$id]);
+    check(str_contains((string)$why('ballot', $id), 'An election has been called'), 'nor while an election called for today is on, which would have the poster');
+    $a = ['who' => $id, 'st' => ['city' => 1, 'monday' => 0]];
+    $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_hall_week'", [turf_week()]);
+    $next = raise_ballot_wait($a, time());
+    check($next > time() + 1200 && $db->value('SELECT 1 FROM `v4_hall_candidates` WHERE `userid` = ?', [$id]) === null, 'and one that waits for Monday lets such an election go by first', $next - time());
+    unset($GLOBALS['set']['engine_hall_snap']);
     $db->exec('UPDATE `v4_hall_terms` SET `ousted` = 1 WHERE `city` = 1');
     $db->run("INSERT INTO `v4_hall_candidates` (`week`, `userid`, `city`, `pledge`, `policy`, `deposit`, `at`) VALUES (?, 3, 1, 'xxxxx', 'blind', 25000, 1)", [hall_next_week()]);
     check(str_contains((string)$why('ballot', $id), 'A player stands') && $why('ballot', $ids[170]) === null, 'nor one who stands there, which is nothing to another city');

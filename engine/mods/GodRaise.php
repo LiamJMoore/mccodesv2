@@ -604,6 +604,9 @@ function raise_ballot_bar(array $x, bool $lock): ?string
     if ((int)$u['location'] !== $city) {
         return 'They are away from home, and can only stand in the city they are in. Wait until they are back.';
     }
+    if (hall_snap($city, $now) !== null) {                              // whoever stood now would stand in that one, and this is a story about Monday's
+        return 'An election has been called in ' . city_name($city) . ' for today. Let them count that one first.';
+    }
     if (!hall_has_residents(hall_next_week($now))) {
         return 'Residents do not stand in this election.';
     }
@@ -698,6 +701,9 @@ function raise_ballot_wait(array &$a, int $now): int
     }
     if ((string)$db->value("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'engine_hall_week'", [], '') !== turf_week($now)) {
         return $now + 300;                                               // last week has not been counted yet
+    }
+    if (($snap = hall_snap($city, $now)) !== null) {
+        return $snap['ends'] + 600;                                      // an election called for today comes first: a poster now would be in that one
     }
     $them = god_one($a['who'], true);
     $with = ['name' => resident_plain((string)$them['u']['username']), 'city' => city_name($city), 'party' => hall_party(resident_party((string)$them['r']['trade'], (string)$them['r']['temper']))['name']];

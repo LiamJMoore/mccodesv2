@@ -19,7 +19,7 @@ const MCC_GOD_ROOM_BEATS = 120;                 // beats shown of one story
 const MCC_GOD_ROOM_AT = 'staff_god.php';
 /** The doors that are always there: page => [name, what is behind it, icon]. The line under each is made of what the hub has read already. */
 const MCC_GOD_ROOM_DOORS = [
-    'staff_strings.php' => ['The Strings', 'Weather, war, sickness and scandal, a whole city at a time.', 'bolt'],
+    'staff_strings.php' => ['The Strings', 'War, weather, sickness, scandal, or an election today.', 'bolt'],
     'staff_harrow.php' => ['Old Man Harrow', 'His chair, his vault, and what they pay him.', 'vault'],
     'staff_harrow.php?at=desk' => ['His letters', 'What he tells the Dons, and what they answer.', 'mail'],
     'staff_residents.php' => ['The residents', 'How many there are, and whether they move at all.', 'users'],
