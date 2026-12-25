@@ -254,6 +254,9 @@ for ($i = 0; $i < 12; $i++) {
     resident_price();
 }
 check($open() === MCC_RESIDENT_PRICES && $one("SELECT COUNT(DISTINCT `target`) FROM `v3_bounties` WHERE `status` = 'open'") === MCC_RESIDENT_PRICES && $one("SELECT COUNT(*) FROM `v3_bounties` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`target` WHERE `u`.`user_level` <> 0") === 0, 'never more than six in the game, on six residents', $open());
+$say = array_map(fn (string $n): string => bounty_quote(['reason' => 'beat', 'reason_n' => 1, 'anonymous' => 0, 'username' => $n]), ['Ann (resident)', 'Bob (resident)', 'Cy (resident)', 'Di (resident)', 'Ed (resident)', 'Flo (resident)', 'player']);
+$words = array_map(fn (string $s): string => explode('&#8221;', $s)[0], $say);
+check(count(array_unique(array_slice($words, 0, 6))) >= 3 && str_contains($words[6], 'They put me in hospital once.'), 'they do not all give the reason in the same words', $say);
 $m = [];
 check(isset($GLOBALS['mcc_resident_steps']['price']), 'and it is part of the residents\' own minute');
 
