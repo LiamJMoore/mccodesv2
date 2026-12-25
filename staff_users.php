@@ -328,7 +328,7 @@ function edit_user_save(int $id): string
             if ($longer && !staff_can('manage_punishments')) {
                 return staff_error("{$f[0]}: your role does not cover that.");
             }
-            $most = in_array($col, ['mailban', 'forumban'], true) ? staff_limit('max_ban') : ($longer && $col === 'jail' ? staff_limit('max_jail') : null);
+            $most = in_array($col, ['mailban', 'forumban'], true) ? staff_limit('max_ban') : ($longer ? staff_limit('max_jail') : null);
             if ($most !== null && (int)$value > max($most * ($longer ? 1440 : 1), (int)$now[$col])) {
                 return staff_error("{$f[0]}: your rank can give {$most} days at most.");
             }

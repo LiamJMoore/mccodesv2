@@ -326,7 +326,7 @@ def form_right(admin, s):
         check(num(f"SELECT {col} FROM users WHERE userid = 2") == 0 and "does not cover" in words(out), f"a role without punishments sets no {col} on the edit form", words(out)[:300])
     edit(s, 2, duties="Sweeps up")
     check(one("SELECT duties FROM users WHERE userid = 2") == "Sweeps up", "and still edits the rest")
-    # jail and hospital are punishments too, and jail has a longest
+    # jail and hospital are punishments too, and have a longest
     for col in ("jail", "hospital"):
         sql(f"UPDATE users SET {col} = 0 WHERE userid = 2")
         out = edit(s, 2, **{col: 5})
@@ -343,6 +343,10 @@ def form_right(admin, s):
     sql(f"UPDATE staff_roles SET manage_punishments = 1 WHERE name = 'Clerk'; DELETE FROM v4_staff_ranks WHERE role = {of}; INSERT INTO v4_staff_ranks (role, seniority, max_jail) SELECT id, 5, 2 FROM staff_roles WHERE name = 'Clerk'")
     out = edit(s, 2, jail=2881)
     check(num("SELECT jail FROM users WHERE userid = 2") == 0 and "2 days" in words(out), "a rank that may jail for two days does not jail for longer there", words(out)[:300])
+    out = edit(s, 2, hospital=2881)
+    check(num("SELECT hospital FROM users WHERE userid = 2") == 0 and "2 days" in words(out), "nor put anybody in hospital for longer", words(out)[:300])
+    edit(s, 2, hospital=2880)
+    check(num("SELECT hospital FROM users WHERE userid = 2") == 2880, "and may for as long")
     edit(s, 2, jail=2880, hospital=30)
     check(sql("SELECT jail, hospital FROM users WHERE userid = 2") == [["2880", "30"]], "and does for two", sql("SELECT jail, hospital FROM users WHERE userid = 2"))
     sql("UPDATE users SET jail = 5000, hospital = 0 WHERE userid = 2")
