@@ -558,7 +558,8 @@ function spy_place(array $m, array $me): bool
         return false;
     }
     $g = $db->row('SELECT * FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$home]);
-    if ($g === null || (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `gang` = ?', [$home]) >= (int)$g['gangCAPACITY'] || $db->exec('UPDATE `v4_spies` SET `back` = 1 WHERE `id` = ? AND `back` = 0', [(int)$m['id']]) !== 1) {
+    // a locking read: whoever came in while we waited for the gang is counted, however early this transaction first looked at anything
+    if ($g === null || (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `gang` = ? LOCK IN SHARE MODE', [$home]) >= (int)$g['gangCAPACITY'] || $db->exec('UPDATE `v4_spies` SET `back` = 1 WHERE `id` = ? AND `back` = 0', [(int)$m['id']]) !== 1) {
         return false;
     }
     $userid = (int)$m['userid'];
