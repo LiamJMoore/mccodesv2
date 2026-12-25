@@ -235,6 +235,9 @@ function hall_poll_city(int $city, ?int $now = null): array
             if ($k['firms'] !== null) {                                  // whoever pays the wages
                 $sum[] = '6 * COALESCE(`j`.`firm` IN (' . implode(', ', array_map(intval(...), explode(',', (string)$k['firms']))) . '), 0)';
             }
+            if ($p['resident'] && ($gate = string_votes($id, $now))) {   // what they said to people from a city that was under water
+                $sum[] = hall_case_sql('`r`.`temper`', $gate);
+            }
             if (!$p['resident']) {                                       // a player they have had dealings with
                 $joins[] = "LEFT JOIN `v4_resident_bonds` AS `b{$i}` ON `b{$i}`.`resident` = `r`.`userid` AND `b{$i}`.`userid` = {$id}";
                 $sum[] = "COALESCE(`b{$i}`.`standing`, 0)";

@@ -148,6 +148,11 @@ function big_job_end(int $id, ?array $dice = null): void
         big_flow($city, 'off', ['gang', $by, $us], [$till ? 'firm' : 'gang', $target, $them], 0, 0, "Nothing came of the business at {$them}. Somebody did not turn up, and it was the one with the keys.");
         return;
     }
+    if (string_job_off($id, $till ? $target : 0, [$by, $till ? $paid : $target])) {
+        big_job_close($j, 'off', 0);                     // one that was asked for from above costs no player anything: Strings.php
+        big_flow($city, 'off', ['gang', $by, $us], [$till ? 'firm' : 'gang', $target, $them], 0, 0, "{$us} thought better of the business at {$them}.");
+        return;
+    }
     // somebody at the company has heard, and would rather pay
     $sum = $till ? (int)(firm_gross($f) * MCC_BIG_BUY_OFF[1] / 100) : 0;
     if ($till && $paid !== $by && $dice[0] <= MCC_BIG_BUY_OFF[0] && $f['till'] - big_floor($f) >= $sum) {

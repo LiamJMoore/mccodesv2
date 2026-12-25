@@ -125,20 +125,23 @@ function big_cracked(int $city): bool
     return big_pulse($city)['crack'] > time();
 }
 
-/** The police go round: under a hard policy, once a week at most, where there is something to go round for. In a transaction. */
-function big_crackdown(int $city): bool
+/** The police go round: under a hard policy, once a week at most, where there is something to go round for. In a transaction. $ordered: from above (Strings.php), whatever the policy, and never to a gang with a player in it. */
+function big_crackdown(int $city, bool $ordered = false): bool
 {
     global $db;
     $now = time();
-    if (big_hall($city)['lean'] !== 'hard') {
+    if (!$ordered && big_hall($city)['lean'] !== 'hard') {
         return false;
     }
+    $ordered && $db->exec("INSERT IGNORE INTO `v4_big_pulse` (`city`, `since`, `at`, `why`) VALUES (?, ?, 0, '[]')", [$city, $now]);
     $p = $db->row('SELECT * FROM `v4_big_pulse` WHERE `city` = ? FOR UPDATE', [$city]);
     $gangs = array_map('intval', array_column($db->all('SELECT `gang`, COUNT(*) AS `n` FROM `v4_big_covers` AS `c` WHERE `city` = ? AND `gang` <> ? AND EXISTS (SELECT 1 FROM `v4_resident_gangs` AS `x` WHERE `x`.`gang` = `c`.`gang`) GROUP BY `gang` ORDER BY `n` DESC, `gang` LIMIT 3', [$city, big_don_gang($city)]), 'gang'));
-    if ($p === null || (int)$p['crack'] > $now - MCC_BIG_CRACK_REST + MCC_BIG_CRACK || !$gangs) {
+    $ordered && $gangs = array_values(array_filter($gangs, fn (int $g): bool => !string_players_in([$g], true)));
+    if ($p === null || (int)$p['crack'] > ($ordered ? $now : $now - MCC_BIG_CRACK_REST + MCC_BIG_CRACK) || !$gangs) {
         return false;
     }
     $lead = big_leader($gangs[0]);
+    $lead = $ordered && $lead !== null && !string_free([(int)$lead['userid']]) ? null : $lead;       // somebody a player is counting on is asked another day
     if ($lead !== null) {
         $lead = $db->row('SELECT `userid` FROM `users` WHERE `userid` = ? AND `user_level` = 0 AND `jail` = 0 AND `hospital` = 0 FOR UPDATE', [(int)$lead['userid']]);
     }

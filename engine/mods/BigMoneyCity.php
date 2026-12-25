@@ -76,6 +76,7 @@ function big_reasons(int $city): array
     $rate !== null && (float)$rate >= 7 && $why[] = ['The envelopes are heavy, and it is on the price of everything', -12];
     $rate === null && (int)$f['n'] > 0 && $why[] = ['Nobody is paying to keep their windows', 8];
     big_cracked($city) && $why[] = ['The police are in every doorway, where the customers used to be', -12];
+    array_push($why, ...string_reasons($city));          // a flood, a sickness, or a season somebody has arranged: Strings.php
     $why = array_values(array_filter($why, fn (array $w): bool => $w[1] !== 0));
     usort($why, fn (array $a, array $b): int => abs($b[1]) <=> abs($a[1]));
     return $why;
@@ -165,7 +166,7 @@ function big_feed(int $city): bool
     $next = array_map('intval', array_column($db->all("SELECT `id` FROM `v4_firms` WHERE `npc` = 1 AND `state` = 'open' AND `city` = ? AND `id` > ? ORDER BY `id` LIMIT " . MCC_BIG_FEED, [$city, (int)$p['upto']]), 'id'));
     foreach ($next as $id) {
         $f = big_firm($id);
-        if ($f !== null) {
+        if ($f !== null && ($p['state'] === 'boom' || !string_spares($city, $id))) {
             $f['st']['boost'][] = [$p['state'] === 'boom' ? MCC_BIG_BOOST : -MCC_BIG_BOOST, 1];
             firm_save($f);
         }
