@@ -28,6 +28,7 @@
 .lots a{display:flex;align-items:center;gap:14px;padding:9px 8px;margin:0 -8px;border-radius:var(--r2);color:var(--ink);text-decoration:none}
 .lots li{border-bottom:1px solid var(--line)}.lots a:hover{background:var(--card2)}
 .lots a>span:nth-of-type(1){flex:1;min-width:0}.lots .tag{margin:0 8px}
+.page .folk-then{margin:28px 0 8px}.lots em{font-style:normal;font-weight:600;color:var(--acc3)}
 .end{text-align:right;white-space:nowrap}.end b{font:900 23px/1.1 var(--disp);font-variant-numeric:tabular-nums}.end small{font-variant-numeric:tabular-nums}
 .sell{margin:30px -26px 0;padding:2px 26px 14px;background:#111114;border:solid var(--line);border-width:1px 0}
 .sell-form{display:grid;gap:18px;justify-items:start}

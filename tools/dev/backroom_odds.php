@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 
 /**
  * What the Back Room really pays, worked out from the game's own rules (engine/mods/Backroom.php). No database needed.

@@ -19,7 +19,7 @@ $who = fight_fighters([$userid, ...$house], false, $house);          // the hous
 $me = $who[$userid];
 $bots = array_values(array_filter($bots, fn ($b) => isset($who[(int)$b['id']])));
 if (!$bots) {
-    page_stop('The tent is empty', "No fighters have signed up. Come back another day, or see <a href='targets.php'>who is in reach</a> outside.", 'swords', 'explore.php', 'Explore');
+    page_stop('The tent is empty', "No fighters have signed up. Come back another day, or see <a href='targets.php#near'>who is in reach</a> outside.", 'swords', 'explore.php', 'Explore');
 }
 // those in this city first, then nearest to the player's own level; those already beaten last. For a first fight the weakest stands at the front
 $first = array_sum(array_column($bots, 'mine')) === 0;
@@ -29,7 +29,7 @@ $won = array_filter($bots, fn ($b) => (int)$b['mine'] > 0);
 $city = fn (array $b): int => (int)$who[(int)$b['id']]['location'];
 $asked = tent_returns($userid, (int)$ir['level'], array_column(array_filter($bots, fn (array $b): bool => $b['state'] !== null), null, 'id'), array_combine(array_column($won, 'id'), array_map($city, $won)), (int)$ir['location']);
 $left = array_sum(array_column($bots, 'prize')) - array_sum(array_column($won, 'prize'));
-echo "<h3>Battle Tent</h3><p class='lede'>House fighters, no questions asked. Beat one for the first time and the tent pays the prize. Everybody in here has a habit, and beating them is how you learn it. For somebody outside, see <a href='targets.php'>who is in reach</a>.</p>
+echo "<h3>Battle Tent</h3><p class='lede'>House fighters, no questions asked. Beat one for the first time and the tent pays the prize. Everybody in here has a habit, and beating them is how you learn it. For somebody outside, see <a href='targets.php#near'>who is in reach</a>.</p>
 <dl class='facts'><div><dt>Beaten by you</dt><dd>" . count($won) . ' of ' . count($bots) . '</dd></div><div><dt>Prizes still to win</dt><dd>' . money_formatter($left) . '</dd></div><div><dt>A fight costs</dt><dd>' . number_format(fight_cost($me)) . ' energy</dd></div></dl>';
 echo echoes('ring', $userid, $past);
 if ($asked) {

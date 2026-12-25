@@ -61,7 +61,7 @@ function yg_op_plans(array $y, bool $free): string
     }
     $o = "<p class='lede'>Pick a plan, find a crew, get ready for it, and then live with one night of decisions. " . ($may ? '' : 'The president, or whoever runs operations, picks one.') . "</p><ul class='syn-plans'>";
     $later = '';
-    $active = min(MCC_SYN_HOUSE_MOST, max(1, count(array_filter($y['members'], fn (array $m): bool => (int)$m['laston'] > time() - 3 * 86400))));
+    $active = syn_about((int)$g['gangID']);
     foreach (syn_plans() as $key => $p) {
         $needs = max($p['needs'], syn_least($p));
         $places = count($p['crew']);

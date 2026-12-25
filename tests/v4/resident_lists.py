@@ -71,8 +71,8 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     sql("UPDATE users SET level = 5, location = 1, energy = maxenergy WHERE userid = 2")
     up = int(php("echo $db->value('SELECT COUNT(*) FROM `v4_residents` WHERE ' . resident_awake_sql('v4_residents'), [(int)date('G')]);"))
     b = p.get("/usersonline.php")[2]
-    check(f"{up} are up, the latest 24 below" in b and len(re.findall("Up and about</small>", b)) == 24, "whoever is first in after a quiet night finds them up", re.findall(r"<p class=.lede.>.*?</p>", b))
-    check("1 player in the last" in b and "(resident)" not in b.split("Residents about")[0], "and they are not counted as online")
+    check(f"{up} are up, played by the computer" in b and len(re.findall("Up and about</small>", b)) == 6, "whoever is first in after a quiet night finds them up", re.findall(r"<p class=.lede.>.*?</p>", b))
+    check("No other player is in just now" in b and "(resident)" not in b.split("Residents about")[0], "and they are not counted as online")
 
     first = ids(b.split("Residents about")[1])[0]
     city = one(f"SELECT cityname FROM users JOIN cities ON cityid = location WHERE userid = {first}")
@@ -134,12 +134,13 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     sql("UPDATE users SET jail = 3, jail_reason = 'x' WHERE userid = 3")
     sql("UPDATE users SET hospital = 3, hospreason = 'x' WHERE userid = 4")
     sql("UPDATE users SET location = 1 WHERE userid IN (3, 4)")
-    for page, who, where in (("/jail.php", "3", "behind bars"), ("/hospital.php", "4", "in the beds")):
+    sql("UPDATE users SET money = 1000000 WHERE userid = 2")      # enough to bail out anybody
+    for page, who, where, most in (("/jail.php", "3", "behind bars", 12), ("/hospital.php", "4", "in the beds", 8)):
         b = page_of(p.get(page)[2])
         n = one("SELECT COUNT(*) FROM users u JOIN v4_residents r USING (userid) WHERE u.%s > 0" % page[1:-4])
         got = ids(b.split("class='lede'")[1])
-        check(f"1 player and {n} residents {where}." in lede(b) and got[0] == who and b.index(f"u={who}'") < b.index("<h4>Residents</h4>") and len(got) == 41, f"{page}: a player with three minutes to go stands before {n} residents with three hundred", (lede(b), len(got)))
-        check(b.count("<ul class='ward'>" if "hosp" in page else "<ul class='cells'>") == 2 and f"the 40 with the longest to go" in b, "in lists of their own, and not a wall of them")
+        check(f"1 player and {n} residents {where}." in lede(b) and got[0] == who and b.index(f"u={who}'") < b.index("<h4>Residents</h4>") and len(got) == most + 1, f"{page}: a player with three minutes to go stands before {n} residents with three hundred", (lede(b), len(got)))
+        check(b.count("<ul class='ward'>" if "hosp" in page else "<ul class='cells'>") == 2 and f"And {int(n) - most} more residents" in b, "in lists of their own, and not a wall of them")
         check("bed" in where or "Bail costs $" in lede(b) and "A bust costs" in lede(b), "with residents inside too, it says what bail and a bust cost" if "jail" in page else "and nobody is sold bail in a hospital", lede(b))
     sql("UPDATE users SET hospital = 4 WHERE userid = 2")
     b = page_of(p.get("/hospital.php")[2])
@@ -184,7 +185,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     print("What it costs")
     sql("UPDATE users u JOIN v4_residents r USING (userid) SET u.jail = 300, u.jail_reason = 'x' WHERE u.userid % 5 = 0")
     sql("UPDATE users u JOIN v4_residents r USING (userid) SET u.hospital = 300, u.hospreason = 'x' WHERE u.userid % 5 = 1")
-    for page in ("explore.php", "explore.php?d=market", "targets.php", "battletent.php", "hospital.php", "jail.php", "usersonline.php", "userlist.php?by=laston", "residents.php", "residents.php?p=2", "search.php", "search.php?folk=residents", link, "monorail.php", "stats.php"):
+    for page in ("explore.php", "explore.php?d=market", "targets.php", "battletent.php", "hospital.php", "jail.php", "usersonline.php", "userlist.php?by=laston", "userlist.php?who=all&by=level", "residents.php", "residents.php?p=2", "search.php", "search.php?folk=residents", link, "monorail.php", "stats.php"):
         p.get("/" + page)
         code, _, b = p.get("/" + page)
         n, size = int(re.search(r'class="foot">(\d+) queries', b).group(1)), len(gzip.compress(b.encode("latin-1")))

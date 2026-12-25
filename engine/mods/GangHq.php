@@ -49,9 +49,11 @@ const MCC_GANG_DEEDS = [
     'errands' => [1 / 2, 40, 'errand', 'errands'], 'cases' => [1 / 8, 48, 'case cracked', 'cases cracked'], 'relics' => [1 / 4, 40, 'relic found', 'relics found'],
     'shift' => [1 / 4, 100, 'shift on the house', 'shifts on the house'], 'vault' => [1000, 80, 'dollar in the vault', 'dollars in the vault'], 'goods' => [500, 60, 'dollar of goods', 'dollars of goods'], 'armoury' => [500, 60, 'dollar of kit', 'dollars of kit'],
 ];
-/** What a week's goal can be: counter => [at least this much for each member, at most 20 of them, and what to ask for]. */
+/** Deeds that ask for no work: an envelope, and what anybody can put in the vault for a dollar. They count for points, and say nothing about who is about. */
+const MCC_GANG_IDLE = ['daily', 'vault', 'goods', 'armoury'];
+/** What a week's goal can be, and what one from before may still be ('daily' is not picked any more: it is the one thing here that asks for no work): counter => [at least this much for each member, at most 20 of them, and what to ask for]. */
 const MCC_GANG_GOALS = ['crimes' => [40, 'Pull off %s crimes'], 'gym' => [120, 'Train %s times in the gym'], 'fights_won' => [4, 'Win %s fights'], 'missions' => [6, 'Finish %s missions'], 'heists' => [1, 'Pull off %s heists'], 'daily' => [4, 'Collect %s daily rewards']];
-const MCC_GANG_GOAL_PAY = 5000;            // to the vault when it is met, for each member (up to 20)
+const MCC_GANG_GOAL_PAY = 5000;            // to the vault when it is met, for each of them who did something in the last two weeks (up to 20)
 const MCC_GANG_GOAL_XP = 200;
 const MCC_GANG_DEEDS_WEEKS = 5;            // how long the board is kept, and what a goal is worked out from
 $GLOBALS['mcc_hq_cache'] ??= [];
@@ -263,7 +265,10 @@ function hq_bonus(int $userid, string $kind): int
     if (!isset($of[$kind])) {
         return 0;
     }
-    $mine = $GLOBALS['mcc_hq_cache'][$userid] ??= array_column($db->all('SELECT `r`.`room`, `r`.`level`, `r`.`gang` FROM `users` AS `u` INNER JOIN `v4_gang_rooms` AS `r` ON `r`.`gang` = `u`.`gang` AND `r`.`level` > 0 WHERE `u`.`userid` = ?', [$userid]), null, 'room');
+    if (!isset($GLOBALS['mcc_hq_cache'][$userid])) {
+        beside_row('hq', $userid);
+    }
+    $mine = $GLOBALS['mcc_hq_cache'][$userid];
     [$room, $per] = $of[$kind];
     $level = (int)($mine[$room]['level'] ?? 0);
     if ($level > 0 && $room === 'war') {
@@ -274,6 +279,15 @@ function hq_bonus(int $userid, string $kind): int
     return $level * $per;
 }
 bonus_provide('hq_bonus', 'Your gang\'s house', 'yourgang.php');
+beside('hq', "`u`.`gang`, (SELECT GROUP_CONCAT(`hr`.`room`, ':', `hr`.`level`) FROM `v4_gang_rooms` AS `hr` WHERE `hr`.`gang` = `u`.`gang` AND `hr`.`level` > 0) AS `rooms`", '', function (int $id, array $r): void {
+    if (!isset($GLOBALS['mcc_hq_cache'][$id])) {
+        $GLOBALS['mcc_hq_cache'][$id] = [];
+        foreach (array_filter(explode(',', (string)$r['rooms'])) as $one) {
+            [$room, $level] = explode(':', $one);
+            $GLOBALS['mcc_hq_cache'][$id][$room] = ['room' => $room, 'level' => $level, 'gang' => $r['gang']];
+        }
+    }
+});
 
 /* ---- what members do ---- */
 
@@ -377,7 +391,7 @@ function gang_week_turn(array $g): bool
 
 /**
  * This week's goal: ['stat', 'target', 'have', 'money', 'paid', 'text']. Worked out once a week from what the members did in
- * the weeks before (a tenth more than their average, and never less than a fair amount for each member), and paid into
+ * the weeks before (a tenth more than their average, and never less than a fair amount for each member who took part), and paid into
  * the vault the moment somebody looks and it has been met. $g is from gang_get() and $board is gang_board(), for this week.
  */
 function gang_goal(array $g, int $members, array $board): array
@@ -391,9 +405,9 @@ function gang_goal(array $g, int $members, array $board): array
         foreach ($db->all('SELECT `stat`, AVG(`n`) AS `n` FROM (SELECT `stat`, `week`, SUM(`amount`) AS `n` FROM `v4_gang_deeds` WHERE `gang` = ? AND `week` < ? GROUP BY `stat`, `week`) AS `w` GROUP BY `stat`', [$gang, $week]) as $r) {
             $past[$r['stat']] = (float)$r['n'];
         }
-        $known = array_values(array_filter(array_keys(MCC_GANG_GOALS), fn (string $s): bool => ($past[$s] ?? 0) > 0)) ?: ['crimes', 'missions', 'daily'];
+        $known = array_values(array_filter(array_keys(MCC_GANG_GOALS), fn (string $s): bool => $s !== 'daily' && ($past[$s] ?? 0) > 0)) ?: ['crimes', 'missions'];
         $stat = $known[crc32("{$gang}/{$week}") % count($known)];
-        $heads = max(1, min(20, $members));
+        $heads = max(1, min(20, $members, gang_heads($gang)));
         $goal = ['stat' => $stat, 'target' => (int)max(ceil(MCC_GANG_GOALS[$stat][0] * $heads), ceil(1.1 * ($past[$stat] ?? 0))), 'money' => MCC_GANG_GOAL_PAY * $heads, 'paid' => 0];
         $db->run('INSERT IGNORE INTO `v4_gang_goals` (`gang`, `week`, `stat`, `target`, `money`) VALUES (?, ?, ?, ?, ?)', [$gang, $week, $goal['stat'], $goal['target'], $goal['money']]);
     }
@@ -404,6 +418,21 @@ function gang_goal(array $g, int $members, array $board): array
     }
     $goal['text'] = sprintf(MCC_GANG_GOALS[$goal['stat']][1], number_format((int)$goal['target']));
     return $goal;
+}
+
+/** MCC_GANG_IDLE as a list for a query. */
+function gang_idle_sql(): string
+{
+    return "'" . implode("', '", MCC_GANG_IDLE) . "'";
+}
+
+/** The people a new goal is for: whoever has done some work for the gang in the two weeks before, or everybody when nobody has yet. One person counts once, whatever they call themselves. */
+function gang_heads(int $gang): int
+{
+    global $db;
+    $rows = $db->all("SELECT `u`.`userid`, EXISTS (SELECT 1 FROM `v4_gang_deeds` AS `d` WHERE `d`.`gang` = `u`.`gang` AND `d`.`week` IN (?, ?) AND `d`.`userid` = `u`.`userid` AND `d`.`stat` NOT IN (" . gang_idle_sql() . ")) AS `did` FROM `users` AS `u` WHERE `u`.`gang` = ?",
+        [turf_week(time() - 7 * 86400), turf_week(time() - 14 * 86400), $gang]);
+    return count(array_unique(accounts_hands(array_column(array_filter($rows, fn (array $r): bool => (int)$r['did'] === 1) ?: $rows, 'userid'))));
 }
 
 /** Pay a week's goal if it was met and has not been paid. Call with the gang locked. */

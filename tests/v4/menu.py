@@ -154,7 +154,7 @@ def main():
         everything()
         body = s.get(MINE)[2]
         yours, start = group(body, "Yours"), group(body, "Start something")
-        want = {"yourgang.php": "The Red Hand", "club.php": "Ann &lt;i&gt;&amp;&lt;/i&gt; &#039;Co&#039;", "business.php": "Ann &lt;i&gt;&amp;&lt;/i&gt; &#039;Co&#039;", "firms.php?see=902": "Someone Else Ltd", "outfit.php": "Your Outfit",
+        want = {"yourgang.php": "The Red Hand", "club.php": "Ann &lt;i&gt;&amp;&lt;/i&gt; &#039;Co&#039;", "business.php": "Ann &lt;i&gt;&amp;&lt;/i&gt; &#039;Co&#039;", "firms.php?f=902": "Someone Else Ltd", "outfit.php": "Your Outfit",
                 "turf.php": "Your Blocks", "island.php": "A Very Long Name For An Island", "house.php": "Your House", "loft.php": "&lt;u&gt;Top&lt;/u&gt; Floor", "vehicles.php": "Your Saloon", "motors.php": "The Lock-up", "pet.php": "&lt;s&gt;Rex&lt;/s&gt;",
                 "family.php": "The O&#039;Hara family", "track.php": "Grey &lt;b&gt;Day&lt;/b&gt;", "corner.php": "Your Fighters", "hunter.php": "Hunter&rsquo;s Licence", "stall.php?mine": "Odds &lt;b&gt;&amp;&lt;/b&gt; Ends", "port.php": "The Little &lt;b&gt;Nell&lt;/b&gt;", "stocks.php?v=own": "Your Shares", "crypto.php": "Your Coins", "bodyguards.php": "Your Bodyguards"}
         got = {k: v[0] for k, v in (yours or {}).items()}

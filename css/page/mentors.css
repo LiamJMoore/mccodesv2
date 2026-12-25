@@ -1,5 +1,5 @@
 @charset "ISO-8859-1";
-@import url("../people.css?1");
+@import url("../people.css?2");
 /* Two people and a list of what they are waiting for. */
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .page section{margin:0 0 30px}

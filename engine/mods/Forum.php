@@ -107,7 +107,10 @@ function forum_image(string|array $src): string
 function forum_html(string $typed): string
 {
     // [userbox]5[/userbox] was handed to a function that could not take it, and stopped the whole topic from opening
-    $text = (string)preg_replace('~\[/?userbox\]~i', '', $typed);
+    $text = $typed;
+    do {                                                       // again, until there is none: taking one out can leave another where it was
+        $text = (string)preg_replace('~\[/?userbox\]~i', '', $text, -1, $n);
+    } while ($n > 0);
     $html = (string)bbcode::getInstance()->bbcode_parse($text);
     // the engine's own labels, said more quietly; the words cannot come from the player, whose < is escaped by now
     $html = (string)preg_replace(["~<div class='quotetop'>QUOTE \((.*?)\)</div>~", "~<div class='quotetop'>QUOTE</div>~", "~<div class='codetop'>CODE</div>~"],

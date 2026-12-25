@@ -259,6 +259,7 @@ function fight_fighters(array $ids, bool $lock = false, array $house = []): arra
         $out[(int)$r['userid']] = $r;
     }
     $out = armoury_arm($out);          // what their gang has lent them is in their hands
+    bonus_prime(array_values(array_diff(array_keys($out), array_map('intval', $house))));          // what every bonus below comes from, for all of them at once
     $gear = fight_items(array_merge(array_column($out, 'equip_primary'), array_column($out, 'equip_secondary'), array_column($out, 'equip_armor')));
     foreach ($out as $id => $r) {
         $weapons = [];
@@ -276,6 +277,20 @@ function fight_fighters(array $ids, bool $lock = false, array $house = []): arra
         ];
     }
     return arms_arm($out);                       // and the things among them that have papers are what they are
+}
+
+beside('away', '(SELECT `wt`.`arrives` FROM `v3_travel` AS `wt` WHERE `wt`.`userid` = `w`.`who` AND `wt`.`arrives` > {now}) AS `road`, (SELECT `wi`.`there` FROM `v4_islands` AS `wi` WHERE `wi`.`userid` = `w`.`who`) AS `isle`', '', function (int $id, array $r): void {
+    $GLOBALS['mcc_fight_away'][$id] = ['road' => $r['road'] !== null, 'isle' => island_is_there((int)$r['isle'])];
+});
+
+/** Whether a fighter is out of the city: ['road' => they are travelling, 'isle' => they are on their island]. Read with their bonuses just before, or now. */
+function fight_away(array $who): array
+{
+    $id = (int)$who['userid'];
+    if (!isset($GLOBALS['mcc_fight_away'][$id])) {
+        beside_row('away', $id);
+    }
+    return $GLOBALS['mcc_fight_away'][$id];
 }
 
 /** Items by number: name, weapon and armour. Asked for once each in a page load. */
@@ -319,10 +334,10 @@ function fight_refusal(array $me, array $them): ?string
         (int)$them['jail'] > 0 => "{$name} is in jail.",
         (int)$them['hp'] < 5 => "{$name} is already out cold.",
         (int)$me['gang'] > 0 && (int)$me['gang'] === (int)$them['gang'] => "{$name} is in your gang.",
-        travel_of((int)$me['userid']) !== null => 'You are travelling.',
-        travel_of((int)$them['userid']) !== null => "{$name} is travelling and out of reach. Try again when they arrive.",
-        island_there((int)$me['userid']) => 'You are on your island.',
-        island_there((int)$them['userid']) => "{$name} is on their island and out of reach.",
+        fight_away($me)['road'] => 'You are travelling.',
+        fight_away($them)['road'] => "{$name} is travelling and out of reach. Try again when they arrive.",
+        fight_away($me)['isle'] => 'You are on your island.',
+        fight_away($them)['isle'] => "{$name} is on their island and out of reach.",
         ($fair = fair_refusal($me, $them)) !== null => $fair,
         (int)$me['location'] !== (int)$them['location'] => seek_unseen((int)$them['userid']) ? "{$name} is not in this city, and nobody will say where." : "{$name} is in " . e(city_name((int)$them['location'])) . '. You have to be in the same city.',
         ($peace = peace_holds($me, $them)) > 0 => "There is peace between you and {$name} until " . date('l, g:i a', $peace) . '. Only a gang war, or a price on their head, comes before it.',
@@ -533,7 +548,7 @@ function fight_lose(array $f, array $me, array $them): array
     $f['exp'] = fight_take_exp($me, MCC_FIGHT_LOSS_EXP + abs((int)$me['level'] - (int)$them['level']));
     event_add($f['defender'], "<a href='viewuser.php?u={$f['attacker']}'>" . e($me['username']) . '</a> attacked you and lost.' . orders_alert($f) . bounty_seen_off($me, $them));
     $db->insert('attacklogs', ['attacker' => $f['attacker'], 'attacked' => $f['defender'], 'result' => 'lost', 'time' => time(), 'stole' => 0, 'attacklog' => fight_log_html($f, $me['username'], $them['username'])]);
-    look_beaten($f['attacker'], $them['username']);
+    (int)$me['user_level'] === 0 && (int)$them['user_level'] === 0 || look_beaten($f['attacker'], $them['username']);          // residents among themselves heal at once: every face marked this week goes into every page
     $f['respect'] = 0;
     if (fight_at_war((int)$me['gang'], (int)$them['gang'])) {
         $names = array_column($db->all('SELECT `gangID`, `gangNAME` FROM `gangs` WHERE `gangID` IN (?, ?) ORDER BY `gangID` FOR UPDATE', [(int)$me['gang'], (int)$them['gang']]), 'gangNAME', 'gangID');

@@ -3,14 +3,15 @@ declare(strict_types=1);
 
 /** Drawings for journeys: the chart, and what crosses it. Worked out from the cities' numbers; nothing is stored. */
 
-/** Every city: [id => ['name', 'desc', 'level', 'people' (players), 'folk' (residents), 'place']], in the order of the line. One query. */
-function travel_cities(): array
+/** Every city: [id => ['name', 'desc', 'level', 'place']], in the order of the line, and with $count who is there: 'people' (players) and 'folk' (residents). One query. */
+function travel_cities(bool $count = true): array
 {
     global $db;
     $out = [];
-    foreach ($db->all('SELECT `c`.`cityid`, `c`.`cityname`, `c`.`citydesc`, `c`.`cityminlevel`, COALESCE(`n`.`people`, 0) AS `people`, COALESCE(`n`.`folk`, 0) AS `folk` FROM `cities` AS `c`
-        LEFT JOIN (SELECT `location`, SUM(`user_level` <> 0) AS `people`, SUM(`user_level` = 0 AND `username` LIKE ?) AS `folk` FROM `users` FORCE INDEX (`v5_seek`) GROUP BY `location`) AS `n` ON `n`.`location` = `c`.`cityid` ORDER BY `c`.`cityminlevel`, `c`.`cityid`', ['%' . MCC_RESIDENT_MARK]) as $c) {
-        $out[(int)$c['cityid']] = ['name' => (string)$c['cityname'], 'desc' => (string)$c['citydesc'], 'level' => (int)$c['cityminlevel'], 'people' => (int)$c['people'], 'folk' => (int)$c['folk'], 'place' => travel_place((int)$c['cityid'])];
+    foreach ($db->all(!$count ? 'SELECT `cityid`, `cityname`, `citydesc`, `cityminlevel` FROM `cities` ORDER BY `cityminlevel`, `cityid`' : 'SELECT `c`.`cityid`, `c`.`cityname`, `c`.`citydesc`, `c`.`cityminlevel`, COALESCE(`n`.`people`, 0) AS `people`, COALESCE(`n`.`folk`, 0) AS `folk` FROM `cities` AS `c`
+        LEFT JOIN (SELECT `location`, SUM(`user_level` <> 0) AS `people`, SUM(`user_level` = 0) - (SELECT COUNT(*) FROM `challengebots` AS `b` INNER JOIN `users` AS `y` ON `y`.`userid` = `b`.`cb_npcid` WHERE `y`.`user_level` = 0 AND `y`.`location` = `users`.`location`) AS `folk`
+            FROM `users` FORCE INDEX (`v8_town`) GROUP BY `location`) AS `n` ON `n`.`location` = `c`.`cityid` ORDER BY `c`.`cityminlevel`, `c`.`cityid`') as $c) {             // counted in the key alone, as city_state() does
+        $out[(int)$c['cityid']] = ['name' => (string)$c['cityname'], 'desc' => (string)$c['citydesc'], 'level' => (int)$c['cityminlevel'], 'place' => travel_place((int)$c['cityid'])] + ($count ? ['people' => (int)$c['people'], 'folk' => (int)$c['folk']] : []);
     }
     return $out;
 }

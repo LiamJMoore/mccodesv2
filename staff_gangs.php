@@ -18,12 +18,12 @@ const MCC_INT_MAX = 2147483647;
 
 /**
  * The parts of a gang that can be edited: action => [title, needs a reason, fields]. A field is the name on the form
- * => [column, label, kind]. Kinds: 'name', 'short' (5 letters), 'long', 'int', 'capacity' (1 or more), 'member', 'crime'.
+ * => [column, label, kind]. Kinds: 'name', 'short' (5 letters), 'long', 'int', 'purse', 'capacity' (1 or more), 'member', 'crime'.
  */
 const MCC_GANG_EDITS = [
     'gedit_name' => ['Name and description', false, ['gangNAME' => ['gangNAME', 'Name', 'name'], 'gangDESC' => ['gangDESC', 'Description', 'long']]],
     'gedit_prefix' => ['Tag', false, ['gangPREF' => ['gangPREF', 'Tag, up to 5 letters', 'short']]],
-    'gedit_finances' => ['Vault and respect', true, ['money' => ['gangMONEY', 'Money', 'int'], 'crystals' => ['gangCRYSTALS', 'Gold', 'int'], 'respect' => ['gangRESPECT', 'Respect', 'int']]],
+    'gedit_finances' => ['Vault and respect', true, ['money' => ['gangMONEY', 'Money', 'purse'], 'crystals' => ['gangCRYSTALS', 'Gold', 'purse'], 'respect' => ['gangRESPECT', 'Respect', 'int']]],
     'gedit_staff' => ['Leaders', true, ['president' => ['gangPRESIDENT', 'President', 'member'], 'vicepres' => ['gangVICEPRES', 'Vice-president', 'member']]],
     'gedit_capacity' => ['Capacity', true, ['capacity' => ['gangCAPACITY', 'Members it can hold', 'capacity']]],
     'gedit_crime' => ['Organised crime', true, ['crime' => ['gangCRIME', 'Crime being planned', 'crime'], 'chours' => ['gangCHOURS', 'Hours left', 'int']]],
@@ -101,12 +101,9 @@ function admin_gang_credit(): void
             $said = staff_error($why);
         } else {
             $said = $db->transaction(function () use ($db, $id, $money, $crystals, $reason): string {
-                $g = $db->row('SELECT `gangNAME`, `gangMONEY`, `gangCRYSTALS` FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$id]);
+                $g = $db->row('SELECT `gangNAME` FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$id]);
                 if ($g === null) {
                     return staff_error('There is no such gang.');
-                }
-                if ($g['gangMONEY'] + $money > MCC_INT_MAX || $g['gangCRYSTALS'] + $crystals > MCC_INT_MAX) {
-                    return staff_error('Their vault cannot hold that much.');
                 }
                 if (!staff_once("gangcredit:{$id}:{$money}:{$crystals}", MCC_GANG_CREDIT_AGAIN)) {
                     return staff_error('That gang was given exactly this a moment ago. Wait ' . MCC_GANG_CREDIT_AGAIN . ' seconds if you mean to do it twice.');
@@ -159,8 +156,12 @@ function admin_gang_ops(): void
             continue;
         }
         $id = in_int('op', 0, $_POST);
-        $op = $db->row('SELECT `o`.`name`, `g`.`gangNAME` FROM `v4_gang_ops` AS `o` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `o`.`gang` WHERE `o`.`id` = ? AND `o`.`live` = 1', [$id]);
+        $op = $db->row('SELECT `o`.`name`, `o`.`at`, `g`.`gangNAME` FROM `v4_gang_ops` AS `o` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `o`.`gang` WHERE `o`.`id` = ? AND `o`.`live` = 1', [$id]);
         $hours = max(0, min(240, in_int('hours', 0, $_POST)));
+        if ($op !== null && $what === 'move' && time() + $hours * 3600 < (int)$op['at'] && ($why = staff_limited()) !== '') {
+            $said = staff_error($why);                    // what they earn would come sooner
+            continue;
+        }
         if ($op === null || !($what === 'move' ? syn_staff_move($id, time() + $hours * 3600) : syn_staff_off($id))) {
             $said = staff_error('That operation is already over.');
             continue;
@@ -212,7 +213,8 @@ function gang_value(string $kind, string $typed, int $gang): string|int|null
     global $db;
     $n = ctype_digit($typed) && strlen($typed) < 11 && (int)$typed <= MCC_INT_MAX ? (int)$typed : null;
     return match ($kind) {
-        'name' => strlen($typed) <= 60 && preg_match("/^[a-z0-9_]+([\\s]{1}[a-z0-9_]|[a-z0-9_])+$/i", $typed) ? $typed : null,
+        'purse' => ctype_digit($typed) && strlen($typed) < 17 && (int)$typed <= 10 ** 15 ? (int)$typed : null,          // as much as a player's purse can be set to
+        'name' => strlen($typed) <= 60 && preg_match(MCC_NAME_RULE, $typed) ? $typed : null,
         'short' => strlen($typed) <= 5 && ($text = trim(strip_tags($typed))) !== '' ? $text : null,
         'long' => strlen($typed) <= 20000 && ($text = trim(strip_tags($typed))) !== '' ? $text : null,
         'int' => $n,
@@ -239,7 +241,7 @@ function gang_save(string $action, int $id): string
     if ($action === 'gedit_finances' && ($why = staff_limited()) !== '') {
         return staff_error($why);
     }
-    return $db->transaction(function () use ($db, $id, $title, $needs, $fields, $reason): string {
+    return $db->transaction(function () use ($db, $action, $id, $title, $needs, $fields, $reason): string {
         $now = $db->row('SELECT * FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$id]);
         $set = $log = [];
         foreach ($fields as $name => [$col, $label, $kind]) {
@@ -267,6 +269,10 @@ function gang_save(string $action, int $id): string
         }
         if (!$set) {
             return staff_error('You did not change anything.');
+        }
+        // a crime set for them, or brought nearer, pays into the vault
+        if ($action === 'gedit_crime' && ($set['gangCRIME'] ?? (int)$now['gangCRIME']) > 0 && (isset($set['gangCRIME']) || $set['gangCHOURS'] < (int)$now['gangCHOURS']) && ($why = staff_limited()) !== '') {
+            return staff_error($why);
         }
         $db->exec('UPDATE `gangs` SET ' . implode(', ', array_map(fn ($c) => "`{$c}` = ?", array_keys($set))) . ' WHERE `gangID` = ?', [...array_values($set), $id]);
         staff_log("Edited gang ID {$id}: " . implode(', ', $log) . ($needs ? " with the reason {$reason}" : ''));
@@ -296,7 +302,7 @@ function admin_gang_edit(string $action): void
         $hidden["was_{$name}"] = $value;
         $form .= match ($kind) {
             'long' => staff_field($label, $name, $value, 'textarea'),
-            'int', 'capacity' => staff_field($label, $name, $value, 'number'),
+            'int', 'purse', 'capacity' => staff_field($label, $name, $value, 'number'),
             'member' => staff_select($label, $name, ($col === 'gangVICEPRES' || $value === '0' ? [0 => 'Nobody'] : []) + $members + ($value !== '0' && !isset($members[$value]) ? [$value => "Not a member [{$value}]"] : []), $value),
             'crime' => staff_select($label, $name, [0 => 'None'] + array_column($db->all('SELECT `ocID`, `ocNAME` FROM `orgcrimes` ORDER BY `ocID`'), 'ocNAME', 'ocID'), $value),
             default => staff_field($label, $name, $value),

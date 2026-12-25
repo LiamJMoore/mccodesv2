@@ -26,7 +26,7 @@ function staff_csrf_error($goBackTo): void
  */
 function staff_csrf_stdverify(string $formid, $goBackTo): bool
 {
-    if (!isset($_POST['verf'])
+    if (!isset($_POST['verf']) || !is_string($_POST['verf'])
             || !verify_csrf_code($formid, stripslashes($_POST['verf'])))
     {
         staff_csrf_error($goBackTo);

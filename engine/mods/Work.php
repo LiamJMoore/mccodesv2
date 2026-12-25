@@ -99,57 +99,73 @@ function job_quit(int $userid, ?array &$bye = null): bool
 /**
  * Pay everybody in work for $days days: the wage (with their job_pay bonus), experience and stats. Whole for people who
  * have been in lately, less for people who have not (career_share()), and those days cost them standing. Somebody with no
- * row of their own yet is paid in full. Returns how many were paid.
+ * row of their own yet is paid in full. Returns how many were paid. $after: only those with a higher number. $mark is told, inside the
+ * same transaction, the last one of each lot that has been paid. $today: the day it is for, when it is paid late.
  */
-function work_pay_wages(int $days): int
+function work_pay_wages(int $days, int $after = 0, ?callable $mark = null, int $today = 0): int
 {
     global $db;
     if ($days < 1) {
         return 0;
     }
-    return $db->transaction(function () use ($db, $days): int {
-        $groups = $gone = [];              // workers by the size of their bonus and their share of the wage, so each pair is one statement
-        $today = career_day();
-        foreach ($db->all('SELECT `u`.`userid`, `c`.`seen`, COALESCE(`c`.`standing`, 0) AS `standing`, `c`.`trade`, `c`.`way`, `c`.`perk`, `c`.`left_trade`, `c`.`left_perk` FROM `users` AS `u` INNER JOIN `jobranks` AS `jr` ON `jr`.`jrID` = `u`.`jobrank`
-                           LEFT JOIN `v4_career` AS `c` ON `c`.`userid` = `u`.`userid` AND `c`.`job` = `u`.`job` WHERE `u`.`job` > 0 FOR UPDATE') as $w) {
-            $id = (int)$w['userid'];
-            $away = $w['seen'] === null ? 0 : max(0, $today - (int)$w['seen'] - $days + 1);
-            $share = career_share($away, (int)$w['standing']);
-            if ($w['seen'] !== null) {
-                $GLOBALS['mcc_career_perks'][$id] ??= $w;       // it is all here: no need to ask again for each of them
+    $total = 0;
+    // read without holding anybody, and then paid two hundred at a time: a player pressing a button never waits for the whole payroll
+    foreach (array_chunk(array_map('intval', array_column($db->all('SELECT `userid` FROM `users` WHERE `job` > 0 AND `userid` > ? ORDER BY `userid`', [$after]), 'userid')), 200) as $some) {
+        $total += $db->transaction(function () use ($days, $some, $mark, $today): int {
+            $paid = work_pay_some($days, $some, $today ?: career_day());
+            if ($mark !== null) {
+                $mark($some[count($some) - 1]);
             }
-            if ($share > 0) {
-                $groups[bonus_percent($id, 'job_pay') . ':' . $share][] = $id;
-            }
-            if ($away > MCC_CAREER_AWAY[0]) {
-                $gone[] = $id;
-                if ($away - $days <= MCC_CAREER_AWAY[0]) {
-                    event_add($id, "You have not been to work for a while. Your wage is halved until you <a href='job.php'>do a shift</a>.");
-                }
+            return $paid;
+        });
+    }
+    return $total;
+}
+
+/** These workers, inside the caller's transaction. */
+function work_pay_some(int $days, array $some, int $today): int
+{
+    global $db;
+    $groups = $gone = [];              // workers by the size of their bonus and their share of the wage, so each pair is one statement
+    foreach ($db->all('SELECT `u`.`userid`, `c`.`seen`, COALESCE(`c`.`standing`, 0) AS `standing`, `c`.`trade`, `c`.`way`, `c`.`perk`, `c`.`left_trade`, `c`.`left_perk` FROM `users` AS `u` INNER JOIN `jobranks` AS `jr` ON `jr`.`jrID` = `u`.`jobrank`
+                       LEFT JOIN `v4_career` AS `c` ON `c`.`userid` = `u`.`userid` AND `c`.`job` = `u`.`job` WHERE `u`.`job` > 0 AND `u`.`userid` IN (' . implode(', ', array_map('intval', $some)) . ') ORDER BY `u`.`userid` FOR UPDATE') as $w) {
+        $id = (int)$w['userid'];
+        $away = $w['seen'] === null ? 0 : max(0, $today - (int)$w['seen'] - $days + 1);
+        $share = career_share($away, (int)$w['standing']);
+        if ($w['seen'] !== null) {
+            $GLOBALS['mcc_career_perks'][$id] ??= $w;       // it is all here: no need to ask again for each of them
+        }
+        if ($share > 0) {
+            $groups[bonus_percent($id, 'job_pay') . ':' . $share][] = $id;
+        }
+        if ($away > MCC_CAREER_AWAY[0]) {
+            $gone[] = $id;
+            if ($away - $days <= MCC_CAREER_AWAY[0]) {
+                event_add($id, "You have not been to work for a while. Your wage is halved until you <a href='job.php'>do a shift</a>.");
             }
         }
-        foreach (array_chunk($gone, 500) as $ids) {
-            $db->run('UPDATE `v4_career` SET `standing` = `standing` - LEAST(`standing`, ?) WHERE `userid` IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')', [2 * $days, ...$ids]);
+    }
+    foreach (array_chunk($gone, 500) as $ids) {
+        $db->run('UPDATE `v4_career` SET `standing` = `standing` - LEAST(`standing`, ?) WHERE `userid` IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')', [2 * $days, ...$ids]);
+    }
+    $paid = 0;
+    $pay = 'ROUND((`jr`.`jrPAY` + ROUND(`jr`.`jrPAY` * ? / 100)) * ? / 100) * ?';
+    foreach ($groups as $key => $all) {
+        [$percent, $share] = array_map('intval', explode(':', (string)$key));
+        $worked = $days * min(100, $share) / 100;             // standing pays in money, not in muscle
+        foreach (array_chunk($all, 500) as $ids) {
+            $in = implode(', ', array_fill(0, count($ids), '?'));
+            $db->run("INSERT INTO `v3_ledger` (`userid`, `wallet`, `delta`, `at`, `page`, `note`)
+                      SELECT `u`.`userid`, 'money', {$pay}, ?, 'job.php', 'wages' FROM `users` AS `u` INNER JOIN `jobranks` AS `jr` ON `jr`.`jrID` = `u`.`jobrank`
+                      WHERE `jr`.`jrPAY` > 0 AND `u`.`userid` IN ({$in})", [$percent, $share, $days, time(), ...$ids]);
+            $db->run("UPDATE `users` AS `u` INNER JOIN `userstats` AS `s` ON `s`.`userid` = `u`.`userid` INNER JOIN `jobranks` AS `jr` ON `jr`.`jrID` = `u`.`jobrank`
+                      SET `u`.`money` = `u`.`money` + {$pay}, `u`.`exp` = `u`.`exp` + `jr`.`jrPAY` / 20 * ?,
+                      `s`.`strength` = `s`.`strength` + `jr`.`jrSTRG` * ?, `s`.`labour` = `s`.`labour` + `jr`.`jrLABOURG` * ?, `s`.`IQ` = `s`.`IQ` + `jr`.`jrIQG` * ?
+                      WHERE `u`.`userid` IN ({$in})", [$percent, $share, $days, $worked, $worked, $worked, $worked, ...$ids]);
+            $paid += count($ids);
         }
-        $paid = 0;
-        $pay = 'ROUND((`jr`.`jrPAY` + ROUND(`jr`.`jrPAY` * ? / 100)) * ? / 100) * ?';
-        foreach ($groups as $key => $all) {
-            [$percent, $share] = array_map('intval', explode(':', (string)$key));
-            $worked = $days * min(100, $share) / 100;             // standing pays in money, not in muscle
-            foreach (array_chunk($all, 500) as $ids) {
-                $in = implode(', ', array_fill(0, count($ids), '?'));
-                $db->run("INSERT INTO `v3_ledger` (`userid`, `wallet`, `delta`, `at`, `page`, `note`)
-                          SELECT `u`.`userid`, 'money', {$pay}, ?, 'job.php', 'wages' FROM `users` AS `u` INNER JOIN `jobranks` AS `jr` ON `jr`.`jrID` = `u`.`jobrank`
-                          WHERE `jr`.`jrPAY` > 0 AND `u`.`userid` IN ({$in})", [$percent, $share, $days, time(), ...$ids]);
-                $db->run("UPDATE `users` AS `u` INNER JOIN `userstats` AS `s` ON `s`.`userid` = `u`.`userid` INNER JOIN `jobranks` AS `jr` ON `jr`.`jrID` = `u`.`jobrank`
-                          SET `u`.`money` = `u`.`money` + {$pay}, `u`.`exp` = `u`.`exp` + `jr`.`jrPAY` / 20 * ?,
-                          `s`.`strength` = `s`.`strength` + `jr`.`jrSTRG` * ?, `s`.`labour` = `s`.`labour` + `jr`.`jrLABOURG` * ?, `s`.`IQ` = `s`.`IQ` + `jr`.`jrIQG` * ?
-                          WHERE `u`.`userid` IN ({$in})", [$percent, $share, $days, $worked, $worked, $worked, $worked, ...$ids]);
-                $paid += count($ids);
-            }
-        }
-        return $paid;
-    });
+    }
+    return $paid;
 }
 
 /** The courses, cheapest first, each with 'done' for this player. */

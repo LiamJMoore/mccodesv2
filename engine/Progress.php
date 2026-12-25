@@ -75,7 +75,15 @@ const MCC_PROGRESS = [
     'inside_jobs' => 'Inside jobs walked away from',
 ];
 
-/** Things to call whenever a counter moves: fn(int $userid, string $stat, int $added, int $total). */
+/**
+ * Counters that go up by as many as somebody pays for, and how many of a day's go towards medals, the season and the week's ladder. The
+ * counter itself, and missions, take all of them. What medals go by is kept beside the counter, under its name with MCC_PROGRESS_KEPT after it;
+ * what was done before that was kept counts in full.
+ */
+const MCC_PROGRESS_DAY = ['shop_buy' => 25, 'crafted' => 10];
+const MCC_PROGRESS_KEPT = ':counts';
+
+/** Things to call whenever a counter moves: fn(int $userid, string $stat, int $added, int $total, int $counts). $counts is $added, or the part of it that is inside MCC_PROGRESS_DAY. */
 $GLOBALS['mcc_progress_listeners'] ??= [];
 
 function progress_listen(callable $listener): void
@@ -95,9 +103,31 @@ function progress_all(int $userid): array
     global $db;
     $out = array_fill_keys(array_keys(MCC_PROGRESS), 0);
     foreach ($db->all('SELECT `stat`, `amount` FROM `v3_progress` WHERE `userid` = ?', [$userid]) as $r) {
-        $out[$r['stat']] = (int)$r['amount'];
+        if (!str_ends_with($r['stat'], MCC_PROGRESS_KEPT)) {
+            $out[$r['stat']] = (int)$r['amount'];
+        }
     }
     return $out;
+}
+
+/** progress_all() as medals count: the counters in MCC_PROGRESS_DAY with only so many from each day. */
+function progress_for_medals(int $userid, ?array $totals = null): array
+{
+    $totals ??= progress_all($userid);
+    foreach (array_keys(MCC_PROGRESS_DAY) as $stat) {
+        if ($totals[$stat] > 0) {
+            $totals[$stat] = progress_medal($userid, $stat);
+        }
+    }
+    return $totals;
+}
+
+/** The same for one counter. */
+function progress_medal(int $userid, string $stat): int
+{
+    global $db;
+    $kept = isset(MCC_PROGRESS_DAY[$stat]) ? $db->value('SELECT `amount` FROM `v3_progress` WHERE `userid` = ? AND `stat` = ?', [$userid, $stat . MCC_PROGRESS_KEPT]) : null;
+    return $kept === null ? progress_get($userid, $stat) : (int)$kept;
 }
 
 /** Count $amount more of something. Returns the new total. */
@@ -110,10 +140,23 @@ function progress_add(int $userid, string $stat, int $amount = 1): int
     if ($amount <= 0) {
         return progress_get($userid, $stat);
     }
-    $db->run('INSERT INTO `v3_progress` (`userid`, `stat`, `amount`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `amount` = `amount` + VALUES(`amount`)', [$userid, $stat, $amount]);
+    $more = 'INSERT INTO `v3_progress` (`userid`, `stat`, `amount`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `amount` = `amount` + ?';
+    if (isset(MCC_PROGRESS_DAY[$stat])) {
+        // the day's row is held until both are written, so two at once cannot take each other's for what was there before
+        $counts = $db->transaction(function () use ($db, $userid, $stat, $amount, $more): int {
+            $n = perk_use_some($userid, $stat . MCC_PROGRESS_KEPT, MCC_PROGRESS_DAY[$stat], $amount);
+            $db->run($more, [$userid, $stat, $amount, $amount]);
+            $before = (int)$db->value('SELECT `amount` FROM `v3_progress` WHERE `userid` = ? AND `stat` = ? FOR UPDATE', [$userid, $stat]) - $amount;
+            $db->run($more, [$userid, $stat . MCC_PROGRESS_KEPT, $before + $n, $n]);
+            return $n;
+        });
+    } else {
+        $db->run($more, [$userid, $stat, $amount, $amount]);
+        $counts = $amount;
+    }
     $total = progress_get($userid, $stat);
     foreach ($GLOBALS['mcc_progress_listeners'] as $listener) {
-        $listener($userid, $stat, $amount, $total);
+        $listener($userid, $stat, $amount, $total, $counts);
     }
     return $total;
 }
@@ -132,7 +175,7 @@ function progress_max(int $userid, string $stat, int $value): int
     $db->run('INSERT INTO `v3_progress` (`userid`, `stat`, `amount`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `amount` = GREATEST(`amount`, VALUES(`amount`))', [$userid, $stat, $value]);
     $total = progress_get($userid, $stat);
     foreach ($GLOBALS['mcc_progress_listeners'] as $listener) {
-        $listener($userid, $stat, $total - $before, $total);
+        $listener($userid, $stat, $total - $before, $total, $total - $before);
     }
     return $total;
 }

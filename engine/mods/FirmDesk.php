@@ -89,8 +89,12 @@ function firm_store_rule(array &$f, int $ask, int $floor): array|string
     if ($good === null) {
         return 'You do not make anything to sell.';
     }
+    $was = [(int)($f['st']['ask'] ?? 0), (int)($f['st']['floor'] ?? 0)];
     $f['st']['ask'] = max(0, min(MCC_FIRM_GOODS[$good]['base'] * 3, $ask));
     $f['st']['floor'] = max(0, min(firm_store_room($f, true), $floor));
+    if ($f['st']['ask'] < $was[0] || $f['st']['floor'] < $was[1]) {
+        $f['st']['eased'] = (int)($f['st']['eased'] ?? 0) + 1;         // more may go in the nights now: firm_stripped() looks at it when somebody has offered for the place
+    }
     return [];
 }
 

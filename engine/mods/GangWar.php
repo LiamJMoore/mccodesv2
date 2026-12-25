@@ -46,13 +46,13 @@ function gang_wars(int $gang): array
     return array_values($wars);
 }
 
-/** Every war in the city, biggest gangs first. */
+/** Every war in the city: those with a players' gang in them, then the residents' among themselves, biggest gangs first. */
 function gang_all_wars(): array
 {
     global $db;
     return $db->all('SELECT `w`.*, `g1`.`gangNAME` AS `declarer`, `g1`.`gangPREF` AS `dtag`, `g1`.`gangRESPECT` AS `drespect`, `g2`.`gangNAME` AS `defender`, `g2`.`gangPREF` AS `ftag`, `g2`.`gangRESPECT` AS `frespect`, `t`.`ends`, `t`.`stake`, `t`.`met`, `t`.`a_score`, `t`.`b_score`
                      FROM `gangwars` AS `w` INNER JOIN `gangs` AS `g1` ON `w`.`warDECLARER` = `g1`.`gangID` INNER JOIN `gangs` AS `g2` ON `w`.`warDECLARED` = `g2`.`gangID` LEFT JOIN `v4_wars` AS `t` ON `t`.`id` = `w`.`warID`
-                     WHERE ' . MCC_WAR_LIVE . ' ORDER BY `g1`.`gangRESPECT` + `g2`.`gangRESPECT` DESC, `w`.`warID` LIMIT 100');
+                     WHERE ' . MCC_WAR_LIVE . ' ORDER BY (SELECT COUNT(*) FROM `v4_resident_gangs` AS `x` WHERE `x`.`gang` IN (`w`.`warDECLARER`, `w`.`warDECLARED`)) = 2, `g1`.`gangRESPECT` + `g2`.`gangRESPECT` DESC, `w`.`warID` LIMIT 100');
 }
 
 /** Wars that are over, latest first: ['them' => name as HTML, 'won' => true, false or null for a draw, 'how', 'score', 'against', 'pot', 'ended']. */

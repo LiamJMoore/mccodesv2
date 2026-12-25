@@ -18,6 +18,7 @@ $sort = in_choice('sort', array_keys(MCC_MARKET_SORTS), 'item', $_GET);
 $type = in_int('type', 0, $_GET);
 $at = in_choice('at', array_keys(MCC_MARKET_PLACES), '', $_GET);
 $q = in_str('q', 60, '', $_GET);
+$who = folk_asked('who', 'all');
 $page = max(1, min(100000, in_int('p', 1, $_GET)));
 $item = in_int('item', 0, $_GET);
 $said = '';
@@ -38,9 +39,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action !== '')
 }
 
 /** This page's address with some of its choices changed. What is at its usual setting is left out. */
-$link = function (array $change) use ($sort, $type, $at, $q, $page, $wanted): string {
-    $now = array_merge(['see' => $wanted ? 'wanted' : '', 'sort' => $sort, 'type' => $type, 'at' => $at, 'q' => $q, 'p' => $page], $change);
-    $now = array_diff_assoc(array_map('strval', $now), ['see' => '', 'sort' => 'item', 'type' => '0', 'at' => '', 'q' => '', 'p' => '1']);
+$link = function (array $change) use ($sort, $type, $at, $q, $who, $page, $wanted): string {
+    $now = array_merge(['see' => $wanted ? 'wanted' : '', 'who' => $who, 'sort' => $sort, 'type' => $type, 'at' => $at, 'q' => $q, 'p' => $page], $change);
+    $now = array_diff_assoc(array_map('strval', $now), ['see' => '', 'who' => 'all', 'sort' => 'item', 'type' => '0', 'at' => '', 'q' => '', 'p' => '1']);
     return $now ? '&' . http_build_query($now) : '';
 };
 $to = fn (array $change): string => e('itemmarket.php' . preg_replace('/^&/', '?', $link($change)));
@@ -60,11 +61,14 @@ if ($q !== '')
 }
 $from = 'FROM ' . market_everywhere($at) . " AS im INNER JOIN `items` AS i ON i.`itmid` = im.`imITEM` INNER JOIN `users` AS u ON u.`userid` = im.`imADDER` WHERE {$where}";
 [$count, $values] = want_count($q, $type, $userid);
-$both = $db->row("SELECT (SELECT COUNT(*) {$from}) AS `sale`, ({$count}) AS `asks`", [...$with, ...$values]);
-[$total, $asks] = [(int) $both['sale'], (int) $both['asks']];
+$both = $db->row("SELECT s.`n` AS `sale`, s.`npc` AS `sale_npc`, w.`n` AS `asks`, w.`npc` AS `asks_npc` FROM (SELECT COUNT(*) AS `n`, COALESCE(SUM(u.`user_level` = 0), 0) AS `npc` {$from}) AS s, ({$count}) AS w", [...$with, ...$values]);
+$folk = fn (string $of): array => ['players' => (int) $both[$of] - (int) $both["{$of}_npc"], 'residents' => (int) $both["{$of}_npc"], 'all' => (int) $both[$of]];
+$asks = $folk('asks')[$who];
+$n = $folk($wanted ? 'asks' : 'sale');              // whose they are, for the choice of whom to see
+$total = $n[$who];
 $looked = $q !== '' || $type > 0;
-$tab = fn (bool $on, array $change, string $words, int $n): string => "<a href='" . $to($change + ['p' => 1, 'sort' => 'item']) . "'" . ($on ? " class='on' aria-current='page'" : '') . ">{$words} <small>" . number_format($n) . '</small></a>';
-echo "<h3>Item market</h3>{$said}<nav class='tabs'>" . $tab(!$wanted, ['see' => ''], 'For sale', $total) . $tab($wanted, ['see' => 'wanted', 'at' => ''], 'Wanted', $asks) . '</nav>';
+$tab = fn (bool $on, array $change, string $words): string => "<a href='" . $to($change + ['p' => 1, 'sort' => 'item']) . "'" . ($on ? " class='on' aria-current='page'" : '') . ">{$words}</a>";
+echo "<h3>Item market</h3>{$said}<nav class='tabs'>" . $tab(!$wanted, ['see' => ''], 'For sale') . $tab($wanted, ['see' => 'wanted', 'at' => ''], 'Wanted') . '</nav>';
 
 $options = "<option value='0'>Everything</option>";
 foreach ($db->all('SELECT `itmtypeid`, `itmtypename` FROM `itemtypes` ORDER BY `itmtypename`') as $t)
@@ -79,10 +83,10 @@ $pick = function (array $of, string $now): string {
     }
     return $out;
 };
-$search = "<form action='itemmarket.php' method='get' class='look'>" . ($wanted ? "<input type='hidden' name='see' value='wanted' />" : '')
+$search = "<form action='itemmarket.php' method='get' class='look'>" . ($wanted ? "<input type='hidden' name='see' value='wanted' />" : '') . ($who === 'all' ? '' : "<input type='hidden' name='who' value='{$who}' />")
     . "<label>Looking for<input type='search' name='q' maxlength='60' value='" . e($q) . "' /></label><label>Kind<select name='type'>{$options}</select></label>"
     . ($wanted ? '' : "<label>Where<select name='at'>" . $pick(['' => 'Anywhere'] + MCC_MARKET_PLACES, $at) . "</select></label><label>Sort by<select name='sort'>" . $pick(array_map(fn (array $s): string => $s[0], MCC_MARKET_SORTS), $sort) . '</select></label>')
-    . "<button class='ghost'>Look</button></form>";
+    . "<button class='ghost'>Look</button></form>" . ($n['residents'] > 0 || $who !== 'all' ? folk_tabs($who, fn (string $k): string => $to(['who' => $k, 'p' => 1]), $n) : '');
 $turn = fn (int $page, int $pages): string => $pages < 2 ? '' : "<p class='pages'>" . ($page > 1 ? "<a class='btn ghost' href='" . $to(['p' => $page - 1]) . "'>Back</a>" : '') . " Page {$page} of {$pages} " . ($page < $pages ? "<a class='btn ghost' href='" . $to(['p' => $page + 1]) . "'>Next</a>" : '') . '</p>';
 
 /* ---- what people want ---- */
@@ -103,22 +107,24 @@ if ($wanted)
     }
     $pages = max(1, (int) ceil($asks / MCC_WANT_PAGE));
     $page = min($page, $pages);
-    $list = array_filter(want_list($q, $type, $userid, $page), fn (array $w): bool => $one === null || (int) $w['id'] !== (int) $one['id']);
+    $list = array_filter(want_list($q, $type, $userid, $page, $who), fn (array $w): bool => $one === null || (int) $w['id'] !== (int) $one['id']);
     $list = $one !== null ? [$one, ...$list] : $list;
     people_prime(array_column($list, 'userid'));
     $usual = sold_usual([...array_column($list, 'itmid'), (int) ($thing['itmid'] ?? 0)]);          // asked for together: the form's is then at hand
     echo ($thing !== null ? want_form($thing, $userid, (int) $thing['cash'], $token, $action === 'want' ? $typed : []) : '') . want_own(want_mine($userid), $token) . $search . ($thing === null ? want_choose($q, $type) : '');
     echo "<section class='board' id='board'><h4>" . ($looked ? 'Wanted, of those' : 'Wanted') . '</h4>';
+    $people = 'From residents, who are played by the computer';
     if (!$list)
     {
-        echo "<p class='bare'>" . ($looked ? "Nobody else wants anything like that. <a href='itemmarket.php?see=wanted'>See the whole board</a>" : 'The board is bare. The first order up gets everybody\'s attention.') . '</p>';
+        echo "<p class='bare'>" . ($who === 'players' && $n['residents'] > 0 ? "No player wants anything" . ($looked ? ' like that' : '') . " just now. <a href='" . $to(['who' => 'all', 'p' => 1]) . "'>See what residents want</a>" : ($looked ? "Nobody else wants anything like that. <a href='itemmarket.php?see=wanted'>See the whole board</a>" : 'The board is bare. The first order up gets everybody\'s attention.')) . '</p>';
     }
     else
     {
-        echo '<ul>';
+        echo ($who === 'all' && !real_person(reset($list)) ? "<h4 class='folk-then'>{$people}</h4>" : '') . '<ul>';
+        $apart = real_apart('<ul>', $people);
         foreach ($list as $w)
         {
-            echo want_notice($w, $usual[(int) $w['itmid']], $token, $link([]));
+            echo $apart($w) . want_notice($w, $usual[(int) $w['itmid']], $token, $link([]));
         }
         echo '</ul>';
     }
@@ -145,17 +151,19 @@ if ($one !== null)
             : play_form("itemmarket.php?action=buy&ID={$id}", 'market', "{$fields}<button>Buy</button>", [], '', $token)))
         . "</div><a class='btn ghost' href='" . $to([]) . "'>Close</a></section>";
 }
-echo "<p class='lede'>The market, the stalls and the auction house, all in one place. To sell something, open it in your <a href='inventory.php'>bag</a>.</p>" . resident_strip('market') . $search;
+echo $search;
+$foot = "<p class='quiet foot-say'>This is the market, the stalls and the auction house, all in one place. To sell something, open it in your <a href='inventory.php'>bag</a>.</p>" . resident_strip('market');
 if ($asks > 0 && $looked)
 {
     echo "<p class='also'>" . ($asks === 1 ? 'Somebody wants' : number_format($asks) . ' people want') . " to buy things like that. <a href='" . $to(['see' => 'wanted', 'at' => '', 'sort' => 'item', 'p' => 1]) . "'>See what they pay</a></p>";
 }
 $pages = max(1, (int) ceil($total / MCC_MARKET_PAGE));
 $page = min($page, $pages);
-$rows = $db->all("SELECT im.*, i.*, u.`username`, u.`user_level` {$from} ORDER BY " . MCC_MARKET_SORTS[$sort][1] . ', im.`imID` LIMIT ' . MCC_MARKET_PAGE . ' OFFSET ' . (($page - 1) * MCC_MARKET_PAGE), $with);
+$side = ['players' => ' AND u.`user_level` <> 0', 'residents' => ' AND u.`user_level` = 0'][$who] ?? '';
+$rows = $db->all("SELECT im.*, i.*, u.`username`, u.`user_level` {$from}{$side} ORDER BY " . MCC_MARKET_SORTS[$sort][1] . ', im.`imID` LIMIT ' . MCC_MARKET_PAGE . ' OFFSET ' . (($page - 1) * MCC_MARKET_PAGE), $with);
 if (!$rows)
 {
-    echo "<div class='none'><p>" . ($looked || $at !== '' ? "Nothing like that for sale. <a href='itemmarket.php'>See everything</a>" : 'Nobody is selling anything. The first one to list sets the price.') . '</p></div>' . ($q !== '' ? want_choose($q, $type) : '');
+    echo "<div class='none'><p>" . ($who === 'players' && $n['residents'] > 0 ? 'No player is selling anything' . ($looked || $at !== '' ? ' like that' : '') . " just now. <a href='" . $to(['who' => 'all', 'p' => 1]) . "'>See what residents have</a>" : ($looked || $at !== '' ? "Nothing like that for sale. <a href='itemmarket.php'>See everything</a>" : 'Nobody is selling anything. The first one to list sets the price.')) . '</p></div>' . ($q !== '' ? want_choose($q, $type) : '') . $foot;
     $h->endpage();
     exit;
 }
@@ -167,7 +175,7 @@ $head = function (string $words, string $key, string $back = '') use ($sort, $to
 };
 echo "<table class='table offers'><thead><tr>" . $head('Item', 'item') . $head('Seller', 'seller') . $head('Price each', 'price', 'dear') . '<th>Buy</th></tr></thead><tbody>';
 $keep = $link([]);
-$apart = $sort === 'item';             // in this order residents' things stand together at the end, and the list says so
+$apart = $who === 'all' && in_array($sort, MCC_MARKET_APART, true);             // in these orders residents' things stand together at the end, and the list says so
 foreach ($rows as $r)
 {
     if ($apart && (int) $r['user_level'] === 0)
@@ -180,7 +188,7 @@ foreach ($rows as $r)
     $currency = (int) $r['imCUR'] === 2 ? 'crystals' : 'money';
     $lot = $r['at'] === 'a';
     $vs = $currency === 'money' ? sold_against((int) $r['imPRICE'], $usual[(int) $r['itmid']]) : '';
-    echo '<tr' . ($mine ? " class='mine'" : '') . "><td><div class='ware'>" . item_icon($r, 44) . "<div><b><a href='iteminfo.php?ID={$r['itmid']}'>" . e($r['itmname']) . '</a></b>' . ($r['imQTY'] > 1 ? ' <i>&times;' . number_format($r['imQTY']) . '</i>' : '') . '<small>' . item_does($r) . "</small></div></div></td>
+    echo "<tr class='" . (real_person($r) ? 'real' : 'npc') . ($mine ? ' mine' : '') . "'" . "><td><div class='ware'>" . item_icon($r, 44) . "<div><b><a href='iteminfo.php?ID={$r['itmid']}'>" . e($r['itmname']) . '</a></b>' . ($r['imQTY'] > 1 ? ' <i>&times;' . number_format($r['imQTY']) . '</i>' : '') . '<small>' . item_does($r) . "</small></div></div></td>
 <td class='who'>" . ($mine ? 'You' : "<a href='viewuser.php?u={$r['imADDER']}'>" . plate_name((int)$r['imADDER'], $r['username']) . '</a>') . ($r['at'] === 'm' ? '' : '<small>' . ($lot ? 'at auction' : ($mine ? 'at your stall' : 'at their stall')) . '</small>') . "</td>
 <td class='each'><b>" . market_price((int) $r['imPRICE'], $currency) . '</b>' . ($lot ? '<small>the next bid, ' . time_left((int) $r['ends'] - time()) . ' left</small>' : ($r['imQTY'] > 1 ? '<small>' . market_price((int) $r['imPRICE'] * (int) $r['imQTY'], $currency) . ' the lot</small>' : '')) . ($vs !== '' ? "<small class='vs'>{$vs}</small>" : '') . '</td><td>'
         . match (true)
@@ -191,5 +199,5 @@ foreach ($rows as $r)
             default => play_form("itemmarket.php?action=buy&ID={$lid}{$keep}", 'market', "<input type='number' name='QTY' id='n{$lid}' min='1' max='" . min((int) $r['imQTY'], MCC_ITEM_MOST) . "' value='1' inputmode='numeric' aria-label='How many " . e($r['itmname']) . "' /><button>Buy</button>", [], '', $token) . "<a class='gift' href='itemmarket.php?action=gift1&amp;ID={$lid}'>Give it to somebody</a>",
         } . '</td></tr>';
 }
-echo '</tbody></table>' . $turn($page, $pages);
+echo '</tbody></table>' . $turn($page, $pages) . $foot;
 $h->endpage();

@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 /**
  * Thousands of fights against somebody with a guard (engine/mods/Minders.php), and the same fights without. No database: the rules are
  * the game's own, fight_round() and minder_worth().
@@ -8,6 +11,7 @@ declare(strict_types=1);
  *     php tests/v4/minders_odds.php 8000     more fights for each line
  */
 function bonus_provide(callable $f): void {}
+function beside(string $name, string $columns, string $joins, callable $keep): void {}
 function fight_listen(callable $f): void {}
 $dir = dirname(__DIR__, 2) . '/engine/';
 foreach (['Fight', 'Minders'] as $mod) {

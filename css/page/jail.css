@@ -7,11 +7,12 @@
 .cells .who b{font-size:17px}.cells .who a{color:var(--ink)!important}.cells small{display:block;color:var(--mute)}.cells p{margin:4px 0 0;color:var(--mute);font-size:14.5px;overflow-wrap:anywhere}
 .cells .pp-gang{display:block;font-size:13.5px;color:var(--mute)}
 .left{font:900 27px/1 var(--disp);white-space:nowrap;font-variant-numeric:tabular-nums}
+.cells .real .cell{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 .out{display:grid;gap:8px;min-width:150px}.out form{margin:0}.out button{width:100%}.out .btn{grid-column:1/-1;text-align:center}
 @media (max-width:640px){
   .cells li{grid-template-columns:64px minmax(0,1fr) auto;gap:10px 12px;align-items:start}
   .cell{width:64px;height:64px}.cell i{background:repeating-linear-gradient(90deg,transparent 0 9px,#6C6C74 9px 12px)}
   .cells .who{display:block}.cells .who b{overflow:visible;white-space:normal}
-  .left{font-size:22px}.out{grid-column:1/-1;grid-template-columns:1fr 1fr}
+  .left{font-size:22px}.out{grid-column:1/-1;grid-template-columns:1fr 1fr}.out .btn{grid-column:auto}.out>:last-child:nth-child(odd){grid-column:1/-1}
 }
-.out .sign{background:#E9E3D2;color:#1B1A17}.out form:has(.sign):nth-child(n+3){grid-column:1/-1}
+.real .out .sign{background:#E9E3D2;color:#1B1A17}.cells li:not(.real) .out .sign{background:var(--card2);color:var(--ink)!important;box-shadow:inset 0 0 0 1px var(--line2)}

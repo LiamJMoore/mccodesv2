@@ -8,7 +8,9 @@ declare(strict_types=1);
  * member before the clock runs out makes it two, and starts the clock again. Each person beaten counts once in a roll,
  * and a win is a win: a new member's puts the count up exactly as far as a veteran's. Milestones pay everybody who took
  * part the same. People who are hardly a fight (idle, far below the winner, beaten by the gang yesterday, once in the
- * gang, or bots) count for a quarter and leave the clock alone; newcomers to the city count for nothing at all.
+ * gang, or bots) count for a quarter and leave the clock alone; newcomers to the city count for nothing at all. All the
+ * quarters in a roll together never count for more than its full wins do: there are thousands of residents to beat, and
+ * a milestone is paid for people. So a roll is at most twice as long as its full wins, however many bots go down in it.
  *
  * The ladder: every Monday each active gang is matched with another of about its strength, and the week's
  * contribution points (GangHq.php) of the best ten members are the score. Winning goes up a rung, losing goes down.
@@ -111,7 +113,7 @@ function gang_roll_worth(array $winner, array $loser, int $gang, int $roll): arr
     if ((int)$loser['user_level'] !== 0 && (int)$loser['level'] < MCC_ROLL_LEVEL) {
         return [0, 'Nobody below level ' . MCC_ROLL_LEVEL . ' counts towards a roll. Pick on somebody your own size.'];
     }
-    if ((string)$loser['lastip'] !== '' && $loser['lastip'] === $winner['lastip'] && $loser['lastip'] !== '127.0.0.1') {          // behind a proxy that is not set up, everybody has that one
+    if (($home = accounts_home((string)$loser['lastip'])) !== '' && $home === accounts_home((string)$winner['lastip'])) {          // behind a proxy that is not set up, everybody has that one
         return [0, 'That one does not count towards the roll.'];
     }
     if ($db->value('SELECT 1 FROM `v4_roll_hits` WHERE `roll` = ? AND `victim` = ?', [$roll, (int)$loser['userid']]) !== null) {
@@ -119,13 +121,20 @@ function gang_roll_worth(array $winner, array $loser, int $gang, int $roll): arr
     }
     $why = match (true) {
         (int)$loser['user_level'] === 0 => 'a bot',
-        (int)$loser['laston'] < time() - MCC_ROLL_IDLE_DAYS * 86400 => 'not been seen for a week',
+        (int)$loser['laston'] < time() - MCC_ROLL_IDLE_DAYS * 86400 => 'somebody nobody has seen for a week',
         (int)$loser['level'] * MCC_ROLL_FAR < (int)$winner['level'] => 'far below your level',
         $db->value('SELECT 1 FROM `v4_gang_left` WHERE `userid` = ? AND `gang` = ? AND `at` > ?', [(int)$loser['userid'], $gang, time() - MCC_ROLL_FRIEND_DAYS * 86400]) !== null => 'an old friend of the gang',
         $db->value('SELECT 1 FROM `v4_roll_hits` WHERE `gang` = ? AND `victim` = ? AND `at` > ? LIMIT 1', [$gang, (int)$loser['userid'], time() - MCC_ROLL_AGAIN_HOURS * 3600]) !== null => 'beaten by your gang within the day',
         default => '',
     };
-    return $why === '' ? [MCC_ROLL_FULL, ''] : [1, "That counts for a quarter: they are {$why}."];
+    if ($why === '') {
+        return [MCC_ROLL_FULL, ''];
+    }
+    $sum = $db->row('SELECT COALESCE(SUM(IF(`worth` < ?, `worth`, 0)), 0) AS `part`, COALESCE(SUM(IF(`worth` < ?, 0, `worth`)), 0) AS `full` FROM `v4_roll_hits` WHERE `roll` = ?', [MCC_ROLL_FULL, MCC_ROLL_FULL, $roll]);
+    if ($roll > 0 && (int)$sum['part'] >= (int)$sum['full']) {
+        return [0, "That does not count: they are {$why}, and the quarters in this roll already come to as much as the full wins. A full win makes room for more."];
+    }
+    return [1, "That counts for a quarter: they are {$why}."];
 }
 
 /**
@@ -369,14 +378,21 @@ const MCC_GANG_PITCH = 120;                // characters in the line on a gang's
 /**
  * Gangs that want newcomers and have room, busiest first. Each: id, name and pitch (plain text as typed: pass them through e()),
  * members, active (members seen in the last seven days), place (on the ladder), division (its name).
+ * With $level, those that would take somebody of that level: after the ones with a card, the players' gangs that never said, unless their door is shut; and none that $me still has to wait to ask again.
  */
-function gangs_recruiting(int $limit = 5): array
+function gangs_recruiting(int $limit = 5, ?int $level = null, int $me = 0): array
 {
     global $db;
     $out = [];
-    foreach ($db->all("SELECT * FROM (SELECT `g`.`gangID`, `g`.`gangNAME`, `g`.`gangCAPACITY`, `h`.`pitch`, `h`.`rung`, (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID`) AS `members`, (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID` AND `u`.`laston` > ?) AS `active`,
+    [$which, $params] = ['`h`.`open` > 0', []];
+    if ($level !== null) {
+        [$may, $params] = crew_may_ask_sql('`g`.`gangID`', $me);
+        $which = "`h`.`open` >= 0 AND `h`.`want_level` <= ? AND NOT EXISTS (SELECT 1 FROM `v4_resident_gangs` AS `r` WHERE `r`.`gang` = `g`.`gangID`) AND {$may}";
+        array_unshift($params, $level);
+    }
+    foreach ($db->all("SELECT * FROM (SELECT `g`.`gangID`, `g`.`gangNAME`, `g`.`gangCAPACITY`, `h`.`pitch`, `h`.`rung`, `h`.`open`, (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID`) AS `members`, (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID` AND `u`.`laston` > ?) AS `active`,
                               (SELECT COUNT(*) + 1 FROM `v4_gang` AS `x` WHERE `x`.`rung` > `h`.`rung`) AS `place`
-                              FROM `v4_gang` AS `h` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `h`.`gang` WHERE `h`.`open` > 0) AS `o` WHERE `members` < `gangCAPACITY` AND `active` > 0 ORDER BY `active` DESC, `place`, `gangID` LIMIT " . max(1, min(50, $limit)), [time() - 7 * 86400]) as $r) {
+                              FROM `v4_gang` AS `h` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `h`.`gang` WHERE {$which}) AS `o` WHERE `members` < `gangCAPACITY` AND `active` > 0 ORDER BY `open` > 0 DESC, `active` DESC, `place`, `gangID` LIMIT " . max(1, min(50, $limit)), [time() - 7 * 86400, ...$params]) as $r) {
         $out[] = ['id' => (int)$r['gangID'], 'name' => gang_plain($r['gangNAME']), 'pitch' => (string)$r['pitch'], 'members' => (int)$r['members'], 'active' => (int)$r['active'], 'place' => (int)$r['place'], 'division' => ladder_name((int)$r['rung'])[0]];
     }
     return $out;

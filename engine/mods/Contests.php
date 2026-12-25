@@ -69,7 +69,7 @@ const MCC_CONTEST_WORDS = [
     'barrels' => ['barrel', 'barrels', 'still.php'], 'errands' => ['errand', 'errands', 'outfit.php'], 'relics' => ['relic', 'relics', 'under.php'], 'cases' => ['case', 'cases', 'cases.php'], 'courses' => ['course', 'courses', 'education.php'],
 ];
 /** Counters that make a poor contest, and why: staff are told, and may still choose them. */
-const MCC_CONTEST_POOR = ['chat' => 'rewards talking for the sake of it', 'daily' => 'once a day at most', 'streak' => 'cannot be hurried', 'votes_cast' => 'one a week at most', 'story' => 'old players have finished it'];
+const MCC_CONTEST_POOR = ['chat' => 'rewards talking for the sake of it', 'daily' => 'once a day at most', 'streak' => 'cannot be hurried', 'votes_cast' => 'one a week at most', 'shop_buy' => 'can be bought by the thousand', 'crafted' => 'can be made by the hundred', 'story' => 'old players have finished it'];
 
 /** What a score is, in words: "14 heists", "$2,000". Plain text. */
 function contest_score(string $stat, int $score): string

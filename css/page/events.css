@@ -1,5 +1,5 @@
 @charset "ISO-8859-1";
-@import url("../people.css?1");
+@import url("../people.css?2");
 /* Events: a log, day by day. */
 .ev-top{display:flex;justify-content:space-between;align-items:start;gap:12px;flex-wrap:wrap}
 .ev-top p{margin:9px 0 0}
@@ -14,3 +14,8 @@
 .events small{display:block;margin-top:2px;font-size:13px}
 .ev-ic{display:grid;place-items:center;width:36px;height:36px;color:var(--mute)}
 .events .linkish{min-height:40px;text-decoration:none}.events .linkish:hover{background:none!important;text-decoration:underline}
+/* a player's doing, among the rest: the ring their face has in every list of people */
+.events .real>.face,.events .real .face{box-shadow:0 0 0 2px var(--card,#17171A),0 0 0 4px var(--acc)}
+.ev-sales>summary{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:14px;align-items:center;min-height:44px;padding:8px 8px 8px 0;color:var(--mute);cursor:pointer;list-style:none}
+.ev-sales>summary::-webkit-details-marker{display:none}.ev-sales>summary:hover{color:var(--ink)}
+.ev-sales>summary .ic{justify-self:center}.ev-sales>summary::after{content:"Show";color:var(--acc3);font-size:14px}.ev-sales[open]>summary::after{content:"Hide"}

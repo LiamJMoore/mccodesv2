@@ -8,12 +8,14 @@ declare(strict_types=1);
  * same prices and levels, the same six sizes, one company and one giant to an owner. Nothing here says how many there may be or who is to have the big one.
  *
  * WHO. About one resident in four (MCC_RESIDENT_MEANS_DRIVE) wants a name over a door. They put money by (v4_resident_means): a share of an ordinary day at their level, larger the
- *     more they want it, less what living costs, which is a part of what they have. So what they own finds its own level and does not run away. Every few days they look
+ *     more they want it, less what living costs, which is a part of what they have, and a larger one of a hoard (MCC_RESIDENT_MEANS_RICH): it pays to put it into a company. So what they own finds its own level and does not run away. Every few days they look
  *     round (resident_firm_think()): which trades could they pay for, how crowded is each, is anybody selling up. What they make of it depends on their head for business.
  * HOW MANY. A trade feeds so many (MCC_RESIDENT_FIRM_TRADE, for ten thousand residents), companies of players and of residents together. More than that and residents earn less, the weak ones first.
  *     A good judge stays out of a full trade and a poor one does not. At ten thousand it comes to some 300 companies.
- * WHO RISES. Head (resident_head()), drive, the trade they come from, money to begin with, weather, prices, mishaps. A good owner sets sensible prices, hires, mends, builds the next size when it can be paid
- *     for, trades up, and with luck has a giant. One in three is slack: dear, dirty, and looks in every fifth day. They go behind with the rent and go bankrupt, sell up at a loss, or
+ * WHO WORKS THERE. Residents at the posts, and beyond those a payroll of ordinary hands that grows with the trade and the size: ResidentHands.php.
+ * WHO RISES. Head (resident_head()), drive, the trade they come from, money to begin with, weather, prices, mishaps. A good owner sets sensible prices, hires, mends, builds the next size when the last
+ *     fortnight's books say it would pay for itself (resident_firm_grow()), trades up, and with luck has a giant. A few want it more than they can judge it and put everything they have into the next size (resident_firm_bold()): that
+ *     makes some of the biggest names and a good many of the bankrupt. One in three is slack: dear, dirty, and looks in every fifth day. They go behind with the rent and go bankrupt, sell up at a loss, or
  *     are bought by a rival. tools/dev/resident_days.py plays sixty days of it with the game's own code: most stay small, a handful reach the sixth size, and what residents own altogether stays where it was.
  *
  * WHAT KEEPS PLAYERS SAFE
@@ -21,11 +23,13 @@ declare(strict_types=1);
  *     and out of the list of who earned most, tenders, contracts, sales and rough business. tests/v4/resident_firms.py proves the first on two copies of the same week. It goes the other way only: a player who
  *     opens takes trade from residents. They drill in water of their own, and never bid for a plot.
  *   - The best company can always be a player's. Residents clean no money, sell nothing by contract, have nothing of their own make on the shelf, get no city work, and at a post they are worth less than a player.
- *   - No player can get at their money. What they put by is in no pocket and in no bank: it cannot be mugged, burgled, borrowed, bid for or won, and no company of theirs can be bought by a player.
+ *   - No player can get at their money. What they put by, wages included, is in no pocket and in no bank: it cannot be mugged, burgled, borrowed, bid for or won, and no company of theirs can be bought by a player.
  *   - A player can have a post in one. The wage is new money for no work, so it is small: a hired hand's, and never more than MCC_RESIDENT_POST_PAY percent
- *     of an ordinary day at their level (about $550 at level 5, $3,500 at 20, $11,000 at 50). No raises and no thank-you money. MCC_RESIDENT_POSTS players in a small company and one more for each size;
+ *     of an ordinary day at their level (about $550 at level 5, $3,500 at 20, $11,000 at 50). It goes up and down with the level, once a day (resident_firm_look()). No other raises, and thanks without money. MCC_RESIDENT_POSTS players in a small company and one more for each size;
  *     nobody who shares a computer or an address with another who has such a post; and whoever is away for MCC_RESIDENT_POST_AWAY seconds makes way.
- *     Residents never hold the last place at a post, and one of them goes when a player wants theirs.
+ *     Residents fill every post nobody else holds, and one of them goes when a player wants theirs: resident_firm_answer() makes the place in the same breath as it says yes, so a post full of
+ *     residents counts as free (resident_firm_free()) for as many players as the company has room for. Nor do their wages stand in a player's way: the till has to carry the players
+ *     (resident_firm_room()), and as many residents as it cannot carry as well go, at whatever post.
  *
  * WHAT IT COSTS. All of it is done by resident_firms_step(), once a minute, outside a resident's turn: closing a day may have to wait for the day's prices to be made, and a player who works there must get the credit.
  * Each step works through what is due, most pressing first, for MCC_RESIDENT_FIRM_MS milliseconds. A day of one company takes about ten on a busy machine, so three hundred are closed by two in the morning.
@@ -41,16 +45,22 @@ const MCC_RESIDENT_FIRM_SPARE = 0.7;       // and a corner of each trade that is
 const MCC_RESIDENT_MEANS_DRIVE = 75;       // residents with at least this much drive put money by for a company
 const MCC_RESIDENT_MEANS_SHARE = [5, 5];   // percent of an ordinary day put by: so much, and one more for each so much drive
 const MCC_RESIDENT_MEANS_LIVING = [3.0, 67];       // percent of what they have that a day costs them: so much, less one for each so much drive
+const MCC_RESIDENT_MEANS_RICH = [6000000, 3];      // and percent a day of what is over so many dollars: a house, a cook, a cousin with an idea. The less of it the more Old Man Harrow asks, and none at his usual rate. Money that is put into a company does not go that way
 const MCC_RESIDENT_MEANS_SEED = 400;       // residents looked at in one step for whether they are the kind
 const MCC_RESIDENT_THINK = [3, 9, 21];     // days between one look round and the next, for somebody without a company; and the longest before the first, or a new city would open two hundred in a day
 const MCC_RESIDENT_FIRM_STUCK = 3600;      // one that cannot be seen to is left this long, and the others get their turn
 const MCC_RESIDENT_POSTS = 2;              // players in a company of size 1; one more for every size
+const MCC_RESIDENT_POSTS_FREE = 4;         // places there are for players at any time. With fewer, somebody opens another company this minute
 const MCC_RESIDENT_POST_PAY = 4;           // percent of ordinary_day()
 const MCC_RESIDENT_POST_AWAY = 48 * 3600;
 const MCC_RESIDENT_ANSWER = [120, 13];     // an answer comes after this many seconds, and up to so many minutes more
 const MCC_RESIDENT_FIRM_OLD = [21, 45];    // days open before a bad one closes, and before a good one may
 const MCC_RESIDENT_FIRM_LENT = 20;         // percent of the opening price that an owner puts in to keep one going before it is left to its creditors
 const MCC_RESIDENT_FIRM_ENOUGH = 300;      // after that, one day in so many its owner has had enough of it; twice as rare for one with drive
+const MCC_RESIDENT_FIRM_GAIN = 0.03;       // profit in the last fortnight, as a share of an ordinary day's takings, that says a company does well enough to build on
+const MCC_RESIDENT_FIRM_BACK = 45;         // days in which a building has to pay for itself, and one more for each point of drive
+const MCC_RESIDENT_FIRM_WITH = 75;         // percent of what it costs to run a place that grows with its size. The rest is one door, one sign and one owner, however big it is
+const MCC_RESIDENT_FIRM_BOLD = [92, 60];   // an owner with at least so much drive and at most so much head for business overreaches
 const MCC_RESIDENT_FIRM_LOW = 3;           // a standing this low, two weeks running
 const MCC_RESIDENT_FIRM_DOWN = 3;          // days' notice
 const MCC_RESIDENT_FIRM_SALE = [60, 85];   // percent of what went into it that a failing one is offered for, and a sound one. Closing it would fetch MCC_FIRM_CLOSE_PERCENT
@@ -82,11 +92,18 @@ resident_does('stall', ['tailor' => 2, 'fence' => 2, 'pawn' => 2, 'butcher' => 1
 
 /* ---- the trades, and what there is to live on in each ---- */
 
+/** How many residents there are, for the trades and the stalls. Residents.php counts them once for everybody, if it can. */
+function resident_firm_here(): int
+{
+    global $db;
+    return function_exists('resident_here_count') ? resident_here_count() : (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1');
+}
+
 /** What the trades look like now, asked once a step: ['here' => residents, 'pull' => kind => trade after its customers, in ordinary companies]. Players' companies are in it: it is residents who make room for them. */
 function resident_firm_trades(): array
 {
     global $db;
-    return $GLOBALS['mcc_resident_trades'] ??= ['here' => (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1'),
+    return $GLOBALS['mcc_resident_trades'] ??= ['here' => resident_firm_here(),
         'pull' => array_map(fn (string $n): float => (int)$n / 100, array_column($db->all("SELECT `kind`, SUM(`pull`) AS `n` FROM `v4_firms` WHERE `state` = 'open' GROUP BY `kind` ORDER BY `kind`"), 'n', 'kind'))];
 }
 
@@ -135,14 +152,26 @@ function resident_means_first(int $id, int $level): int
     return (int)($in / $out * exp(0.8 * max(-2.0, min(2.0, firm_swing())) - 0.3));
 }
 
-/** What somebody has put by, brought up to this minute: what came in since it was last looked at, less what they lived on. Keep it with resident_means_keep(). */
+/**
+ * What somebody has put by, brought up to this minute: what came in since it was last looked at, less what they lived on. Keep it with resident_means_keep(), in the same transaction: the row is held
+ * until then, or a wage that came in between would be written over. A company is locked before its owner's or its people's money, never after.
+ */
 function resident_means(int $id, int $level): array
 {
     global $db;
-    $p = array_map('intval', $db->row('SELECT * FROM `v4_resident_means` WHERE `userid` = ?', [$id]) ?? ['userid' => $id, 'saved' => 0, 'worth' => 0, 'at' => time(), 'next' => 0, 'opened' => 0, 'failed' => 0]);
+    $is = $db->value('SELECT 1 FROM `v4_resident_means` WHERE `userid` = ?', [$id]) !== null;       // a row that is not there is not held: that would hold up everybody new on either side of it
+    $p = array_map('intval', ($is ? $db->row('SELECT * FROM `v4_resident_means` WHERE `userid` = ? FOR UPDATE', [$id]) : null) ?? ['userid' => $id, 'saved' => 0, 'worth' => 0, 'at' => time(), 'next' => 0, 'opened' => 0, 'failed' => 0]);
+    if ($p['next'] === MCC_HANDS_NEVER) {                                // what a hand has put by out of a wage. Whoever asks here has other plans for them now
+        $p['saved'] = (int)($p['saved'] * exp(-MCC_HANDS_LIVING / 100 * max(0, time() - $p['at']) / 86400));
+        [$p['at'], $p['next']] = [time(), 0];
+        return $p;
+    }
     [$in, $out] = resident_means_day($id, $level);
     $days = max(0, time() - $p['at']) / 86400;
     $p['saved'] = max(0, (int)($in / $out + ($p['saved'] - $in / $out) * exp(-$out * $days)));
+    [$rich, $more] = MCC_RESIDENT_MEANS_RICH;
+    $more *= max(0, 1 - harrow_rate() / MCC_HARROW_FAIR);                // Old Man Harrow has his part of a hoard already (harrow_man_bill()): it goes the one way or the other, not both
+    $p['saved'] = $p['saved'] > $rich ? $rich + (int)(($p['saved'] - $rich) * exp(-$more / 100 * $days)) : $p['saved'];
     $p['at'] = time();
     return $p;
 }
@@ -173,7 +202,10 @@ function resident_means_seed(array &$m): void
         }
     }
     if ($new) {
-        $db->run('INSERT IGNORE INTO `v4_resident_means` (`userid`, `saved`, `worth`, `at`, `next`) VALUES ' . implode(', ', array_fill(0, intdiv(count($new), 5), '(?, ?, ?, ?, ?)')), $new);
+        // one who had a wage before this came round keeps that too, and begins to look about like the rest
+        $only = '`next` = ' . MCC_HANDS_NEVER;
+        $db->run('INSERT INTO `v4_resident_means` (`userid`, `saved`, `worth`, `at`, `next`) VALUES ' . implode(', ', array_fill(0, intdiv(count($new), 5), '(?, ?, ?, ?, ?)'))
+            . " ON DUPLICATE KEY UPDATE `saved` = `saved` + IF({$only}, VALUES(`saved`), 0), `worth` = `worth` + IF({$only}, VALUES(`worth`), 0), `at` = IF({$only}, VALUES(`at`), `at`), `next` = IF({$only}, VALUES(`next`), `next`)", $new);
     }
     $m['means'] = count($rows) < MCC_RESIDENT_MEANS_SEED ? 0 : (int)end($rows)['userid'];
     if ($m['means'] === 0) {
@@ -247,6 +279,10 @@ function resident_firms_step(array &$m, float $ms = MCC_RESIDENT_FIRM_MS): void
     if ($behind && !$left()) {
         return;                                                          // the books first: an owner looks at last night's figures
     }
+    // anybody can have a post, from level 1, so there are always some to be had: then nobody waits until a resident has the money (a clock set a day off or more is somebody's who wants none opened)
+    if ((int)($m['firm'] ?? 0) < $now + 86400 && resident_firm_posts_free() < MCC_RESIDENT_POSTS_FREE && resident_firm_trades()['here'] >= MCC_RESIDENT_FIRM_LEAST) {
+        resident_firm_open();
+    }
     $open = (int)($m['firm'] ?? 0) <= $now;
     $own = 'EXISTS (SELECT 1 FROM `v4_firms` AS `f` WHERE `f`.`owner` = `p`.`userid`)';
     foreach ($db->all('SELECT `p`.`userid` FROM `v4_resident_means` AS `p` WHERE `p`.`next` <= ? ' . ($open ? '' : "AND {$own} ") . 'ORDER BY `p`.`next` LIMIT 40', [$now]) as $n => $p) {
@@ -258,7 +294,9 @@ function resident_firms_step(array &$m, float $ms = MCC_RESIDENT_FIRM_MS): void
     if (!$left()) {
         return;
     }
-    if ((int)($m['means'] ?? 0) > 0 || (int)($m['means_day'] ?? 0) < $today) {
+    if ((int)($m['hands'] ?? 0) > 0) {
+        resident_hands_tidy($m);
+    } elseif ((int)($m['means'] ?? 0) > 0 || (int)($m['means_day'] ?? 0) < $today) {
         resident_means_seed($m);
     } elseif ((int)($m['firm_day'] ?? 0) < $today) {
         $m['firm_day'] = $today;
@@ -277,6 +315,7 @@ function resident_firms_tidy(array &$m): void
             $db->exec("DELETE FROM `{$table}` WHERE `{$col}` IN ({$in})");
         }
     }
+    $m['hands'] = 1;                                                     // the payrolls from the next step on, a few hundred people at a time
     $top = resident_firms_top(1)[0] ?? null;
     if ($top !== null && $top['id'] !== (int)($m['firm_top'] ?? 0)) {
         if (isset($m['firm_top']) && $top['worth'] >= 1000000) {
@@ -303,14 +342,15 @@ function resident_firm_think(int $id, bool $open = true): void
             $db->exec('DELETE FROM `v4_resident_means` WHERE `userid` = ?', [$id]);
             return;
         }
-        $p = resident_means($id, (int)$u['level']);
         $drive = resident_drive($id);
         $own = [];
         foreach ($db->all("SELECT `id`, `class` FROM `v4_firms` WHERE `owner` = ? AND `npc` = 1 AND `state` = 'open' ORDER BY `id`", [$id]) as $f) {
             $own[(int)$f['class']] = firm_get((int)$f['id'], true);
         }
-        $fit = (int)$u['hospital'] === 0 && (int)$u['jail'] === 0;
-        $sound = !array_filter($own, fn (array $f): bool => $f['stars'] < 5 || !empty($f['st']['down']) || (int)($f['st']['arrears'] ?? 0) > 0 || time() - $f['opened'] < 14 * 86400);
+        $p = resident_means($id, (int)$u['level']);
+        // nobody opens a shop from the chair at City Hall (lives_hall())
+        $fit = (int)$u['hospital'] === 0 && (int)$u['jail'] === 0 && $db->value('SELECT 1 FROM `v4_hall_terms` WHERE `week` = ? AND `userid` = ? AND `ousted` = 0 LIMIT 1', [turf_week(), $id]) === null;
+        $sound = !array_filter($own, fn (array $f): bool => !resident_firm_well($f) || !empty($f['st']['down']) || (int)($f['st']['arrears'] ?? 0) > 0 || time() - $f['opened'] < 14 * 86400);
         if ($fit && ($own || $open) && $sound) {
             if (!resident_firm_shop($u, $p, $own)) {
                 foreach ([2, 1] as $class) {
@@ -320,14 +360,15 @@ function resident_firm_think(int $id, bool $open = true): void
                     }
                 }
             }
-            if (isset($own[1]) && empty($own[1]['st']['down']) && random_int(1, 2000) <= $drive && ($kind = resident_firm_choose($u, $p['saved'], 1)) !== '' && MCC_FIRMS[$kind]['price'] >= 1.2 * firm_worth($own[1]) && MCC_FIRMS[$kind]['price'] > MCC_FIRMS[$own[1]['kind']]['price']) {
+            if (isset($own[1]) && empty($own[1]['st']['down']) && random_int(1, 2000) <= $drive && ($kind = resident_firm_choose($u, $p['saved'], 1)) !== '' && MCC_FIRMS[$kind]['price'] >= 1.2 * firm_worth($own[1]) && MCC_FIRMS[$kind]['price'] > MCC_FIRMS[$own[1]['kind']]['price']
+                && !array_filter(resident_firm_people($own[1]['id']), fn (array $x): bool => (int)$x['user_level'] !== 0)) {      // not over the head of a player who works there
                 resident_firm_down($own[1], ', to go in for something bigger', 1);
                 firm_save($own[1]);
             }
         }
         resident_firm_flaunt($u, $p);
         $p['worth'] = $p['saved'] + array_sum(array_map(fn (array $f): int => firm_worth($f) + $f['till'], $own));
-        $p['next'] = resident_firm_next((int)$u['starts'], $own ? 1 : ($p['opened'] > 0 && $p['worth'] >= 25000 ? random_int(2, 5) : max(1, (int)(random_int(MCC_RESIDENT_THINK[0], MCC_RESIDENT_THINK[1]) * (175 - $drive) / 75))));
+        $p['next'] = resident_firm_next((int)$u['starts'], $own ? 1 : ($p['opened'] > 0 && $p['worth'] >= 25000 ? random_int(2, 5) : max(1, (int)(random_int(MCC_RESIDENT_THINK[0], MCC_RESIDENT_THINK[1]) * (175 - $drive) / 75 / king_ear($id)))));       // and somebody with clout hears of things sooner
         resident_means_keep($p);
     });
 }
@@ -415,7 +456,7 @@ function resident_firm_buy(array $u, array &$p, int $firm, int $price): ?array
     if ($db->exec('UPDATE IGNORE `v4_firms` SET `owner` = ? WHERE `id` = ? AND `owner` = ?', [$id, $firm, $seller]) !== 1) {
         return null;
     }
-    $db->exec('DELETE FROM `v4_firm_staff` WHERE `userid` = ? AND `firm` = ?', [$id, $firm]);
+    $p['saved'] += resident_firm_quits($id, $f);
     $db->exec('DELETE FROM `v4_firm_sales` WHERE `firm` = ?', [$firm]);
     $s = $db->row('SELECT `username`, `level` FROM `users` WHERE `userid` = ?', [$seller]);
     $theirs = resident_means($seller, (int)$s['level']);
@@ -507,6 +548,24 @@ function resident_firm_owner(array &$f, string $trade): void
     $f['st']['slack'] = $f['st']['head'] <= 33 ? 1 : 0;
 }
 
+/** Somebody is about to have a company of their own, and nobody works for somebody else and for themselves: out of their post or off the payroll. Returns the last of their pay, for a caller who has what they put by in hand. $f: a company the caller holds. */
+function resident_firm_quits(int $id, ?array &$f = null): int
+{
+    global $db;
+    resident_hands_leave($id);
+    $s = $db->row('SELECT * FROM `v4_firm_staff` WHERE `userid` = ?', [$id]);
+    if ($s === null) {
+        return 0;
+    }
+    if ($f !== null && $f['id'] === (int)$s['firm']) {
+        return firm_part($f, $s);
+    }
+    $at = firm_get((int)$s['firm'], true);
+    $paid = $at === null ? 0 : firm_part($at, $s);
+    $at === null || firm_save($at);
+    return $paid;
+}
+
 /** Somebody opens a company, for what players pay (firm_begin()), out of what they have put by. $u: userid, username, trade, location, home. Returns its number, or 0. In a transaction, with today's prices made. */
 function resident_firm_found(array $u, array &$p, string $kind): int
 {
@@ -517,11 +576,7 @@ function resident_firm_found(array $u, array &$p, string $kind): int
     if ($name === '' || $p['saved'] < $k['price']) {
         return 0;
     }
-    $had = (int)$db->value('SELECT `firm` FROM `v4_firm_staff` WHERE `userid` = ?', [$id], 0);
-    if ($had > 0 && ($f = firm_get($had, true)) !== null) {              // nobody works for somebody else and for themselves
-        firm_part($f, $db->row('SELECT * FROM `v4_firm_staff` WHERE `userid` = ?', [$id]));
-        firm_save($f);
-    }
+    $p['saved'] += resident_firm_quits($id);
     $firm = firm_begin($id, $kind, $name, (int)$u['location'] ?: (int)$u['home'], 1);
     if ($firm === 0) {
         return 0;
@@ -533,6 +588,7 @@ function resident_firm_found(array $u, array &$p, string $kind): int
     $f['st']['look'] = firm_today();
     resident_firm_run($f);
     resident_firm_crew($f);
+    resident_hands_look($f);
     resident_firm_card($f);
     firm_save($f);
     resident_book('opened');
@@ -558,9 +614,14 @@ function resident_firm_open(string $kind = ''): int
         foreach (MCC_RESIDENT_FIRM_TRADE as $k => $_) {
             $room[$k] = MCC_FIRMS[$k]['class'] === 1 ? resident_firm_crowd($k, 1.0) : 0;
         }
-        $kind = (string)array_search(max($room), $room, true);
+        arsort($room);
+        foreach (array_keys(array_filter($room)) as $kind) {             // a young city has nobody yet who could run a studio
+            if (($id = resident_firm_pick(MCC_FIRMS[$kind]['level']) ?: resident_firm_pick(MCC_FIRMS[$kind]['level'], 0, true)) > 0) {
+                break;
+            }
+        }
     }
-    $id = resident_firm_pick(MCC_FIRMS[$kind]['level']);
+    $id = ($id ?? 0) ?: (resident_firm_pick(MCC_FIRMS[$kind]['level']) ?: resident_firm_pick(MCC_FIRMS[$kind]['level'], 0, true));
     $firm = 0;
     if ($id > 0) {
         $db->attempt(function () use ($db, $id, $kind, &$firm): bool {
@@ -577,15 +638,15 @@ function resident_firm_open(string $kind = ''): int
     return $firm;
 }
 
-/** Somebody of this level or more with no company and no post, from this city if there is anybody. They are found from a number thrown at random onwards: with ten thousand of them a list in a random order would be read whole for every one taken on. */
-function resident_firm_pick(int $level, int $city = 0): int
+/** Somebody of this level or more with no company and no post, from this city if there is anybody; a hand on somebody's payroll will do, whoever asks has better to offer. With $posts one who has a post will do as well. They are found from a number thrown at random onwards: with ten thousand of them a list in a random order would be read whole for every one taken on. */
+function resident_firm_pick(int $level, int $city = 0, bool $posts = false): int
 {
     global $db;
     $ends = $db->row('SELECT MIN(`userid`) AS `a`, MAX(`userid`) AS `b` FROM `v4_residents`');
     $from = random_int((int)$ends['a'], max((int)$ends['a'], (int)$ends['b']));
     foreach ($city > 0 ? [[$from, $city], [0, $city], [0, 0]] : [[$from, 0], [0, 0]] as [$at, $in]) {
         $id = (int)$db->value('SELECT STRAIGHT_JOIN `r`.`userid` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`userid` >= ? AND `r`.`state` = 1 AND `u`.`level` >= ? AND ' . ($in > 0 ? '`u`.`location` = ?' : '`u`.`location` > ?') . ' AND `u`.`hospital` = 0 AND `u`.`jail` = 0
-            AND NOT EXISTS (SELECT 1 FROM `v4_firm_staff` AS `s` WHERE `s`.`userid` = `u`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_firms` AS `o` WHERE `o`.`owner` = `u`.`userid`) ORDER BY `r`.`userid` LIMIT 1', [$at, $level, $in], 0);
+            ' . ($posts ? '' : 'AND NOT EXISTS (SELECT 1 FROM `v4_firm_staff` AS `s` WHERE `s`.`userid` = `u`.`userid`) ') . 'AND NOT EXISTS (SELECT 1 FROM `v4_firms` AS `o` WHERE `o`.`owner` = `u`.`userid`) ORDER BY `r`.`userid` LIMIT 1', [$at, $level, $in], 0);
         if ($id > 0) {
             return $id;
         }
@@ -629,6 +690,7 @@ function resident_firm_shut(int $id, bool $staying = true, ?array &$p = null): v
         $bust = $f['state'] === 'quiet' || !empty($f['st']['bust']);
         $f['till'] += intdiv(firm_worth($f) * MCC_FIRM_CLOSE_PERCENT, 100);
         firm_clear_out($f, "{$f['name']} has closed down");
+        $hands = $db->exec('DELETE FROM `v4_resident_hands` WHERE `firm` = ?', [$id]);
         firm_pay_owed($f);
         firm_book($id, ['drawn' => $f['till']]);
         firm_note($id, [$bust ? 'The bailiffs left the doormat.' : 'The doors closed for the last time.']);
@@ -648,7 +710,7 @@ function resident_firm_shut(int $id, bool $staying = true, ?array &$p = null): v
                 }
             }
             $after = $days > 0 ? " after {$days} " . ($days === 1 ? 'day' : 'days') : '';
-            resident_firm_tell($bust ? 'bankrupt' : 'closed', $f, $who, $bust ? "{$f['name']} went bankrupt{$after}, and took a good part of {$o['username']}'s savings with it." : ($staying ? "{$o['username']} closed {$f['name']}{$after}." : "{$f['name']} closed{$after} when {$o['username']} left the city."),
+            resident_firm_tell($bust ? 'bankrupt' : 'closed', $f, $who, $bust ? "{$f['name']} went bankrupt{$after}, and took a good part of {$o['username']}'s savings with it." . ($hands >= MCC_HANDS_NEWS ? " {$hands} people are looking for work." : '') : ($staying ? "{$o['username']} closed {$f['name']}{$after}." : "{$f['name']} closed{$after} when {$o['username']} left the city."),
                 $f['till'], $bust ? -5 - intdiv(sway_of($who), 3) : 0);
         }
         $f = ['till' => 0, 'state' => 'closed', 'owner' => null, 'hiring' => ''] + $f;
@@ -839,6 +901,7 @@ function resident_firm_tend(array &$f, array &$p): void
 {
     $slack = !empty($f['st']['slack']);
     $head = resident_firm_head($f);
+    $days = max(1, firm_today() - (int)$f['tended']);                    // that whatever is drawn was made in
     $f['tended'] = firm_today();
     if (($key = $f['st']['event']['key'] ?? '') !== '' && isset(MCC_FIRM_EVENTS[$key])) {
         firm_answer($f, $key, random_int(0, count(MCC_FIRM_EVENTS[$key]['picks']) - 1));
@@ -848,7 +911,7 @@ function resident_firm_tend(array &$f, array &$p): void
         firm_mend($f);
     }
     $gross = firm_gross($f);
-    $wages = firm_reserve($f['id']);
+    $wages = firm_reserve($f['id']) + resident_hands_of($f['id'])[1];
     $behind = (int)($f['st']['arrears'] ?? 0);
     // a till that is all but empty, or rent that is behind: out of their own pocket, until they have had enough of it. A slack owner has not noticed
     $most = MCC_FIRMS[$f['kind']]['price'] * MCC_RESIDENT_FIRM_LENT / 100 - (int)($f['st']['lent'] ?? 0);
@@ -871,30 +934,63 @@ function resident_firm_tend(array &$f, array &$p): void
     $over = $f['till'] - max($keep, $wages);
     if ($over >= $gross / 4) {
         $f['till'] -= $over;
-        $p['saved'] += $over;
+        $p['saved'] += harrow_firm($f, $over, $days);                    // less what goes to Old Man Harrow (engine/mods/Harrow.php): the company has parted with it already
         $f['st']['lent'] = max(0, (int)($f['st']['lent'] ?? 0) - $over);
         firm_book($f['id'], ['drawn' => $over]);
         resident_book('firms', $over);
     }
 }
 
+/** Whether a company does well enough to put money into: it has made something in the last fortnight and has a passable name. Before there is a week of books, the name alone. */
+function resident_firm_well(array &$f): bool
+{
+    $r = resident_firm_results($f);
+    return $r['days'] < 7 ? $f['stars'] >= 5 : $f['stars'] >= 3 && $r['net'] >= MCC_RESIDENT_FIRM_GAIN * firm_gross($f);
+}
+
+/** The days in which another size would have paid for itself, as this owner reckons it from the last fortnight. More trade for the same custom means a little less for each: a good head sees that, and a poor one hardly. */
+function resident_firm_payback(array &$f, int $price): float
+{
+    $r = resident_firm_results($f);
+    $now = max(0.01, resident_firm_crowd($f['kind']));
+    $then = resident_firm_crowd($f['kind'], MCC_FIRM_SIZE_GAIN);
+    $grown = firm_scale($f['size'] + 1) / firm_scale($f['size']);
+    $sees = resident_firm_head($f) / 100;
+    $costs = ($r['take'] - $r['net']) * (1 + ($grown - 1) * MCC_RESIDENT_FIRM_WITH / 100);
+    $gain = $r['take'] * $grown * (1 - $sees * (1 - $then / $now)) - $costs - $r['net'];
+    return $gain > 0 ? $price / $gain : INF;
+}
+
+/** Somebody who wants it more than they can judge it: puts everything they have into the next size, and leaves next to nothing in the till. Some of the biggest names began like that, and most of the bankrupt. */
+function resident_firm_bold(array $f): bool
+{
+    return resident_drive((int)$f['owner']) >= MCC_RESIDENT_FIRM_BOLD[0] && resident_firm_head($f) <= MCC_RESIDENT_FIRM_BOLD[1];
+}
+
 /**
- * Whether to build, and then what: another size or an improvement, at the price and in the order players have (firm_build()). When it does well and there is custom for it, sooner the more they want it,
+ * Whether to build, and then what: another size or an improvement, at the price and in the order players have (firm_build()). When it makes money and would make more, sooner the more they want it,
  * out of the till first and their own money after that. A poor head for business does not see that the trade is full.
  */
 function resident_firm_grow(array &$f, array &$p, int $keep): bool
 {
     $drive = resident_drive((int)$f['owner']);
-    if ($f['stars'] < 5 || time() - $f['opened'] < 7 * 86400 || random_int(1, 300) > $drive) {
+    if (time() - $f['opened'] < 7 * 86400 || random_int(1, 300) > $drive || !resident_firm_well($f)) {
         return false;
     }
-    if (resident_firm_crowd($f['kind'], MCC_FIRM_SIZE_GAIN) < 0.82 - (100 - resident_firm_head($f)) / 400) {
-        return false;
-    }
+    $bold = resident_firm_bold($f);
     $what = ['size', 'size', 'size', 'wa', 'wb'][random_int(0, 4)];
     $price = firm_build_price($f, $what) ?? firm_build_price($f, $what = 'size');
+    $keep = $bold ? intdiv($keep, 3) : $keep;
     $have = max(0, $f['till'] - $keep);
-    if ($price === null || $price > $have + $p['saved'] * $drive / 200) {
+    if ($price === null || $price > $have + $p['saved'] * ($bold ? 0.95 : $drive / 150)) {
+        return false;
+    }
+    // is there custom for it? One with books of its own to go by lives with a fuller trade than one that has to guess
+    $known = resident_firm_results($f)['days'] >= 7;
+    if (!($known && $bold) && resident_firm_crowd($f['kind'], MCC_FIRM_SIZE_GAIN) < ($known ? 0.62 : 0.82) - (100 - resident_firm_head($f)) / 400) {
+        return false;
+    }
+    if ($known && ($what === 'size' ? resident_firm_payback($f, $price) > ($bold ? 2 : 1) * (MCC_RESIDENT_FIRM_BACK + $drive) : $price > 40 * resident_firm_results($f)['net'])) {
         return false;
     }
     resident_firm_put($f, $p, $keep + $price, 1.0);
@@ -925,45 +1021,93 @@ function resident_firm_posts(int $size): int
     return MCC_RESIDENT_POSTS + max(1, $size) - 1;
 }
 
-/** Residents at the posts: one more, while there would still be a place free there; or one less, where a player could not get in for them. The company is locked. */
+/** Residents at every post nobody holds, those on the payroll here first: they cost what a hired hand with no name would. One of them gives the place up as soon as a player wants it (resident_firm_answer()). The company is locked. */
 function resident_firm_crew(array &$f): void
 {
     global $db;
-    $staff = resident_firm_people($f['id']);
-    $mine = array_filter($staff, fn (array $s): bool => (int)$s['user_level'] === 0);
-    $places = firm_places($f['kind'], $f['size']);
-    $held = array_count_values(array_column($staff, 'post'));
-    if (count($staff) - count($mine) < resident_firm_posts($f['size'])) {
-        foreach ($mine as $s) {
-            if (($held[$s['post']] ?? 0) >= $places[$s['post']]) {
-                firm_part($f, $s);
-                return;
-            }
-        }
+    $held = array_count_values(array_column($db->all('SELECT `post` FROM `v4_firm_staff` WHERE `firm` = ?', [$f['id']]), 'post'));
+    $free = [];
+    foreach (firm_places($f['kind'], $f['size']) as $post => $n) {
+        array_push($free, ...array_fill(0, max(0, $n - ($held[$post] ?? 0)), $post));
     }
-    $room = array_keys(array_filter($places, fn (int $n, string $post): bool => $n - ($held[$post] ?? 0) >= 2, ARRAY_FILTER_USE_BOTH));
-    if (!$room) {
+    if (!$free) {
         return;
     }
-    $post = $room[random_int(0, count($room) - 1)];
-    $who = resident_firm_pick(MCC_FIRMS[$f['kind']]['level'], $f['city']);
-    if ($who > 0) {
+    $level = MCC_FIRMS[$f['kind']]['level'];
+    $ready = array_map('intval', array_column($db->all('SELECT `h`.`userid` FROM `v4_resident_hands` AS `h` INNER JOIN `users` AS `u` ON `u`.`userid` = `h`.`userid` WHERE `h`.`firm` = ? AND `u`.`level` >= ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0 ORDER BY `u`.`level` DESC, `h`.`userid` LIMIT ' . count($free), [$f['id'], $level]), 'userid'));
+    foreach ($free as $post) {
+        if (!resident_firm_room($f, MCC_FIRMS[$f['kind']]['posts'][$post][4])) {
+            return;                                                      // a chair stays empty rather than unpaid
+        }
+        $who = array_shift($ready) ?? resident_firm_pick($level, $f['city']);
+        if ($who === 0) {
+            return;
+        }
+        resident_hands_leave($who);                                      // one job each
         $ask = ['firm' => $f['id'], 'userid' => $who, 'post' => $post, 'wage' => MCC_FIRMS[$f['kind']]['posts'][$post][4], 'side' => 'asks', 'at' => time()];
         firm_hire($f, ['id' => $db->insert('v4_firm_asks', $ask)] + $ask);
     }
 }
 
+/**
+ * Somebody who is new in a city asks round the companies of theirs there, and one of them takes them on: for a post with two places free, so that one is left for a player, and while there is
+ * money in the till for the wage. Not one with a player at a post, whose days are their own. Returns its number, or 0. In a transaction.
+ */
+function resident_firm_ask(int $who, int $level, int $city): int
+{
+    global $db;
+    if ($db->value("SELECT 1 FROM `v4_firm_staff` WHERE `userid` = ? UNION SELECT 1 FROM `v4_firms` WHERE `owner` = ? AND `state` <> 'closed' LIMIT 1", [$who, $who]) !== null) {
+        return 0;
+    }
+    $tried = 0;
+    foreach ($db->all("SELECT `f`.`id`, `f`.`kind`, `f`.`size`, COUNT(`s`.`userid`) AS `n` FROM `v4_firms` AS `f` LEFT JOIN `v4_firm_staff` AS `s` ON `s`.`firm` = `f`.`id` WHERE `f`.`npc` = 1 AND `f`.`state` = 'open' AND `f`.`city` = ? GROUP BY `f`.`id`, `f`.`kind`, `f`.`size` ORDER BY RAND()", [$city]) as $x) {
+        if ($level < MCC_FIRMS[$x['kind']]['level'] || array_sum(firm_places($x['kind'], (int)$x['size'])) - (int)$x['n'] < 2) {
+            continue;                                                    // they can see that from the street
+        }
+        if (++$tried > 5) {
+            return 0;
+        }
+        $f = firm_get((int)$x['id'], true);
+        if ($f === null || !$f['npc'] || $f['state'] !== 'open' || !empty($f['st']['down']) || array_filter($staff = resident_firm_people($f['id']), fn (array $s): bool => (int)$s['user_level'] !== 0)) {
+            continue;
+        }
+        $held = array_count_values(array_column($staff, 'post'));
+        foreach (firm_places($f['kind'], $f['size']) as $post => $n) {
+            $wage = MCC_FIRMS[$f['kind']]['posts'][$post][4];
+            if ($n - ($held[$post] ?? 0) >= 2 && resident_firm_room($f, $wage)) {
+                $ask = ['firm' => $f['id'], 'userid' => $who, 'post' => $post, 'wage' => $wage, 'side' => 'asks', 'at' => time()];
+                return is_array(firm_hire($f, ['id' => $db->insert('v4_firm_asks', $ask)] + $ask)) ? $f['id'] : 0;
+            }
+        }
+    }
+    return 0;
+}
+
 /** The card in the window: there while a player who asked could get in. */
 function resident_firm_card(array &$f): void
 {
-    $free = empty($f['st']['down']) && resident_firm_room($f, 0) && array_sum(resident_firm_free($f['kind'], $f['size'], array_column(array_filter(resident_firm_people($f['id']), fn (array $s): bool => (int)$s['user_level'] !== 0), 'post'))) > 0;
+    $free = empty($f['st']['down']) && resident_firm_room($f, min(array_column(MCC_FIRMS[$f['kind']]['posts'], 4)), true) && array_sum(resident_firm_free($f['kind'], $f['size'], array_column(array_filter(resident_firm_people($f['id']), fn (array $s): bool => (int)$s['user_level'] !== 0), 'post'))) > 0;
     $f['hiring'] = $free ? MCC_RESIDENT_FIRM_CARDS[$f['id'] % count(MCC_RESIDENT_FIRM_CARDS)] : '';
 }
 
-/** Whether the till has three days of wages in it, with one more like this. */
-function resident_firm_room(array $f, int $wage): bool
+/** Whether the till has three days of wages in it, with one more like this. For a player only the players there count: residents go if it cannot carry them as well (resident_firm_make_way()). */
+function resident_firm_room(array $f, int $wage, bool $player = false): bool
 {
-    return $f['till'] >= 3 * (firm_reserve($f['id']) + $wage);
+    $bill = $player ? array_sum(array_column(array_filter(resident_firm_people($f['id']), fn (array $s): bool => (int)$s['user_level'] !== 0), 'wage')) : firm_reserve($f['id']);
+    return $f['till'] >= 3 * ($bill + $wage);
+}
+
+/** Residents give up their places: one at this post if it is full, or with no post as many as the till cannot carry beside the players, the dearest first. The company is locked; the caller saves it. */
+function resident_firm_make_way(array &$f, string $post = ''): void
+{
+    $them = array_filter(resident_firm_people($f['id']), fn (array $s): bool => (int)$s['user_level'] === 0 && ($post === '' || $s['post'] === $post));
+    usort($them, fn (array $a, array $b): int => [(int)$b['wage'], (int)$b['userid']] <=> [(int)$a['wage'], (int)$a['userid']]);
+    foreach ($them as $s) {
+        if ($post !== '' ? firm_free($f, $post) > 0 : resident_firm_room($f, 0)) {
+            return;
+        }
+        firm_part($f, $s);
+    }
 }
 
 /** Places a player could have, by post, where players hold $posts already: residents give theirs up. */
@@ -996,6 +1140,12 @@ function resident_firm_places(string $kind = ''): array
     return $out;
 }
 
+/** How many posts there are for players altogether. */
+function resident_firm_posts_free(): int
+{
+    return array_sum(array_map(fn (array $all): int => array_sum(array_column($all, 'free')), resident_firm_places()));
+}
+
 /** Why a player cannot have this post, or null. For firm_ask(), which says it at once, and again when the owner answers. */
 function resident_firm_full(array $f, string $post): ?string
 {
@@ -1007,6 +1157,20 @@ function resident_firm_full(array $f, string $post): ?string
         return 'They have ' . resident_firm_posts($f['size']) . ' players working for them, which is as many as they take.';
     }
     return resident_firm_free($f['kind'], $f['size'], $posts)[$post] < 1 ? 'Every place at that post is taken by a player.' : null;
+}
+
+/** Once a week an owner who minds the place has a word of thanks for a player who saw to something that did it good (FirmTurn.php). A word, never a purse: it goes on their card, and there is no money in it. The company is locked. */
+function resident_firm_thanks(array &$f, array $staff): void
+{
+    global $db;
+    $players = array_map('intval', array_column(array_filter($staff, fn (array $s): bool => (int)$s['user_level'] !== 0), 'userid'));
+    if (!$players || !empty($f['st']['slack']) || (int)($f['st']['thanked'] ?? 0) > firm_today() - 7) {
+        return;
+    }
+    $t = $db->row('SELECT `userid`, `day` FROM `v4_firm_turns` WHERE `userid` IN (' . implode(', ', $players) . ") AND `firm` = ? AND `day` BETWEEN ? AND ? AND `closed` = 1 AND `counted` <> '' AND `won` <> 0 AND `thanks` = 0 ORDER BY `day` DESC, `at` LIMIT 1", [$f['id'], firm_today() - MCC_TURN_THANK_DAYS + 1, firm_today() - 1]);
+    if ($t !== null) {
+        firm_turn_thank($f, (int)$t['userid'], (int)$t['day'], false);
+    }
 }
 
 /** The owner's round of one company, once a day. */
@@ -1032,11 +1196,12 @@ function resident_firm_look(int $id): void
             $db->exec('DELETE FROM `v4_firm_log` WHERE `firm` = ? AND `at` < ?', [$id, time() - MCC_RESIDENT_FIRM_KEEP * 43200]);
         }
         $staff = resident_firm_people($id);
-        foreach ($staff as $s) {                                         // somebody who has begun again from level 1 is paid as anybody there is
-            $most = (int)$s['user_level'] !== 0 ? resident_post_wage($f['kind'], $s['post'], (int)$s['level']) : PHP_INT_MAX;
-            if ((int)$s['wage'] > $most) {
-                $db->exec('UPDATE `v4_firm_staff` SET `wage` = ? WHERE `userid` = ?', [$most, (int)$s['userid']]);
-                event_add((int)$s['userid'], e($f['name']) . ' pays by level, and yours is not what it was. It is ' . money_formatter($most) . ' a day from now on.');
+        foreach ($staff as $s) {                                         // a player is paid by their level, whichever way it has gone since yesterday
+            $had = (int)$s['wage'];
+            $pays = (int)$s['user_level'] !== 0 ? resident_post_wage($f['kind'], $s['post'], (int)$s['level']) : $had;
+            if ($pays !== $had) {
+                $db->exec('UPDATE `v4_firm_staff` SET `wage` = ? WHERE `userid` = ?', [$pays, (int)$s['userid']]);
+                event_add((int)$s['userid'], e($f['name']) . ($pays > $had ? ' pays by level, and you have gone up in the world. Your wage is ' : ' pays by level, and yours is not what it was. It is ') . money_formatter($pays) . ' a day from now on.');
             }
         }
         if (empty($f['st']['down'])) {
@@ -1050,7 +1215,9 @@ function resident_firm_look(int $id): void
                 if (empty($f['st']['slack']) || $today - $f['tended'] >= 5) {
                     resident_firm_tend($f, $p);
                 }
+                resident_firm_thanks($f, $staff);
                 resident_firm_crew($f);
+                resident_hands_look($f);
                 resident_firm_card($f);
             }
         }
@@ -1075,24 +1242,25 @@ function resident_firm_answer(array $ask): void
             return;
         }
         $id = (int)$a['userid'];
-        $wage = (int)$a['wage'];
+        $wage = resident_post_wage($f['kind'], $a['post'], (int)$db->value('SELECT `level` FROM `users` WHERE `userid` = ?', [$id], 0));
+        if ($wage !== (int)$a['wage']) {                                 // paid by the level they have now, not the one they asked at
+            $db->exec('UPDATE `v4_firm_asks` SET `wage` = ? WHERE `id` = ?', [$wage, (int)$a['id']]);
+        }
         $why = $f['state'] !== 'open' ? 'The doors are shut.' : (resident_firm_full($f, $a['post'])
-            ?? ($wage > resident_post_wage($f['kind'], $a['post'], (int)$db->value('SELECT `level` FROM `users` WHERE `userid` = ?', [$id], 0)) ? 'They do not pay that much.' : null)
-            ?? (resident_firm_room($f, $wage) ? null : 'There is not enough in the till to promise anybody a wage. Try again in a few days.')
-            ?? (resident_firm_kin($id) ? 'Somebody who shares your computer or your address has a post with a resident already, and one between you is all there is.' : null));
-        if ($why === null && firm_free($f, $a['post']) < 1) {            // a resident makes way
-            foreach (resident_firm_people($f['id']) as $s) {
-                if ((int)$s['user_level'] === 0 && $s['post'] === $a['post']) {
-                    firm_part($f, $s);
-                    break;
-                }
-            }
+            ?? (resident_firm_room($f, $wage, true) ? null : 'There is not enough in the till to promise anybody a wage. Try again in a few days.')
+            ?? (($kin = resident_firm_kin($id)) ? 'Somebody who shares your computer or your address has a post with a resident already, and one between you is all there is.' : null));
+        if ($why === null) {
+            resident_firm_make_way($f, (string)$a['post']);
         }
         $yes = $why === null ? firm_take_on($f, (int)$f['owner'], (int)$a['id'], $wage) : $why;
         if (is_string($yes)) {
             firm_ask_drop((int)$a['id'], 0, $f['id']);
+            if ($kin ?? false) {                                         // welcome.php and job.php leave them alone about it for a while (faces_post())
+                $db->run("INSERT INTO `v4_prompts` (`userid`, `prompt`, `at`) VALUES (?, 'no-post', ?) ON DUPLICATE KEY UPDATE `at` = VALUES(`at`)", [$id, time()]);
+            }
             event_add($id, e($f['name']) . " said no to you. {$yes} <a href='firms.php'>See who else is hiring</a>");
         } else {
+            resident_firm_make_way($f);
             resident_firm_crew($f);
             resident_book('hired');
         }
@@ -1163,6 +1331,7 @@ function resident_firms_depart(int $id): void
         firm_save($f);
     }
     $db->exec('DELETE FROM `v4_firm_owed` WHERE `userid` = ?', [$id]);
+    resident_hands_leave($id);
     foreach ($db->all('SELECT `id` FROM `v4_firms` WHERE `owner` = ? AND `npc` = 1', [$id]) as $f) {
         resident_firm_shut((int)$f['id'], false);
     }
@@ -1172,13 +1341,13 @@ function resident_firms_depart(int $id): void
 /* ---- who has what: for the story page ---- */
 
 /**
- * The biggest companies residents run, by what has gone into building them and what is in the till: rows of id, name, kind, trade (what the kind is called), size, city, owner, username, staff (people with names at the posts), worth,
+ * The biggest companies residents run, by what has gone into building them and what is in the till: rows of id, name, kind, trade (what the kind is called), size, city, owner, username, staff (at the posts and on the payroll), worth,
  * week (profit over the last seven closed days), stars and since (when it opened). Two queries.
  */
 function resident_firms_top(int $n): array
 {
     global $db;
-    $rows = $db->all("SELECT `f`.`id`, `f`.`name`, `f`.`kind`, `f`.`size`, `f`.`wa`, `f`.`wb`, `f`.`till`, `f`.`city`, `f`.`owner`, `f`.`stars`, `f`.`opened`, `u`.`username`, (SELECT COUNT(*) FROM `v4_firm_staff` AS `s` WHERE `s`.`firm` = `f`.`id`) AS `staff`
+    $rows = $db->all("SELECT `f`.`id`, `f`.`name`, `f`.`kind`, `f`.`size`, `f`.`wa`, `f`.`wb`, `f`.`till`, `f`.`city`, `f`.`owner`, `f`.`stars`, `f`.`opened`, `u`.`username`, (SELECT COUNT(*) FROM `v4_firm_staff` AS `s` WHERE `s`.`firm` = `f`.`id`) + (SELECT COUNT(*) FROM `v4_resident_hands` AS `h` WHERE `h`.`firm` = `f`.`id`) AS `staff`
         FROM `v4_firms` AS `f` INNER JOIN `users` AS `u` ON `u`.`userid` = `f`.`owner` WHERE `f`.`npc` = 1 AND `f`.`state` = 'open' AND `u`.`user_level` = 0");
     $out = [];
     foreach ($rows as $f) {
@@ -1253,7 +1422,7 @@ function resident_stall(array $r, array $u): bool
     $id = (int)$u['userid'];
     $lines = $db->all('SELECT `id` FROM `v3_stall_stock` WHERE `userid` = ? ORDER BY `id`', [$id]);
     $has = $lines || $db->value('SELECT 1 FROM `v3_stalls` WHERE `userid` = ?', [$id]) !== null;
-    if (!$has && ((int)$u['level'] < 10 || (int)$db->value('SELECT COUNT(*) FROM `v3_stalls` AS `s` INNER JOIN `v4_residents` AS `x` ON `x`.`userid` = `s`.`userid`') >= resident_stalls_want((int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1')))) {
+    if (!$has && ((int)$u['level'] < 10 || (int)$db->value('SELECT COUNT(*) FROM `v3_stalls` AS `s` INNER JOIN `v4_residents` AS `x` ON `x`.`userid` = `s`.`userid`') >= resident_stalls_want(resident_firm_here()))) {
         return false;
     }
     $db->exec('DELETE FROM `inventory` WHERE `inv_userid` = ?', [$id]);

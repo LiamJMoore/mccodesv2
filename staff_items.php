@@ -22,7 +22,7 @@ if ($action === 'giveitem')
     if (staff_sent('give_item', $said))
     {
         $to = player_find(in_str('user', 40, '', $_POST));
-        $item = $db->row('SELECT `itmid`, `itmname`, `itmbuyprice`, `itmsellprice` FROM `items` WHERE `itmid` = ?', [in_int('item', 0, $_POST)]);
+        $item = $db->row('SELECT * FROM `items` WHERE `itmid` = ?', [in_int('item', 0, $_POST)]);
         $raw = in_str('qty', 10, '', $_POST);
         if ($to === null || $item === null)
         {
@@ -43,10 +43,11 @@ if ($action === 'giveitem')
         else
         {
             $worth = max((int) $item['itmbuyprice'], (int) $item['itmsellprice']) * (int) $raw;
-            $gave = $db->attempt(function () use ($db, $to, $item, $raw, $worth): bool {
+            $unsure = staff_priceless($item) && staff_limited() !== '';
+            $give = fn (): bool => $db->attempt(function () use ($db, $to, $item, $raw, $worth, $unsure): bool {
                 players_lock((int) $to['userid'], (int) $GLOBALS['userid']);
                 // a rank with a limit on money has the same limit on things, by their price
-                if (($left = staff_left_today('money')) !== null && $worth > $left)
+                if ($unsure || (($left = staff_left_today('money')) !== null && $worth > $left))
                 {
                     return false;
                 }
@@ -58,7 +59,13 @@ if ($action === 'giveitem')
                 stafflog_add("Gave {$raw} of {$item['itmname']} [{$item['itmid']}] to {$to['username']} [{$to['userid']}]");
                 return true;
             });
-            $said = $gave ? staff_done("{$to['username']} got {$raw} of {$item['itmname']}.") : staff_error('That is worth ' . money_formatter($worth) . ', more than your rank has left to give today. Ask somebody higher.');
+            $gave = false;
+            // the day is added up under the same lock as for money, so the two cannot both have the last of it
+            $busy = staff_alone(function () use ($give, &$gave): ?string {
+                $gave = $give();
+                return null;
+            });
+            $said = $busy !== null ? staff_error($busy) : ($gave ? staff_done("{$to['username']} got {$raw} of {$item['itmname']}.") : staff_error($unsure ? 'Its price does not say what that is worth, and your rank has a limit on what it gives in a day. Ask somebody higher.' : 'That is worth ' . money_formatter($worth) . ', more than your rank has left to give today. Ask somebody higher.'));
         }
     }
     echo staff_page_head('Give an item to a player', 'It goes straight into their bag. The staff log keeps your name on it.') . $said

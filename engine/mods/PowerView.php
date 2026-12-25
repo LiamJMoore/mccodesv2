@@ -88,7 +88,7 @@ function power_government_html(array $g): string
 function power_split_html(array $c): string
 {
     $all = max(1, $c['here']);
-    $parts = ['heads' => ['run something', 'A city, a gang or a company', 'residents.php'], 'gang' => ['answer to somebody', 'In a gang that is not theirs', 'gangs.php'], 'staff' => ['work for somebody', 'On a resident\'s or a player\'s books', 'firms.php'], 'rest' => ['keep to themselves', 'A room, a job, and no meetings', 'residents.php']];
+    $parts = ['heads' => ['run something', 'A city, a gang or a company', 'residents.php'], 'gang' => ['answer to somebody', 'In a gang that is not theirs', 'gangs.php'], 'staff' => ['work for somebody', 'At a post or on a payroll', 'firms.php'], 'rest' => ['keep to themselves', 'A room, a job, and no meetings', 'residents.php']];
     $bar = $list = '';
     foreach ($parts as $k => [$what, $line, $href]) {
         $pc = $c[$k] * 100 / $all;

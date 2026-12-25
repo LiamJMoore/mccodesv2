@@ -16,7 +16,7 @@ declare(strict_types=1);
  * to each other here; and every sale is a line in the market's log, where staff see it. What has a star on stays where it is.
  *
  * RESIDENTS put some up themselves, for things no shop or resident sells (ResidentOrders.php), at the price they give for a listing or a tenth over what it costs to make one, and
- * within the same day's limit for each player (resident_room). They bring what players ask for once an order has stood half an hour, if it pays what they would list it for.
+ * within the same day's limit for each player (resident_room). They bring what players ask for once other players have had first go at it (resident_first_pick), if it pays what they would list it for.
  */
 const MCC_WANT_DAYS = [1, 3, 7, 14];
 const MCC_WANT_OPEN = 10;                  // orders one player may have up
@@ -24,7 +24,7 @@ const MCC_WANT_TIMES = 5;                  // the most an order can offer: this 
 const MCC_WANT_PAGE = 24;                  // orders on one page
 const MCC_WANT_RESIDENT = 24;              // orders residents have up at once, all of them together
 const MCC_WANT_CLOSE = 100;               // orders closed in one turn of the city's clock
-const MCC_WANT_PURSE = 2147483647;         // what the money column holds
+const MCC_WANT_PURSE = 2147483647;         // the most money one order can hold
 const MCC_WANT_LEDGER = 'want';            // the page these lines have in the ledger, whichever page it was done on
 
 /** Do something whose money belongs to buying orders. What a resident does keeps the name residents' money always has. */
@@ -112,14 +112,13 @@ function want_fill(int $seller, int $id, int $qty): string
     $left = 0;
     $done = want_ledger(function () use ($db, $seller, $buyer, $id, $item, $qty, $price, $cost, $w, $theirs, &$why, &$left): bool { return $db->attempt(function () use ($db, $seller, $buyer, $id, $item, $qty, $price, $cost, $w, $theirs, &$why, &$left): bool {
         players_lock($seller, $buyer);
-        $me = $db->row('SELECT `username`, `level`, `jail`, `money`, `user_level` FROM `users` WHERE `userid` = ?', [$seller]);
+        $me = $db->row('SELECT `username`, `level`, `jail`, `user_level` FROM `users` WHERE `userid` = ?', [$seller]);
         $row = $db->row("SELECT `left_n` FROM `v4_wants` WHERE `id` = ? AND `state` = 'open' AND `ends` > ? FOR UPDATE", [$id, time()]);
         $left = (int)($row['left_n'] ?? 0);
         $why = match (true) {
             $row === null => 'It has just gone: somebody else brought the last of it, or it was called off.',
             $qty > $left => 'They only want ' . number_format($left) . ' more.',
             (int)$me['jail'] > 0 => 'You are in a cell. It will have to wait until you are out.',
-            (int)$me['money'] + $cost > MCC_WANT_PURSE => 'You could not carry that much money. Put some in the bank first.',
             default => null,
         };
         $charge = $theirs ? resident_charge($price, (int)$w['itmsellprice'], $qty) : 0;
@@ -152,13 +151,12 @@ function want_fill(int $seller, int $id, int $qty): string
         : play_outcome('info', 'No deal', $why ?? 'It could not be done just now. Nothing was taken.');
 }
 
-/** Close one open order and give back what is left of its money, once. The caller holds the owner's row. False if it was not open, or if its owner could not carry the money: it then stays as it was. */
+/** Close one open order and give back what is left of its money, once. The caller holds the owner's row. False if it was not open. */
 function want_close(array $w, string $state): bool
 {
     global $db;
     $left = $db->value("SELECT `left_n` FROM `v4_wants` WHERE `id` = ? AND `state` = 'open' FOR UPDATE", [(int)$w['id']]);
-    if ($left === null || (int)$db->value('SELECT `money` FROM `users` WHERE `userid` = ?', [(int)$w['userid']], 0) + (int)$left * (int)$w['price'] > MCC_WANT_PURSE
-        || $db->exec("UPDATE `v4_wants` SET `state` = ? WHERE `id` = ? AND `state` = 'open'", [$state, (int)$w['id']]) !== 1) {
+    if ($left === null || $db->exec("UPDATE `v4_wants` SET `state` = ? WHERE `id` = ? AND `state` = 'open'", [$state, (int)$w['id']]) !== 1) {
         return false;
     }
     wallet_give((int)$w['userid'], 'money', (int)$left * (int)$w['price']);            // false only for somebody who has been deleted, and then there is nobody to pay
@@ -174,17 +172,12 @@ function want_off(int $userid, int $id): string
         return play_outcome('info', 'Nothing to call off', 'That order is not yours, or it is over already.');
     }
     $back = 0;
-    $why = 'It has just finished by itself. Nothing was done.';
-    $done = want_ledger(function () use ($db, $userid, $w, $id, &$back, &$why): bool { return $db->attempt(function () use ($db, $userid, $w, $id, &$back, &$why): bool {
+    $done = want_ledger(function () use ($db, $userid, $w, $id, &$back): bool { return $db->attempt(function () use ($db, $userid, $w, $id, &$back): bool {
         players_lock($userid);
         $back = (int)$db->value("SELECT `left_n` FROM `v4_wants` WHERE `id` = ? AND `state` = 'open' FOR UPDATE", [$id], 0) * (int)$w['price'];
-        if ((int)$db->value('SELECT `money` FROM `users` WHERE `userid` = ?', [$userid]) + $back > MCC_WANT_PURSE) {
-            $why = 'You could not carry the money that would come back. Put some in the bank first.';
-            return false;
-        }
         return want_close($w, 'off');
     }); });
-    return $done ? play_outcome('info', 'Called off', 'The money that was left is back in your pocket.', ['money' => $back]) : play_outcome('info', 'Not called off', $why);
+    return $done ? play_outcome('info', 'Called off', 'The money that was left is back in your pocket.', ['money' => $back]) : play_outcome('info', 'Not called off', 'It has just finished by itself. Nothing was done.');
 }
 
 /** Close every order whose days are up and give the rest back, MCC_WANT_CLOSE at most. The city's clock calls it (engine/mods/Happenings.php) and never a page: a page would pay for the end of everybody's orders. Returns how many. */
@@ -193,9 +186,8 @@ function want_settle(?int $now = null): int
     global $db;
     $now ??= time();
     $n = 0;
-    // one whose owner could not carry the money waits until they can. It takes no more goods either way
     foreach ($db->all("SELECT w.*, i.`itmname`, u.`user_level` FROM `v4_wants` AS w LEFT JOIN `items` AS i ON i.`itmid` = w.`item` LEFT JOIN `users` AS u ON u.`userid` = w.`userid`
-            WHERE w.`state` = 'open' AND w.`ends` <= ? AND (u.`userid` IS NULL OR u.`money` + w.`left_n` * w.`price` <= " . MCC_WANT_PURSE . ') ORDER BY w.`ends`, w.`id` LIMIT ' . MCC_WANT_CLOSE, [$now]) as $w) {
+            WHERE w.`state` = 'open' AND w.`ends` <= ? ORDER BY w.`ends`, w.`id` LIMIT " . MCC_WANT_CLOSE, [$now]) as $w) {
         $theirs = $w['user_level'] !== null && (int)$w['user_level'] === 0;
         $n += ledger_as($theirs ? 'residents' : MCC_WANT_LEDGER, fn (): bool => $db->attempt(function () use ($w, $theirs): bool {
             players_lock((int)$w['userid']);
@@ -220,17 +212,14 @@ function want_next(int $closed, int $now): int
     return $closed >= MCC_WANT_CLOSE ? $now + 60 : (int)$db->value("SELECT MIN(`ends`) FROM `v4_wants` WHERE `state` = 'open' AND `ends` > ?", [$now], 0);
 }
 
-/** Take down every open order of one player (a resident who is leaving), or for one thing (staff are deleting it), and give the money back.
- * One whose owner could not carry the money just now is over at once instead, and the city's clock pays it when they can. */
+/** Take down every open order of one player (a resident who is leaving), or for one thing (staff are deleting it), and give the money back. */
 function want_drop(int $userid = 0, int $item = 0): int
 {
     global $db;
     $n = 0;
     foreach ($db->all("SELECT w.*, u.`user_level` FROM `v4_wants` AS w LEFT JOIN `users` AS u ON u.`userid` = w.`userid` WHERE w.`state` = 'open' AND " . ($userid > 0 ? 'w.`userid`' : 'w.`item`') . ' = ? ORDER BY w.`userid`, w.`id`', [$userid > 0 ? $userid : $item]) as $w) {
         players_lock((int)$w['userid']);
-        if (!ledger_as((int)$w['user_level'] === 0 ? 'residents' : MCC_WANT_LEDGER, fn (): bool => want_close($w, 'off'))) {
-            $db->exec("UPDATE `v4_wants` SET `ends` = LEAST(`ends`, ?) WHERE `id` = ? AND `state` = 'open'", [time(), (int)$w['id']]);
-        } else {
+        if (ledger_as((int)$w['user_level'] === 0 ? 'residents' : MCC_WANT_LEDGER, fn (): bool => want_close($w, 'off'))) {
             $n++;
             if ($item > 0 && (int)$w['user_level'] > 0) {
                 event_add((int)$w['userid'], 'What you had a buying order up for is no longer in the city, and you received your ' . money_formatter((int)$w['left_n'] * (int)$w['price']) . ' back.');
@@ -258,21 +247,22 @@ function want_where(string $q, int $type, int $now): array
     return [$where, $with];
 }
 
-/** How many orders of other people there are for a search, as SQL for a sub-query: [it, its values]. */
+/** How many orders of other people there are for a search, and how many of those are residents', as SQL for a sub-query of one row, `n` and `npc`: [it, its values]. */
 function want_count(string $q, int $type, int $me): array
 {
     [$where, $with] = want_where($q, $type, time());
-    return ["SELECT COUNT(*) FROM `v4_wants` AS w INNER JOIN `items` AS i ON i.`itmid` = w.`item` INNER JOIN `users` AS u ON u.`userid` = w.`userid` WHERE {$where} AND w.`userid` <> ?", [...$with, $me]];
+    return ["SELECT COUNT(*) AS `n`, COALESCE(SUM(u.`user_level` = 0), 0) AS `npc` FROM `v4_wants` AS w INNER JOIN `items` AS i ON i.`itmid` = w.`item` INNER JOIN `users` AS u ON u.`userid` = w.`userid` WHERE {$where} AND w.`userid` <> ?", [...$with, $me]];
 }
 
-/** A page of other people's orders, first those for what the player has with them, and players' before residents'. 'held' is how many that is, 'star' whether they are keeping it. */
-function want_list(string $q, int $type, int $me, int $page): array
+/** A page of other people's orders: players' before residents', and in each first those for what the player has with them. 'held' is how many that is, 'star' whether they are keeping it. $who: one of MCC_FOLK. */
+function want_list(string $q, int $type, int $me, int $page, string $who = 'all'): array
 {
     global $db;
     [$where, $with] = want_where($q, $type, time());
-    return $db->all("SELECT w.*, i.*, u.`username`, COALESCE(h.`n`, 0) AS `held`, EXISTS (SELECT 1 FROM `v4_kit_stars` AS k WHERE k.`userid` = ? AND k.`item` = w.`item`) AS `star` FROM `v4_wants` AS w INNER JOIN `items` AS i ON i.`itmid` = w.`item` INNER JOIN `users` AS u ON u.`userid` = w.`userid`
+    $where .= ['players' => ' AND u.`user_level` <> 0', 'residents' => ' AND u.`user_level` = 0'][$who] ?? '';
+    return $db->all("SELECT w.*, i.*, u.`username`, u.`user_level`, COALESCE(h.`n`, 0) AS `held`, EXISTS (SELECT 1 FROM `v4_kit_stars` AS k WHERE k.`userid` = ? AND k.`item` = w.`item`) AS `star` FROM `v4_wants` AS w INNER JOIN `items` AS i ON i.`itmid` = w.`item` INNER JOIN `users` AS u ON u.`userid` = w.`userid`
         LEFT JOIN (SELECT `inv_itemid`, MAX(`inv_qty`) AS `n` FROM `inventory` WHERE `inv_userid` = ? AND `inv_qty` > 0 GROUP BY `inv_itemid`) AS h ON h.`inv_itemid` = w.`item`
-        WHERE {$where} AND w.`userid` <> ? ORDER BY h.`n` IS NULL, u.`user_level` = 0, w.`id` DESC LIMIT " . MCC_WANT_PAGE . ' OFFSET ' . (max(1, $page) - 1) * MCC_WANT_PAGE, [$me, $me, ...$with, $me]);
+        WHERE {$where} AND w.`userid` <> ? ORDER BY u.`user_level` = 0, h.`n` IS NULL, w.`id` DESC LIMIT " . MCC_WANT_PAGE . ' OFFSET ' . (max(1, $page) - 1) * MCC_WANT_PAGE, [$me, $me, ...$with, $me]);
 }
 
 /** A player's own open orders. */
@@ -291,13 +281,13 @@ function want_best(int $item, int $me): ?array
 
 // ---- residents
 
-/** A resident brings some of what a player has asked for, if it pays what they would list it for. Whether anything came of it. */
-function want_resident_brings(array $u): bool
+/** A resident brings some of what a player has asked for, if it pays what they would list it for. Whether anything came of it. $seen: resident_onlookers(), if the caller has asked. */
+function want_resident_brings(array $u, ?array $seen = null): bool
 {
     global $db;
     $id = (int)$u['userid'];
     $w = $db->row("SELECT w.`id`, w.`item`, w.`left_n`, p.`cost` FROM `v4_wants` AS w INNER JOIN `v4_resident_prices` AS p ON p.`item` = w.`item` AND p.`ask` > 0 AND w.`price` >= p.`ask` AND p.`cost` <= ?
-        INNER JOIN `users` AS b ON b.`userid` = w.`userid` AND b.`user_level` <> 0 WHERE w.`state` = 'open' AND w.`ends` > ? AND w.`made` < ? ORDER BY w.`id` LIMIT 1", [(int)$u['money'], time(), time() - MCC_RESIDENT_WAIT]);
+        INNER JOIN `users` AS b ON b.`userid` = w.`userid` AND b.`user_level` <> 0 WHERE w.`state` = 'open' AND w.`ends` > ? AND w.`made` <= " . resident_first_pick('b.`userid`', 'b.`level`', $seen) . ' ORDER BY w.`id` LIMIT 1', [(int)$u['money'], time()]);
     if ($w === null) {
         return false;
     }

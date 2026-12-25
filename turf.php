@@ -80,6 +80,7 @@ $streets = $plan !== null ? ['blocks' => $plan['blocks'], 'money' => $plan['mone
 $left = turf_week_left();
 $ours = $mine > 0 ? $points[$mine] ?? [] : [];
 $held = count(array_filter($cities, fn ($c) => $c['holder'] !== null && $c['holder']['gang'] === $mine));
+$shares = $held > 0 ? turf_shares(turf_week(), $cities)[$mine] ?? [] : [];
 [$crime, $fight] = [MCC_TURF_POINTS['crimes'], MCC_TURF_POINTS['fights_won']];
 /** "4 crimes, or 1 fight won" */
 $work = fn (int $need): string => ceil($need / $crime) . ' more crime' . (ceil($need / $crime) == 1 ? '' : 's') . ' or ' . ceil($need / $fight) . ' more fight' . (ceil($need / $fight) == 1 ? '' : 's') . ' won';
@@ -122,6 +123,7 @@ if ($news) {
 
 echo '</div>' . siege_precincts($at, $cities[$at]['precincts']) . "<section class='whole' id='cities'><h4>Whole cities</h4>
 <p class='lede'>What you do in a city earns your gang influence there. The gang with the most holds it, and on Monday the city pays its vault. Each block pays its holder's gang as well, whoever has the city. Then the count starts again.</p>
+<p class='quiet'>A gang is paid in full for as many cities as it has people who earned something, the ones it did the most in first. Any other it holds pays in full for " . MCC_TURF_PEOPLE . ' people or ' . MCC_TURF_WORK . " influence, and a part of it for less.</p>
 <ul class='counts'>" . implode('', array_map(fn (array $c): string => "<li><b>{$c[1]}</b> {$c[0]}</li>", turf_counts())) . "</ul>
 <dl class='facts'><div><dt>Until it pays</dt><dd>" . intdiv($left, 86400) . 'd ' . intdiv($left % 86400, 3600) . "h</dd></div>
 <div><dt>Your gang holds</dt><dd>" . ($mine > 0 ? $held . ' of ' . count($cities) : 'No gang') . '</dd></div>' . ($streets !== null ? "<div><dt>From " . $streets['blocks'] . ($streets['blocks'] === 1 ? ' block' : ' blocks') . ' on Monday</dt><dd>' . money_formatter($streets['money']) . '</dd></div>' : '') . '</dl>';
@@ -173,6 +175,7 @@ foreach (array_diff_key($cities, $later) + $later as $cid => $c) {
             ? ($next > 0 ? '<b>Yours, by ' . number_format($have - $next) . '.</b> Keep it that way.' : '<b>Yours, and nobody is close.</b>')
             : '<b>' . number_format($need) . ' to take it:</b> ' . $work($need) . '.' . ($cid === $here ? '' : ((int)$ir['level'] >= $c['min_level'] ? " <a href='monorail.php'>Get over there</a>" : " You need level {$c['min_level']} to go."))) . '</p>';
     }
+    $c['payout'] = turf_part($c['payout'], $shares[$cid] ?? 1.0);
     echo "</div><div class='pays'><small>Pays on Monday</small><b>" . money_formatter($c['payout']['money']) . "</b><span>and {$c['payout']['crystals']} gold. " . money_formatter(turf_block_pay($c['min_level'])) . ' for each block</span></div></li>';
 }
 echo '</ul>' . ($more ? '</details>' : '');

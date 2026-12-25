@@ -179,13 +179,13 @@ function firm_net(array $b): int
 function firm_name(string $name): ?string
 {
     $name = trim((string)preg_replace('/\s+/', ' ', (string)preg_replace('/[\x00-\x1f\x7f]/', '', strip_tags($name))));
-    return strlen($name) < 3 || resident_marked($name) ? null : substr($name, 0, 30);
+    return strlen($name) < 3 || resident_marked($name) || staff_name_harrow($name) ? null : substr($name, 0, 30);
 }
 
 /** Why firm_name() would not have it. */
 function firm_name_wrong(string $name): string
 {
-    return resident_marked($name) ? 'Only residents carry that mark.' : 'It needs a name of at least three letters.';
+    return resident_marked($name) ? 'Only residents carry that mark.' : (staff_name_harrow($name) ? 'That name is somebody else\'s. Choose another.' : 'It needs a name of at least three letters.');
 }
 
 /** The company itself, as it stands on its first day, for a player ($npc 0) or a resident. Returns its number, or 0 for somebody who has one of the class: one company and one giant to an owner, and the key refuses a second. The caller sees to the price. */
@@ -234,9 +234,9 @@ function firm_open(int $userid, string $kind, string $name): array|string
             $out = 'You need ' . money_formatter($k['price']) . ' in your pocket.';
             return false;
         }
-        if ($k['class'] === 2) {
-            wire_post('money', $userid, "opened {$name}, " . (['mine' => 'a mining company', 'airline' => 'an airline', 'casino' => 'a casino', 'rig' => 'an oil rig'][$kind]));
-        }
+        $a = strtolower($k['name']);                             // a small one in the words residents have for theirs (resident_firm_found())
+        wire_post('money', $userid, "opened {$name}, " . (['mine' => 'a mining company', 'airline' => 'an airline', 'casino' => 'a casino', 'rig' => 'an oil rig'][$kind]
+            ?? (in_array($a[0], ['a', 'o'], true) ? 'an ' : 'a ') . $a . ', and is looking for people'));
         $out = ['id' => $id, 'money' => -$k['price'], 'name' => $name];
         return true;
     });
@@ -303,6 +303,12 @@ function firm_close(int $id, int $userid, int $ver): array|string
             firm_pay_owed($f);
             $total = $f['till'];
         }
+        $rent = min((int)($f['st']['arrears'] ?? 0), $total);     // then the rent that is behind, as when money is drawn
+        if ($rent > 0) {
+            $total -= $rent;
+            firm_book($f['id'], ['fees' => $rent]);
+        }
+        $f['st']['arrears'] = 0;
         firm_book($f['id'], ['drawn' => $total]);
         firm_note($f['id'], ['The doors closed for the last time.']);
         $f['till'] = 0;
@@ -345,6 +351,19 @@ function firm_owed_total(int $firm): int
     return (int)$db->value('SELECT COALESCE(SUM(`amount`), 0) FROM `v4_firm_owed` WHERE `firm` = ?', [$firm], 0);
 }
 
+/** Whether this is a resident in a company residents run. */
+function firm_wage_resident(array $f, int $who): bool
+{
+    global $db;
+    return $f['npc'] && (int)$db->value('SELECT `user_level` FROM `users` WHERE `userid` = ?', [$who], 1) === 0;
+}
+
+/** Pay that has left the till of $f: to a player in the hand, to a resident among what they have put by, where nobody can get at it (resident_purses()). */
+function firm_wage_give(array $f, int $who, int $n): void
+{
+    firm_wage_resident($f, $who) ? resident_purses([$who => $n]) : wallet_give($who, 'money', $n);
+}
+
 /** Pay what is owed in wages, as far as the till goes. The company is locked; $f['till'] is changed. Returns what was paid. */
 function firm_pay_owed(array &$f): int
 {
@@ -357,7 +376,7 @@ function firm_pay_owed(array &$f): int
         }
         $f['till'] -= $n;
         $paid += $n;
-        wallet_give((int)$o['userid'], 'money', $n);
+        firm_wage_give($f, (int)$o['userid'], $n);
         $n === (int)$o['amount'] ? $db->exec('DELETE FROM `v4_firm_owed` WHERE `firm` = ? AND `userid` = ?', [$f['id'], $o['userid']])
             : $db->exec('UPDATE `v4_firm_owed` SET `amount` = `amount` - ? WHERE `firm` = ? AND `userid` = ?', [$n, $f['id'], $o['userid']]);
         event_add((int)$o['userid'], e($f['name']) . ' paid you ' . money_formatter($n) . ' it owed you in wages.');
@@ -448,6 +467,7 @@ function firm_sell_now(array &$f): array|string
     }
     $got = (int)floor($n * firm_prices()[$good] * MCC_FIRM_CITY_PAYS);
     $f['st']['stock'][$good] -= $n;
+    firm_hand_sold($f, $n);
     $f['till'] += $got;
     firm_book($f['id'], ['sales' => $got]);
     return ['got' => $got, 'qty' => $n, 'good' => $good];
@@ -563,14 +583,18 @@ function firm_settle(int $id, int $steps = MCC_FIRM_STEPS): int
             $open = (int)($f['st']['shut'] ?? 0) <= 0;             // nobody learns anything from a locked door
             $seen = $staff && $open && (!$f['npc'] || array_filter($staff, fn (array $s): bool => (int)$s['user_level'] !== 0)) ? firm_turns_night($f, $d) : [];      // what the workers saw to that day: FirmTurn.php
             [$f, $r] = firm_day($f, $staff, $env);
+            if ($f['npc']) {                                      // the ordinary hands, whom no player's company has: engine/mods/ResidentHands.php
+                resident_hands_day($f, $r, (float)$env['crowd'], $end, $open);
+            }
             firm_event_turn($f, $d, $r['notes']);
             if (!empty($f['moved'])) {                            // an old question answered itself, and it cost something
                 firm_book($id, $f['moved'] < 0 ? ['losses' => -$f['moved']] : ['other' => $f['moved']], $d);
                 unset($f['moved']);
             }
             $npc = array_flip(array_column(array_filter($staff, fn (array $s): bool => (int)$s['user_level'] === 0), 'userid'));
-            if ($npc) {                                            // a resident lives on what a post pays, and has no more in their pocket for it: one write for all of them, and nobody's row is held
+            if ($npc) {                                            // a resident puts by what a post pays, and has no more in their pocket for it: one write for all of them, and nobody's row is held
                 $db->exec('UPDATE `v4_firm_staff` SET `earned` = `earned` + `wage` WHERE `userid` IN (' . implode(', ', array_keys($npc)) . ')');
+                resident_purses(array_intersect_key($r['paid'], $npc));
             }
             foreach (array_diff_key($r['paid'], $npc) as $uid => $n) {
                 if ($n > 0) {
@@ -678,6 +702,13 @@ function firm_wage_ok(string $kind, string $post, int $wage, int $most = MCC_FIR
     return $wage < 1 ? 'Name a wage.' : ($wage > intdiv($hand * $most, 100) ? 'For that post the most is ' . money_formatter(intdiv($hand * $most, 100)) . ' a day.' : null);
 }
 
+/** A player as a link, for an event about what they did: that is how it is known for a person's doing (event_rank()). */
+function firm_by(int $userid): string
+{
+    global $db;
+    return "<a href='viewuser.php?u={$userid}'>" . e((string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$userid])) . '</a>';
+}
+
 /** Ask for a post at a wage. */
 function firm_ask(int $userid, int $firm, string $post, int $wage): array|string
 {
@@ -711,7 +742,7 @@ function firm_ask(int $userid, int $firm, string $post, int $wage): array|string
     if ($f['npc']) {                                          // answered by resident_firms_step()
         return ['name' => $f['name'], 'post' => MCC_FIRMS[$f['kind']]['posts'][$post][0]];
     }
-    event_add($f['owner'], "Somebody wants to work at " . e($f['name']) . ". <a href='business.php?f={$firm}&amp;t=crew'>See who</a>");
+    event_add($f['owner'], firm_by($userid) . ' wants to work at ' . e($f['name']) . ". <a href='business.php?f={$firm}&amp;t=crew'>See who</a>");
     return ['name' => $f['name'], 'post' => MCC_FIRMS[$f['kind']]['posts'][$post][0]];
 }
 
@@ -735,7 +766,7 @@ function firm_invite(array $f, int $who, string $username, string $post, int $wa
     }
     $db->run("INSERT INTO `v4_firm_asks` (`firm`, `userid`, `post`, `wage`, `side`, `at`) VALUES (?, ?, ?, ?, 'invited', ?) ON DUPLICATE KEY UPDATE `post` = VALUES(`post`), `wage` = VALUES(`wage`), `side` = 'invited', `at` = VALUES(`at`)",
         [$f['id'], (int)$u['userid'], $post, $wage, time()]);
-    event_add((int)$u['userid'], e($f['name']) . ' offers you ' . money_formatter($wage) . ' a day as ' . strtolower(MCC_FIRMS[$f['kind']]['posts'][$post][0]) . ". <a href='firms.php?t=post'>Answer them</a>");
+    event_add((int)$u['userid'], firm_by($who) . ' offers you ' . money_formatter($wage) . ' a day as ' . strtolower(MCC_FIRMS[$f['kind']]['posts'][$post][0]) . ' at ' . e($f['name']) . ". <a href='firms.php?t=post'>Answer them</a>");
     return ['name' => $u['username']];
 }
 
@@ -751,6 +782,9 @@ function firm_hire(array $f, array $ask): array|string
 {
     global $db;
     $uid = (int)$ask['userid'];
+    if ($uid === (int)$f['owner']) {                           // they asked, or were asked, before it was theirs
+        return 'You own the place. You are already working too hard.';
+    }
     if ($db->exec('DELETE FROM `v4_firm_asks` WHERE `id` = ?', [$ask['id']]) !== 1) {
         return 'That has been settled already.';
     }
@@ -784,7 +818,7 @@ function firm_take_on(array $f, int $who, int $ask, int $wage): array|string
     }
     $out = firm_hire($f, $a);
     if (is_array($out)) {
-        event_add($out['userid'], 'You start at ' . e($f['name']) . ' as ' . strtolower($out['post']) . ', at ' . money_formatter($out['wage']) . " a day. <a href='firms.php?t=post'>Your post</a>");
+        event_add($out['userid'], ($f['npc'] ? 'You start at ' : firm_by($who) . ' took you on at ') . e($f['name']) . ' as ' . strtolower($out['post']) . ', at ' . money_formatter($out['wage']) . " a day. <a href='firms.php?t=post'>Your post</a>");
     }
     return $out;
 }
@@ -830,10 +864,10 @@ function firm_part(array &$f, array $s): int
     $paid = min($due, $f['till']);
     if ($paid > 0) {
         $f['till'] -= $paid;
-        wallet_give((int)$s['userid'], 'money', $paid);
+        firm_wage_give($f, (int)$s['userid'], $paid);
         firm_book($f['id'], ['wages' => $paid]);
     }
-    if ($due > $paid) {
+    if ($due > $paid && !firm_wage_resident($f, (int)$s['userid'])) {       // residents have what there is, and nothing is owed to them: firm_settle()
         $db->run('INSERT INTO `v4_firm_owed` (`firm`, `userid`, `amount`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `amount` = `amount` + VALUES(`amount`)', [$f['id'], $s['userid'], $due - $paid]);
     }
     if ($f['manager'] === (int)$s['userid']) {
@@ -888,7 +922,7 @@ function firm_crew_change(array &$f, string $what, int $uid, int $wage = 0): arr
     }
     if ($what === 'manager') {
         $f['manager'] = $uid;
-        event_add($uid, 'You are now the manager of ' . e($f['name']) . ". <a href='business.php?f={$f['id']}'>To work</a>");
+        event_add($uid, firm_by((int)$f['owner']) . ' has made you the manager of ' . e($f['name']) . ". <a href='business.php?f={$f['id']}'>To work</a>");
         return ['name' => $s['username']];
     }
     if (($why = firm_wage_ok($f['kind'], $s['post'], $wage)) !== null) {
@@ -898,17 +932,23 @@ function firm_crew_change(array &$f, string $what, int $uid, int $wage = 0): arr
         return 'A wage goes up on your word alone. To bring it down, send them new terms and let them answer.';
     }
     $db->exec('UPDATE `v4_firm_staff` SET `wage` = ? WHERE `userid` = ?', [$wage, $uid]);
-    event_add($uid, e($f['name']) . ' raised your wage to ' . money_formatter($wage) . ' a day.');
+    event_add($uid, firm_by((int)$f['owner']) . ' raised your wage at ' . e($f['name']) . ' to ' . money_formatter($wage) . ' a day.');
     return ['name' => $s['username'], 'wage' => $wage];
 }
 
 /** The post a player holds, with the company, what they know and what they are owed, or null. One query. */
 function firm_post_of(int $userid): ?array
 {
-    global $db;
-    return once("firm_post_{$userid}", fn () => $db->row("SELECT `s`.*, `f`.`name`, `f`.`kind`, `f`.`size`, `f`.`owner`, `f`.`manager`, `f`.`state`, `f`.`stars`, `f`.`st` REGEXP '\"shut\": *[1-9]' AS `barred`, COALESCE(`k`.`skill`, 0) AS `skill`, COALESCE(`o`.`amount`, 0) AS `owed`, (SELECT `username` FROM `users` WHERE `userid` = `f`.`owner`) AS `boss`
-        FROM `v4_firm_staff` AS `s` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `s`.`firm` LEFT JOIN `v4_firm_skill` AS `k` ON `k`.`userid` = `s`.`userid` AND `k`.`kind` = `f`.`kind`
-        LEFT JOIN `v4_firm_owed` AS `o` ON `o`.`firm` = `s`.`firm` AND `o`.`userid` = `s`.`userid` WHERE `s`.`userid` = ?", [$userid]));
+    return once("firm_post_{$userid}", fn () => firm_post_told(beside_row('post', $userid)));
+}
+beside('post', "`ps`.*, `pf`.`name`, `pf`.`kind`, `pf`.`size`, `pf`.`owner`, `pf`.`manager`, `pf`.`state`, `pf`.`stars`, `pf`.`st` REGEXP '\"shut\": *[1-9]' AS `barred`, COALESCE(`pk`.`skill`, 0) AS `skill`, COALESCE(`po`.`amount`, 0) AS `owed`, (SELECT `pb`.`username` FROM `users` AS `pb` WHERE `pb`.`userid` = `pf`.`owner`) AS `boss`",
+    'LEFT JOIN `v4_firm_staff` AS `ps` ON `ps`.`userid` = `w`.`who` LEFT JOIN `v4_firms` AS `pf` ON `pf`.`id` = `ps`.`firm` LEFT JOIN `v4_firm_skill` AS `pk` ON `pk`.`userid` = `ps`.`userid` AND `pk`.`kind` = `pf`.`kind`
+        LEFT JOIN `v4_firm_owed` AS `po` ON `po`.`firm` = `ps`.`firm` AND `po`.`userid` = `ps`.`userid`', fn (int $id, array $r) => once("firm_post_{$id}", fn () => firm_post_told($r)));
+
+/** Nobody has a post in a company that is not there. */
+function firm_post_told(array $r): ?array
+{
+    return $r['userid'] === null || $r['name'] === null ? null : $r;
 }
 
 /** What a trade has taught somebody: a third of its perk on the first day, all of it at 60 out of 100. */

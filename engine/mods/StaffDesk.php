@@ -32,6 +32,7 @@ const MCC_STAFF_ACTS = [
 const MCC_STAFF_AGAINST = ['warn', 'mute', 'mail', 'forum', 'fed'];
 /** The words for an act in lists: the past, then the amount. */
 const MCC_STAFF_DID = ['warn' => 'Warned', 'mute' => 'Muted', 'mail' => 'Banned from mail', 'forum' => 'Banned from the forums', 'fed' => 'Federal jail', 'money' => 'Gave money', 'crystals' => 'Gave gold', 'item' => 'Gave things',
+    'prizes' => 'Put up prizes', 'goldprizes' => 'Put up gold',
     'setting' => 'Changed a setting', 'switch' => 'Used the switchboard'];
 
 /** Why somebody whose rank has a daily limit cannot do this, or '' for those without one. Paying everybody at once, or editing money by hand, would be a way round it. */
@@ -40,12 +41,59 @@ function staff_limited(): string
     return staff_limit('day_money') === null && staff_limit('day_crystals') === null ? '' : 'Your rank has a limit on what it gives in a day, and this would go round it. Ask somebody higher.';
 }
 
-/** What is left today of a limit on giving. Things given count with their price. Null when there is no limit. */
+/** What is left today of a limit on giving. Things given and contest prizes count with their price, and so does what somebody asked for and you approved. Null when there is no limit. */
 function staff_left_today(string $wallet): ?int
 {
     global $db, $userid;
     $most = staff_limit('day_' . $wallet);
-    return $most === null ? null : max(0, $most - (int)$db->value('SELECT COALESCE(SUM(`amount`), 0) FROM `v4_staff_acts` WHERE `by` = ? AND `ok` = 0 AND `kind` IN (?, ?) AND `at` >= ?', [$userid, $wallet, $wallet === 'money' ? 'item' : $wallet, strtotime('today')]));
+    return $most === null ? null : max(0, $most - (int)$db->value('SELECT COALESCE(SUM(`amount`), 0) FROM `v4_staff_acts` WHERE ((`by` = ? AND `ok` = 0) OR `ok` = ?) AND `kind` IN (?, ?, ?) AND `at` >= ?',
+        [$userid, $userid, ...($wallet === 'money' ? ['money', 'item', 'prizes'] : [$wallet, $wallet, 'goldprizes']), strtotime('today')]));
+}
+
+/** Whether a price does not say what a thing is worth: it has none, or using it gives money, gold or days of membership. $item is a row of items. */
+function staff_priceless(array $item): bool
+{
+    foreach ([1, 2, 3] as $n) {
+        $fx = (int)$item["effect{$n}_on"] === 1 ? @unserialize((string)$item["effect{$n}"], ['allowed_classes' => false]) : null;
+        if (is_array($fx) && ($fx['dir'] ?? '') === 'pos' && in_array($fx['stat'] ?? '', [...MCC_WALLETS, 'donatordays'], true)) {
+            return true;
+        }
+    }
+    return max((int)$item['itmbuyprice'], (int)$item['itmsellprice']) < 1;
+}
+
+/**
+ * Set up a contest whose prizes somebody chose, out of what their rank has left to give today. $c needs kind, prizes, mark_prize and
+ * mark_cap; $make sets it up and returns its number, or why not. Returns the same.
+ */
+function staff_prizes(array $c, callable $make): int|string
+{
+    global $db, $userid;
+    $made = '';
+    return staff_alone(function () use ($db, $userid, $c, $make, &$made): ?string {
+        $left = array_filter(['money' => staff_left_today('money'), 'crystals' => staff_left_today('crystals')], fn (?int $n): bool => $n !== null);
+        $cost = contest_cost($c);
+        $times = $c['kind'] === 'band' ? count(MCC_CONTEST_BANDS) : 1;
+        foreach ($left ? [...array_map(fn (array $p): array => [$p, $times], array_values($c['prizes'])), [$c['mark_prize'], (int)$c['mark_cap']]] : [] as [$p, $n]) {
+            $item = (int)($p['item'] ?? 0) > 0 ? $db->row('SELECT * FROM `items` WHERE `itmid` = ?', [(int)$p['item']]) : null;
+            if ($item !== null && staff_priceless($item)) {
+                return 'The price of one of those things does not say what it is worth, and your rank has a limit on what it gives in a day. Ask somebody higher.';
+            }
+            $cost['money'] += $item === null ? 0 : max((int)$item['itmbuyprice'], (int)$item['itmsellprice']) * (int)$p['qty'] * $n;
+        }
+        foreach ($left as $w => $n) {
+            if ($cost[$w] > $n) {
+                return 'The prizes come to ' . staff_amount($w, $cost[$w]) . ' in all, more than your rank has left to give today. Make them smaller, start a ready one, or ask somebody higher.';
+            }
+        }
+        $made = $make();
+        foreach (is_int($made) ? $left : [] as $w => $n) {
+            if ($cost[$w] > 0) {
+                $db->insert('v4_staff_acts', ['by' => (int)$userid, 'kind' => $w === 'money' ? 'prizes' : 'goldprizes', 'amount' => $cost[$w], 'reason' => "Contest {$made}", 'at' => time()]);
+            }
+        }
+        return null;
+    }) ?? $made;
 }
 
 /** An act's size in words: "2 days", "$500", or ''. */
@@ -54,8 +102,8 @@ function staff_amount(string $kind, int $n): string
     return match ($kind) {
         'mute' => staff_minutes($n),
         'mail', 'forum', 'fed' => staff_count($n, 'day'),
-        'money' => money_formatter($n),
-        'crystals' => number_format($n) . ' gold',
+        'money', 'item', 'prizes' => money_formatter($n),
+        'crystals', 'goldprizes' => number_format($n) . ' gold',
         default => '',
     };
 }
@@ -92,6 +140,9 @@ function staff_do(string $kind, ?array $target, int $amount, string $reason, str
     }
     if ((!$give && check_access('administrator', $id)) || !staff_may_touch($id)) {
         return 'That player holds a staff role above yours, or is an administrator. Take the role away first.';
+    }
+    if (($why = staff_undercut($kind, $id, $amount)) !== '') {
+        return $why;
     }
     if ($limit === '' || ($most = staff_limit($limit)) === null) {
         return staff_carry($kind, $target, $amount, $reason, (int)$userid);
@@ -143,6 +194,10 @@ function staff_carry(string $kind, array $target, int $amount, string $reason, i
     $took = (int)($GLOBALS['mcc_staff_took'] ?? 0);             // seconds the case had waited, when it came from the desk
     return $db->transaction(function () use ($db, $kind, $id, $name, $amount, $reason, $by, $ok, $took): ?string {
         $db->value('SELECT `userid` FROM `users` WHERE `userid` = ? FOR UPDATE', [$id]);
+        // asked again now that nobody else can act on this player: a longer one may have been given in the meantime
+        if (($why = staff_undercut($kind, $id, $amount, true)) !== '') {
+            return $why;
+        }
         $why = match ($kind) {
             'fed' => staff_carry_jail($id, $name, $amount, $reason, $by),
             'mail', 'forum' => staff_carry_ban($kind, $id, $name, $amount, $reason),
@@ -171,6 +226,7 @@ function staff_carry_jail(int $id, string $name, int $days, string $reason, int 
     }
     $db->run('DELETE FROM `fedjail` WHERE `fed_userid` = ?', [$id]);
     $db->insert('fedjail', ['fed_userid' => $id, 'fed_days' => $days, 'fed_jailedby' => $by, 'fed_reason' => $reason]);
+    tale_unname($name, $id);                                                     // whoever is shut away is not named in the news either
     $db->insert('jaillogs', ['jaJAILER' => $by, 'jaJAILED' => $id, 'jaDAYS' => $days, 'jaREASON' => $reason, 'jaTIME' => time()]);
     staff_log("Fedded {$name} [{$id}] for {$days} days, reason: {$reason}");
     return null;
@@ -210,9 +266,6 @@ function staff_carry_warn(int $id, string $name, string $reason): ?string
 function staff_carry_gift(string $wallet, int $id, string $name, int $amount, string $reason): ?string
 {
     global $db;
-    if ((int)$db->value("SELECT `{$wallet}` FROM `users` WHERE `userid` = ?", [$id]) + $amount > 2147483647) {
-        return 'They cannot hold that much.';
-    }
     if (!staff_once("gift:{$id}:{$wallet}:{$amount}", 20)) {
         return 'That player was given exactly this a moment ago. Wait 20 seconds if you mean to do it twice.';
     }
@@ -223,6 +276,50 @@ function staff_carry_gift(string $wallet, int $id, string $name, int $amount, st
 }
 
 /* ---- taking one back ---- */
+
+/**
+ * Why this punishment is not theirs to change: only its giver, and ranks above the giver, may. '' when it is. Punishments from before the record have
+ * no giver to ask. Several of one kind may be running, each given over the one before: whoever changes them must stand above everybody else
+ * who gave one, or signed one off. With $act, the newest of them, only those before it are asked about, and not those by whoever decided $act:
+ * a judge of one decision of theirs may judge the others. With $now it reads what is true at this moment, which takes the player's row locked first.
+ */
+function pardon_wrong(string $kind, int $id, int $act = 0, bool $now = false): string
+{
+    global $db, $userid;
+    if (check_access('administrator')) {
+        return '';
+    }
+    $lock = $now ? ' LOCK IN SHARE MODE' : '';
+    $last = $db->row("SELECT `id`, `by`, `ok` FROM `v4_staff_acts` WHERE `target` = ? AND `kind` = ? AND `undone` = 0 ORDER BY `id` DESC LIMIT 1{$lock}", [$id, $kind]);
+    if ($last === null || ($act > 0 && (int)$last['id'] !== $act)) {
+        return '';                                     // with a later one in its place, nothing would change
+    }
+    // everybody who gave or signed off one that runs, however many there are: the newest counts whatever its days say. A day is over at midnight, whenever it began
+    $here = (int)date('Z');
+    $rows = $db->all("SELECT DISTINCT `by`, `ok` FROM `v4_staff_acts` WHERE `target` = ? AND `kind` = ? AND `undone` = 0 AND `id` <> ? AND (`id` = ? OR (`at` + ?) DIV ? + `amount` * ? > ?){$lock}",
+        [$id, $kind, $act, $last['id'], ...($kind === 'mute' ? [0, 1, 60, time()] : [$here, 86400, 1, intdiv(time() + $here, 86400)])]);
+    $who = array_unique(array_map('intval', [...array_column($rows, 'by'), ...array_column($rows, 'ok')]));
+    foreach (array_diff($who, [0, (int)$userid], $act > 0 ? [(int)$last['by'], (int)$last['ok']] : []) as $by) {
+        if (staff_place($by) >= staff_place((int)$userid)) {
+            return 'Somebody of your rank or higher decided that. It is theirs to change, or an appeal\'s.';
+        }
+    }
+    return '';
+}
+
+/** Why a new ban or mute may not take the place of the one that is running: it would be shorter, and that one is not theirs to change. '' when it may. $now is pardon_wrong()'s. */
+function staff_undercut(string $kind, int $id, int $amount, bool $now = false): string
+{
+    global $db;
+    $lock = $now ? ' FOR UPDATE' : '';
+    $left = match ($kind) {
+        'mail' => (int)$db->value("SELECT `mailban` FROM `users` WHERE `userid` = ?{$lock}", [$id], 0),
+        'forum' => (int)$db->value("SELECT `forumban` FROM `users` WHERE `userid` = ?{$lock}", [$id], 0),
+        'mute' => (int)ceil(((int)$db->value("SELECT `until` FROM `v4_chat_mutes` WHERE `userid` = ?{$lock}", [$id], 0) - time()) / 60),
+        default => 0,
+    };
+    return $amount < $left ? pardon_wrong($kind, $id, 0, $now) : '';
+}
 
 /** Whether an act still holds and may be taken back by you: your own, or one by somebody below you. */
 function staff_may_undo(array $act): bool
@@ -235,7 +332,8 @@ function staff_may_undo(array $act): bool
         return true;
     }
     return isset(MCC_STAFF_ACTS[$act['kind']]) && staff_can(MCC_STAFF_ACTS[$act['kind']][0]) && (int)$act['target'] !== (int)$userid
-        && ((int)$act['by'] === (int)$userid || staff_place((int)$act['by']) < staff_place((int)$userid)) && ((int)$act['ok'] === 0 || (int)$act['ok'] === (int)$userid);
+        && ((int)$act['by'] === (int)$userid || staff_place((int)$act['by']) < staff_place((int)$userid)) && ((int)$act['ok'] === 0 || (int)$act['ok'] === (int)$userid)
+        && (!in_array($act['kind'], ['mute', 'mail', 'forum', 'fed'], true) || pardon_wrong((string)$act['kind'], (int)$act['target'], (int)$act['id']) === '');
 }
 
 /** Take an act back. $by is who takes it back; $why is shown to the player. Null when done, or why not. Checks nobody's rights. */
@@ -359,6 +457,12 @@ function staff_ask_mine(array $a): bool
 /** Approve what was asked, for $amount at most, or refuse it with 0. Null when done, or why not. */
 function staff_ask_answer(int $id, int $amount): ?string
 {
+    // what is approved comes out of the day of whoever approves it, so it is added up and done under one lock
+    return staff_alone(fn (): ?string => staff_ask_decide($id, $amount));
+}
+
+function staff_ask_decide(int $id, int $amount): ?string
+{
     global $db, $userid;
     $no = 'Somebody has answered that already.';
     $db->attempt(function () use ($db, $id, $amount, $userid, &$no): bool {
@@ -378,6 +482,11 @@ function staff_ask_answer(int $id, int $amount): ?string
         if ($amount > 0) {
             if ($a['username'] === null || !staff_may_touch((int)$a['target']) || (!in_array($a['kind'], ['money', 'crystals'], true) && check_access('administrator', (int)$a['target']))) {
                 $no = 'That player cannot be acted on any more.';
+                return false;
+            }
+            $left = in_array($a['kind'], ['money', 'crystals'], true) ? staff_left_today($a['kind']) : null;
+            if ($left !== null && $amount > $left) {
+                $no = 'That is more than your rank has left to give today. It waits here for somebody higher.';
                 return false;
             }
             if (($no = staff_carry($a['kind'], $target, $amount, (string)$a['reason'], (int)$a['by'], (int)$userid)) !== null) {
@@ -463,6 +572,10 @@ function staff_appeal_answer(int $act, bool $overturn, string $answer): ?string
             $no = 'Whoever made a decision does not hear the appeal against it.';
             return false;
         }
+        if ($overturn && (int)$a['undone'] === 0 && $a['kind'] !== 'warn' && pardon_wrong((string)$a['kind'], (int)$a['target'], $act) !== '') {
+            $no = 'An earlier one, by somebody else of your rank or higher, still runs beneath it. Somebody higher has to hear this.';
+            return false;
+        }
         if ($overturn && (int)$a['undone'] === 0 && ($no = staff_undo($act, (int)$userid)) !== null) {
             return false;
         }
@@ -522,6 +635,26 @@ function staff_worked(string $kind, string $what): void
 {
     global $db, $userid;
     $db->exec('INSERT IGNORE INTO `v4_staff_work` (`what`, `by`, `kind`, `at`) VALUES (?, ?, ?, ?)', [strlen($what) > 32 ? md5($what) : $what, (int)$userid, $kind, time()]);
+}
+
+/* ---- what one member of staff may not read about another ---- */
+
+/** Whether any of these players is staff out of your reach (staff_may_touch()). What is yours as well is never kept from you. */
+function staff_private(int ...$ids): bool
+{
+    global $db, $userid;
+    static $staff = null;
+    static $far = [];
+    if (in_array((int)$userid, $ids, true)) {
+        return false;
+    }
+    $staff ??= array_flip(array_map('intval', array_column($db->all('SELECT DISTINCT `userid` FROM `users_roles` WHERE `staff_role` > 0'), 'userid')));
+    foreach ($ids as $id) {
+        if (isset($staff[$id]) && ($far[$id] ??= !staff_may_touch($id))) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /* ---- the cases ---- */
@@ -681,6 +814,7 @@ function staff_case_do(string $kind, int $ref, string $do, array $post): string
         $db->exec('DELETE FROM `v4_staff_claims` WHERE `kind` = ? AND `ref` = ? AND `by` = ?', [$kind, $ref, $userid]);
         return staff_done('Back on the pile.');
     }
+    $had = (int)$db->value('SELECT `by` FROM `v4_staff_claims` WHERE `kind` = ? AND `ref` = ? AND `at` >= ?', [$kind, $ref, time() - MCC_STAFF_HOLD], 0) === (int)$userid;
     if (!staff_claim($kind, $ref)) {
         return staff_error('Somebody else has that one.');
     }
@@ -713,6 +847,10 @@ function staff_case_do(string $kind, int $ref, string $do, array $post): string
     if ($why === null) {
         staff_unclaim($kind, $ref);
         return staff_done($said);
+    }
+    // what they cannot give goes back on the pile for somebody higher, and so does an appeal they had not taken in hand before
+    if ($kind === 'ask' || ($kind === 'appeal' && !$had)) {
+        staff_unclaim($kind, $ref);
     }
     return staff_error($why);
 }
@@ -871,7 +1009,7 @@ const MCC_CITY_BONUSES = ['exp' => ['Double EXP', 'For everybody, everywhere', '
 const MCC_CITY_FEATURES = ['casino' => ['The casino', ['casino.php', 'slotsmachine.php', 'roulette.php', 'lucky.php', 'lottery.php', 'backroom.php']], 'chat' => ['Chat', ['chat.php']], 'blackout' => ['The Big Blackout', ['blackout.php']], 'forums' => ['Forums', ['forums.php']], 'market' => ['Item market', ['itemmarket.php', 'imadd.php']], 'cmarket' => ['Gold market', ['cmarket.php']],
     'auction' => ['Auction house', ['auction.php']], 'attack' => ['Attacking', ['attack.php']], 'bounties' => ['Bounties', ['bounties.php']], 'heist' => ['Heists', ['heist.php']], 'sending' => ['Sending money and gold', ['sendcash.php', 'sendcrys.php', 'sendbank.php', 'sendcyber.php', 'deal.php']], 'polls' => ['Polls', ['polling.php']], 'travel' => ['Travel', ['monorail.php', 'motors.php']], 'dirt' => ['The darkroom and funny money', ['dirt.php', 'funny.php']], 'spies' => ['Spies and treaties', ['spy.php', 'pacts.php']], 'siege' => ['Nights between gangs', ['siege.php']], 'drafts' => ['The Drafting Room', ['vaults.php', 'dare.php']], 'train' => ['The Night Mail', ['train.php']], 'nightwork' => ['Night work', ['nightwork.php']], 'films' => ['Films behind a link', ['replay.php', 'films.php']], 'loft' => ['Homes in the round', ['loft.php']], 'con' => ['The long con', ['con.php']],
     'prowl' => ['Housebreaking', ['prowl.php']], 'convoy' => ['The Night Roads', ['convoy.php']], 'insider' => ['The insider', ['insider.php']], 'tenders' => ['Tenders', ['tenders.php']], 'grid' => ['The Grid', ['grid.php']], 'control' => ['Grid Control', ['control.php']], 'lab' => ['The machine halls', ['lab.php']],
-    'operator' => ['Margin', ['operator.php']], 'mate' => ['Your Machine', ['mate.php']], 'showroom' => ['The showroom', ['showroom.php']], 'meter' => ['The meter', ['meter.php']], 'nature' => ['Your nature', ['nature.php']], 'feed' => ['Earwig', ['feed.php']]];
+    'operator' => ['Margin', ['operator.php']], 'mate' => ['Your Machine', ['mate.php']], 'showroom' => ['The showroom', ['showroom.php']], 'meter' => ['The meter', ['meter.php']], 'nature' => ['Your nature', ['nature.php']], 'feed' => ['Earwig', ['feed.php']], 'bigmoney' => ['Follow the Money', ['follow.php']]];
 
 /** The city's bonuses that have not run out: name => moment they end. */
 function city_bonuses(?int $now = null): array

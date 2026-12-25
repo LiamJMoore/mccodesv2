@@ -44,7 +44,8 @@ function perks_of(int $userid, array $also = []): array
     }
     if (!isset($cache[$userid]) || !empty($GLOBALS['mcc_perks_stale'][$userid])) {
         $cache[$userid] = [];
-        foreach ($db->all('SELECT `perk`, `value` FROM `v3_perks` WHERE `userid` = ?', [$userid]) as $r) {
+        $none = isset($GLOBALS['mcc_perks_none'][$userid]) && empty($GLOBALS['mcc_perks_stale'][$userid]);      // the page has looked already, with something else it asked (viewuser.php)
+        foreach ($none ? [] : $db->all('SELECT `perk`, `value` FROM `v3_perks` WHERE `userid` = ?', [$userid]) as $r) {
             $cache[$userid][$r['perk']] = $r['value'];
         }
         unset($GLOBALS['mcc_perks_stale'][$userid]);
@@ -93,6 +94,19 @@ function perk_use(int $userid, string $perk, int $limit, ?string $today = null, 
     // not INSERT IGNORE: that leaves everybody who asked together holding a shared lock, and none of them can then update
     $db->run('INSERT INTO `v3_perk_uses` (`userid`, `day`, `perk`, `uses`) VALUES (?, ?, ?, 0) ON DUPLICATE KEY UPDATE `uses` = `uses`', [$userid, $today, $perk]);
     return $db->exec('UPDATE `v3_perk_uses` SET `uses` = `uses` + ? WHERE `userid` = ? AND `day` = ? AND `perk` = ? AND `uses` + ? <= ?', [$n, $userid, $today, $perk, $n, $limit]) === 1;
+}
+
+/** The same for something of which any part will do: counts as many of $n as there is still room for today, and returns how many that was. */
+function perk_use_some(int $userid, string $perk, int $limit, int $n, ?string $today = null): int
+{
+    global $db;
+    $today ??= date('Y-m-d');
+    return $db->transaction(function () use ($db, $userid, $perk, $limit, $n, $today): int {
+        $db->run('INSERT INTO `v3_perk_uses` (`userid`, `day`, `perk`, `uses`) VALUES (?, ?, ?, 0) ON DUPLICATE KEY UPDATE `uses` = `uses`', [$userid, $today, $perk]);
+        $some = max(0, min($n, $limit - (int)$db->value('SELECT `uses` FROM `v3_perk_uses` WHERE `userid` = ? AND `day` = ? AND `perk` = ? FOR UPDATE', [$userid, $today, $perk])));
+        $some > 0 && $db->exec('UPDATE `v3_perk_uses` SET `uses` = `uses` + ? WHERE `userid` = ? AND `day` = ? AND `perk` = ?', [$some, $userid, $today, $perk]);
+        return $some;
+    });
 }
 
 /** What a refill costs in gold. */

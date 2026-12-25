@@ -87,7 +87,12 @@ foreach ($shown as $g) {
             echo '<h5>' . staff_text($g['who'][$a]['username']) . ' and ' . staff_text($g['who'][$b]['username']) . '</h5>';
         }
         echo '<ul>';
+        $far = staff_private($a) || staff_private($b);
         foreach ($p['why'] as $why) {
+            if ($far && preg_match('/\baddress\b|^Both signed up from/', $why) === 1) {
+                echo '<li>Private</li>';                 // it would give away the address of staff above whoever is looking
+                continue;
+            }
             // the reasons say who by number, so that nothing a player typed is ever inside them
             echo '<li>' . preg_replace_callback('/\[(\d+)\]/', fn (array $m): string => staff_text($g['who'][(int)$m[1]]['username'] ?? $m[1]), e($why)) . '</li>';
         }

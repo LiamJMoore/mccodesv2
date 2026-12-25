@@ -1,6 +1,6 @@
 @charset "ISO-8859-1";
 /* The record: a buff police folder with a mugshot and a charge sheet, then the boards. */
-@import url("../people.css?1");
+@import url("../people.css?2");
 .file{position:relative;margin:34px 0 14px;padding:22px 26px 20px;background:#D8C69A;color:#221C10;border-radius:0 6px 6px 6px}
 .tab{position:absolute;left:0;bottom:100%;padding:7px 22px 4px;background:#D8C69A;border-radius:6px 14px 0 0;font:900 18px/1 var(--disp);font-variant-numeric:tabular-nums}
 .file a{color:#5C2A12!important;text-decoration:underline;text-underline-offset:2px}

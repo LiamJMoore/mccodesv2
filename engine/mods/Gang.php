@@ -27,7 +27,7 @@ const MCC_GANG_NAME = [2, 40];             // shortest and longest name, as type
 const MCC_GANG_TAG_MAX = 12;               // the width of the column, once stored
 const MCC_GANG_TEXT_MAX = 2000;
 const MCC_GANG_LETTER_MAX = 500;
-const MCC_GANG_MAX = 2147483647;           // what a money column holds: more would be cut off, and lost
+const MCC_GANG_MAX = 2147483647;           // the most in one payment, one reward or one limit. A vault and a pocket hold far more
 
 /** What a rank can be allowed to do: key => [the words on the tick box, what it covers]. */
 const MCC_GANG_CAN = [
@@ -209,14 +209,14 @@ function gang_get(int $gang): ?array
         LEFT JOIN `v4_gang_works` AS `k` ON `k`.`gang` = `g`.`gangID` LEFT JOIN `v4_gang_goals` AS `o` ON `o`.`gang` = `g`.`gangID` AND `o`.`week` = ? LEFT JOIN `v4_gang_chair` AS `c` ON `c`.`gang` = `g`.`gangID` AND `c`.`live` = 1 WHERE `g`.`gangID` = ?', [turf_week(), $gang]) : null;
 }
 
-/** Everybody in the gang. 'rank' is the number of the rank they hold, with its rank_name, can, rank_money and rank_crystals; null for most. */
+/** Everybody in the gang, players before residents. 'rank' is the number of the rank they hold, with its rank_name, can, rank_money and rank_crystals; null for most. */
 function gang_members(int $gang): array
 {
     global $db;
-    return $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`daysingang`, `u`.`laston`, `u`.`hospital`, `u`.`jail`, `c`.`cityname`, `r`.`id` AS `rank`, `r`.`name` AS `rank_name`, `r`.`can`, `r`.`money` AS `rank_money`, `r`.`crystals` AS `rank_crystals`, `x`.`made`, COALESCE(`s`.`last_id`, 0) AS `chat_seen`
+    return $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`user_level`, `u`.`level`, `u`.`daysingang`, `u`.`laston`, `u`.`hospital`, `u`.`jail`, `c`.`cityname`, `r`.`id` AS `rank`, `r`.`name` AS `rank_name`, `r`.`can`, `r`.`money` AS `rank_money`, `r`.`crystals` AS `rank_crystals`, `x`.`made`, COALESCE(`s`.`last_id`, 0) AS `chat_seen`
                      FROM `users` AS `u` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location` LEFT JOIN `v4_gang_posts` AS `p` ON `p`.`userid` = `u`.`userid` AND `p`.`gang` = `u`.`gang` LEFT JOIN `v4_gang_ranks` AS `r` ON `r`.`id` = `p`.`rank` AND `r`.`gang` = `u`.`gang`
                      LEFT JOIN `v4_gang_made` AS `x` ON `x`.`gang` = `u`.`gang` AND `x`.`userid` = `u`.`userid` AND `x`.`state` = \'made\' LEFT JOIN `v4_chat_seen` AS `s` ON `s`.`userid` = `u`.`userid` AND `s`.`room` = CONCAT(\'g\', `u`.`gang`)
-                     WHERE `u`.`gang` = ? ORDER BY `u`.`daysingang` DESC, `u`.`level` DESC, `u`.`userid`', [$gang]);
+                     WHERE `u`.`gang` = ? ORDER BY ' . real_first_sql('u') . ', `u`.`daysingang` DESC, `u`.`level` DESC, `u`.`userid`', [$gang]);
 }
 
 function gang_applications(int $gang): array
@@ -257,14 +257,6 @@ function gang_past_jobs(int $gang, int $limit = 10): array
 
 /* ---- the vault ---- */
 
-/** Stop a payment that the receiving column could not hold: the database would cut it off and the rest would vanish. */
-function gang_check_room(int $has, int $more, string $who): void
-{
-    if ($has + $more > MCC_GANG_MAX) {
-        gang_refuse("{$who} cannot hold that much more.");
-    }
-}
-
 function gang_check_sum(int $money, int $crystals): void
 {
     if ($money < 0 || $crystals < 0) {
@@ -273,14 +265,15 @@ function gang_check_sum(int $money, int $crystals): void
     if ($money === 0 && $crystals === 0) {
         gang_refuse('That is nothing at all. Say how much.');
     }
+    if (max($money, $crystals) > MCC_GANG_MAX) {
+        gang_refuse(number_format(MCC_GANG_MAX) . ' is the most at one time.');
+    }
 }
 
 function gang_donate(int $gang, int $userid, int $money, int $crystals): array
 {
     return gang_act($gang, $userid, 'member', function (array $g, array $people) use ($gang, $userid, $money, $crystals) {
         gang_check_sum($money, $crystals);
-        gang_check_room((int)$g['gangMONEY'], $money, 'The vault');
-        gang_check_room((int)$g['gangCRYSTALS'], $crystals, 'The vault');
         if (!wallet_take($userid, 'money', $money) || !wallet_take($userid, 'crystals', $crystals)) {
             gang_refuse('You do not have that much on you.');
         }
@@ -316,8 +309,6 @@ function gang_pay(int $gang, int $by, int $to, int $money, int $crystals): array
         if ((int)($people[$to]['gang'] ?? 0) !== $gang) {
             gang_refuse('That player is not in your gang.');
         }
-        gang_check_room((int)$people[$to]['money'], $money, 'They');
-        gang_check_room((int)$people[$to]['crystals'], $crystals, 'They');
         gang_spend($gang, $by, $powers, $money, $crystals);
         vault_why('pay', $by, $to);
         if (!vault_take($gang, $money, $crystals)) {
@@ -328,7 +319,7 @@ function gang_pay(int $gang, int $by, int $to, int $money, int $crystals): array
         $sum = gang_sum($money, $crystals);
         gang_log_once($gang, gang_player_link($to, $people[$to]['username']) . " was given {$sum} from the vault by " . gang_player_link($by, $people[$by]['username']) . '.');
         if ($to !== $by) {
-            event_add($to, 'You were given ' . $sum . ' from your gang.');
+            event_add($to, 'You were given ' . $sum . ' from your gang by ' . gang_player_link($by, $people[$by]['username']) . '.');
         }
         return ['name' => $people[$to]['username'], 'sum' => $sum];
     }, [$to]);
@@ -349,10 +340,9 @@ function gang_pay_all(int $gang, int $by, int $each): array
         }
         gang_log_once($gang, gang_player_link($by, $people[$by]['username']) . ' paid every member ' . money_formatter($each) . ', ' . money_formatter($total) . ' in all.');
         foreach ($paid as $id => $p) {
-            gang_check_room((int)$p['money'], $each, $p['username']);
             wallet_give($id, 'money', $each);
             if ($id !== $by) {
-                event_add($id, 'You were given ' . money_formatter($each) . ' from your gang.');
+                event_add($id, 'You were given ' . money_formatter($each) . ' from your gang by ' . gang_player_link($by, $people[$by]['username']) . '.');
             }
         }
         return ['count' => count($paid), 'total' => $total];
@@ -407,7 +397,7 @@ function gang_answer_application(int $gang, int $by, int $app, bool $accept, str
         $db->exec('UPDATE `users` SET `gang` = ?, `daysingang` = 0 WHERE `userid` = ?', [$gang, $who]);
         crew_answered($app, 'yes');
         crew_settled($who);        // they have a gang now; other gangs need not answer
-        event_add($who, "Your application to join {$g['gangNAME']} was accepted. <a href='yourgang.php'>Go in</a>.");
+        event_add($who, "Your application to join {$g['gangNAME']} was accepted by {$by_link}. <a href='yourgang.php'>Go in</a>.");
         gang_log($gang, "{$by_link} let {$who_link} in.");
         house_joined($gang, $who);
         return ['name' => $people[$who]['username']];
@@ -849,10 +839,10 @@ function gang_close(array $g, bool $said = false): void
     // what the builders were paid for work that will never be finished belongs with the rest, and so does what the city holds for a treaty, or a purse nobody earned
     $money = (int)$g['gangMONEY'] + pact_fold($gang) + spy_fold($gang) + syn_fold($g) + house_fold($gang) + siege_fold($gang) + (int)$db->value('SELECT `cost` FROM `v4_gang_works` WHERE `gang` = ?', [$gang], 0);
     $money = $may === null ? $money : min($money, $may['money']);
-    $members = $db->all('SELECT `userid`, `money`, `crystals` FROM `users` WHERE `gang` = ? ORDER BY `userid` = ? DESC, `userid`', [$gang, (int)$g['gangPRESIDENT']]);
+    $members = $db->all('SELECT `userid` FROM `users` WHERE `gang` = ? ORDER BY `userid` = ? DESC, `userid`', [$gang, (int)$g['gangPRESIDENT']]);
     foreach (['money' => max(0, $money), 'crystals' => max(0, (int)$g['gangCRYSTALS'])] as $wallet => $left) {
         foreach ($members as $i => $m) {                                   // an equal share; the odd one goes to whoever is first
-            $share = min((int)ceil($left / (count($members) - $i)), max(0, MCC_GANG_MAX - (int)$m[$wallet]));
+            $share = (int)ceil($left / (count($members) - $i));
             wallet_give((int)$m['userid'], $wallet, $share);
             $left -= $share;
         }

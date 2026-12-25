@@ -594,7 +594,7 @@ function track_tick(?int $now = null): bool
     track_foals($now);
     track_talk($now);
     $next = $db->row("SELECT (SELECT MIN(`starts`) - ? FROM `v4_track_meetings` WHERE `state` = 'card') AS `a`, (SELECT MIN(`off`) FROM `v4_track_races` WHERE `state` = 'open') AS `b`, (SELECT MIN(`off`) + ? FROM `v4_track_races` WHERE `state` = 'run') AS `c`", [MCC_TRACK_OPEN, MCC_TRACK_PAY]);
-    $next = max($now + 1, min(strtotime('tomorrow', $now), ...array_values(array_map('intval', array_filter($next, fn ($v): bool => $v !== null)))));
+    $next = max($now + 1, min([strtotime('tomorrow', $now), ...array_values(array_map('intval', array_filter($next, fn ($v): bool => $v !== null)))]));
     $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_track_due'", [(string)$next]);
     $set['engine_track_due'] = (string)$next;
     return true;

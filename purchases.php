@@ -32,7 +32,7 @@ if ($do !== '' && !verify_csrf_code('purchases', in_str('verf', 64, '', $_POST))
 /** What became of an order, in a word or two, and its tone. */
 function receipt_state(array $o): array
 {
-    return match ($o['state']) {
+    return store_held($o) ? ['Held for staff', 'gold'] : match ($o['state']) {
         'paid' => ['Delivered', 'good'], 'new' => ['Waiting for the payment', 'gold'], 'refunded' => ['Refunded', 'bad'], 'disputed' => ['In dispute', 'bad'], 'failed' => ['Did not go through', 'bad'], default => ['Not paid', ''],
     };
 }
@@ -49,6 +49,7 @@ if ($ref !== '') {
     $fresh = $o['state'] === 'paid' && (int)$o['paid_at'] > time() - 900;
     $head = match (true) {
         $o['state'] === 'new' => 'Waiting to hear from ' . ($o['provider'] === 'paypal' ? 'PayPal' : 'Stripe'),
+        store_held($o) => 'Paid, and held',
         $fresh => 'It is yours',
         default => 'Receipt',
     };
@@ -58,12 +59,14 @@ if ($ref !== '') {
     echo "<nav class='way'><a href='purchases.php'>&larr; Your purchases</a></nav><h3>{$head}</h3>";
     if ($o['state'] === 'new') {
         echo "<p class='lede' data-waiting role='status'>If you have paid, this turns into your receipt by itself, usually within a minute. If you have not, nothing is owed.</p><p><a class='btn ghost' href='purchases.php?o={$o['ref']}'>Look again</a></p>";
+    } elseif (store_held($o)) {
+        echo "<p class='lede'>The payment came after the order was closed, and it goes past a limit, so nothing has been handed over. Staff have been told, and will give the money back or put it right.</p>";
     } elseif ($fresh && $o['back'] !== '') {
         echo "<p class='go-back'><a class='btn big' href='" . e($o['back']) . "' data-back>Back to where you were</a></p>";
     }
     echo "<article class='receipt'><header><b>" . e((string)$set['game_name']) . '</b><span>No. ' . $o['id'] . '</span></header><dl><div><dt>' . e($o['title']) . ((int)$o['renews'] ? ', by the month' : '') . '</dt><dd>' . store_price((int)$o['list_pence'], $o['currency']) . '</dd></div>'
         . ((int)$o['list_pence'] > (int)$o['pence'] ? '<div><dt>' . e(preg_replace('/: -[\d.,]+/', '', $o['off_why'])) . '</dt><dd>&minus;' . store_price((int)$o['list_pence'] - (int)$o['pence'], $o['currency']) . '</dd></div>' : '')
-        . "<div class='all'><dt>" . (in_array($o['state'], ['paid', 'refunded', 'disputed'], true) ? 'Paid' : 'To pay') . '</dt><dd>' . store_price((int)$o['pence'], $o['currency']) . '</dd></div></dl><ul>';
+        . "<div class='all'><dt>" . (store_held($o) || in_array($o['state'], ['paid', 'refunded', 'disputed'], true) ? 'Paid' : 'To pay') . '</dt><dd>' . store_price((int)$o['pence'], $o['currency']) . '</dd></div></dl><ul>';
     foreach (store_says(store_contents($given['contents'] ?? $o['contents'])) as $line) {
         echo '<li>' . e($line) . '</li>';
     }

@@ -159,11 +159,11 @@ function installer_read(): array
         }
     }
     foreach (['game_name', 'game_owner'] as $k) {              // the rule staff.php has for changing them
-        if (strlen($v[$k]) < 2 || strlen($v[$k]) > 60 || !preg_match('/^[a-z0-9_.]+([\s]{1}[a-z0-9_.]|[a-z0-9_.])+$/i', $v[$k])) {
+        if (strlen($v[$k]) < 2 || strlen($v[$k]) > 60 || !preg_match('/^[a-z0-9_.]+(?: [a-z0-9_.]+)*\z/i', $v[$k])) {
             $wrong[$k] = 'Use 2 to 60 letters, numbers, dots and single spaces.';
         }
     }
-    if (strlen($v['a_username']) < 3 || strlen($v['a_username']) > 31 || !preg_match('/^[a-z0-9_]+([\s]{1}[a-z0-9_]|[a-z0-9_])+$/i', $v['a_username'])) {
+    if (strlen($v['a_username']) < 3 || strlen($v['a_username']) > 31 || !preg_match('/^[a-z0-9_]+(?: [a-z0-9_]+)*\z/i', $v['a_username'])) {
         $wrong['a_username'] = 'Use 3 to 31 letters, numbers and single spaces.';
     }
     if (!filter_var($v['a_email'], FILTER_VALIDATE_EMAIL)) {
@@ -247,7 +247,7 @@ function installer_run(): void
         installer_tables_make($db, $sql);
         installer_people($db, $v);
         require_once __DIR__ . '/engine/Schema.php';
-        schema_upgrade();                         // every table the engine adds, so the first visitor does not wait for them
+        schema_upgrade(INF);                      // every table the engine adds, so the first visitor does not wait for them
         $city = $v['world'] === '1' ? installer_city() : null;
     } catch (Throwable $e) {
         error_log('installer: ' . $e->getMessage() . ' at ' . $e->getFile() . ':' . $e->getLine());

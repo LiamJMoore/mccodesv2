@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 /**
  * LMCodes: tens of thousands of fights against somebody with standing orders (engine/mods/FightOrders.php), against the Battle
  * Tent's habits and in its return matches (engine/mods/Tent.php). No database: the rules are the game's own, fight_round().
@@ -10,6 +13,7 @@ declare(strict_types=1);
  * The dice are the game's own and cannot be seeded, so every limit is at least four standard errors away from what is measured.
  */
 function bonus_provide(callable $f): void {}
+function beside(string $name, string $columns, string $joins, callable $keep): void {}
 function fight_listen(callable $f): void {}
 $dir = dirname(__DIR__, 2) . '/engine/mods/';
 foreach (['Fight', 'Minders', 'FightOrders', 'Tent'] as $mod) {

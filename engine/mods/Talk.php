@@ -157,15 +157,9 @@ function people_row(array $r, string $under, string $right = '', string $before 
     $id = (int)$r['userid'];
     $tag = trim((string)($r['gangPREF'] ?? '')) !== '' ? "<small class='pp-gang'>" . gang_show($r['gangPREF']) . '</small> ' : '';
     $don = (int)($r['donatordays'] ?? 0) > 0 ? " <span class='tag gold'>Member</span>" : '';
-    return '<li' . ($me ? " class='me'" : '') . ">{$before}<a class='pp-face' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, 44) . "</a><div class='pp-who'>{$tag}<a href='viewuser.php?u={$id}'>"
+    $is = (real_person($r) ? 'real' : 'npc') . ($me ? ' me' : '');             // css/people.css: a person stands out from the residents (engine/mods/RealFirst.php)
+    return "<li class='{$is}'>{$before}<a class='pp-face' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, 44) . "</a><div class='pp-who'>{$tag}<a href='viewuser.php?u={$id}'>"
         . plate_name($id, (string)$r['username']) . '</a>' . ($me ? " <span class='tag'>You</span>" : '') . "{$don}<small>{$under}</small></div>" . ($right !== '' ? "<div class='pp-right'>{$right}</div>" : '') . '</li>';
-}
-
-/** "4 players and 250 residents", each a link to only those ($url is given 'players', 'residents' or 'all'), and what a resident is. */
-function talk_count_people(int $players, int $residents, callable $url, string $on = 'all'): string
-{
-    $one = fn (string $k, int $n, string $word): string => ($k === $on ? '<b>' : "<a href='" . $url($k) . "'>") . number_format($n) . ' ' . $word . ($n === 1 ? '' : 's') . ($k === $on ? '</b>' : '</a>');
-    return $one('players', $players, 'player') . ($residents > 0 ? ' and ' . $one('residents', $residents, 'resident') . '. Residents are played by the computer, and marked.' : '.') . ($on === 'all' ? '' : " <a href='" . $url('all') . "'>Show everybody</a>.");
 }
 
 /** Page links: "Earlier", "2 of 9", "Later" plus the ends. $url is given the page number. */

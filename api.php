@@ -69,7 +69,7 @@ if ($key !== '') {
 } elseif (!empty($_SESSION['loggedin']) && !empty($_SESSION['userid'])) {
     $me = (int)$_SESSION['userid'];
     $scopes = array_keys(MCC_API_SCOPES);
-} elseif (!api_guest_ok((string)($_SERVER['REMOTE_ADDR'] ?? ''))) {
+} elseif (!api_guest_ok(mcc_address())) {
     header('Retry-After: ' . (60 - time() % 60));
     api_send(429, ['ok' => false, 'error' => 'Too many requests: without a key the limit is ' . MCC_API_GUEST_MINUTE . ' a minute.']);
 }
@@ -92,10 +92,9 @@ switch ($do) {
         if (!empty(get_site_settings()['use_timestamps_over_crons'])) {
             // a player watching one page still gets their energy back: the timed updates run from here too
             define('SILENT_CRONS', true);
-            try {
+            backstage(function (): void {
                 require_once __DIR__ . '/crons/cronless_crons.php';
-            } catch (Throwable) {
-            }
+            });
         }
         api_send(200, ['ok' => true, 'data' => api_live($me)]);
     case 'notifications':

@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 /**
  * Thousands of fights with pieces from the gunsmith (engine/mods/Arms.php) against the same things off the stack. No
  * database: the rules are the game's own, fight_round() and arms_kit().
@@ -11,6 +14,7 @@ declare(strict_types=1);
  * 20% more power). The best that can be done with parts, in the place it suits best, must stay below that.
  */
 function bonus_provide(callable $f): void {}
+function beside(string $name, string $columns, string $joins, callable $keep): void {}
 function fight_listen(callable $f): void {}
 $dir = dirname(__DIR__, 2) . '/engine/';
 foreach (['Bag', 'Talk', 'Fight', 'Minders', 'ArmsText', 'Arms'] as $mod) {

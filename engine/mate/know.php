@@ -215,6 +215,7 @@ function mate_a_mission(array $x): array
 function mate_a_daily(array $x): array
 {
     $d = once('daily', fn (): array => daily_status($x['id'], (int)$x['ir']['level']));
+    $d['reward'] = daily_worth($x['id'], (int)$x['ir']['level'], $d);
     $what = mate_m($d['reward']['money']) . ($d['reward']['crystals'] > 0 ? ' and ' . mate_n($d['reward']['crystals']) . ' gold' : '');
     if ($d['claimed']) {
         return ['say' => 'Claimed. That is ' . mate_n($d['streak'], 'day') . ' in a row. Tomorrow it is ' . $what . '.', 'mood' => 'pleased', 'pool' => 'good', 'go' => [['daily.php', 'Look at it']], 'then' => ['mission', 'season', 'next']];
@@ -275,12 +276,41 @@ function mate_a_paper(array $x): array
 {
     $out = [];
     foreach (wire_mixed(8) as $w) {
-        $out[] = ['&quot;' . mate_plain_text((string)$w['text']) . '&quot; ' . ucfirst(talk_ago((int)($w['at'] ?? $w['time'] ?? $x['now']), $x['now'])) . '.', 'wire.php', 'The wire'];
+        $who = (int)$w['userid'] > 0 && ($w['username'] ?? null) !== null ? e(resident_plain((string)$w['username'])) . ' ' : '';       // half of what is on it begins with a name
+        $out[] = ['&quot;' . mate_plain_text($who . $w['text']) . '&quot; ' . ucfirst(talk_ago((int)($w['at'] ?? $w['time'] ?? $x['now']), $x['now'])) . '.', 'wire.php', 'The wire'];
     }
     if ($out === []) {
         return ['say' => 'Not a word. Either the city is behaving or the wire is down.', 'go' => [['wire.php', 'The wire']], 'pool' => 'nothing'];
     }
     return ['say' => 'This came over the wire. ' . $out[0][0], 'go' => [['wire.php', 'The wire']], 'list' => array_slice($out, 1), 'then' => ['city', 'don', 'online']];
+}
+
+/** The story of the day, told short. */
+function mate_a_tale(array $x): array
+{
+    $s = tale_lead($x['now']);
+    if ($s === null) {
+        return ['say' => 'Nobody has risen and nobody has fallen, as far as I have been told. It cannot last.', 'go' => [['stories.php', 'Up and Down']], 'pool' => 'nothing', 'then' => ['paper', 'city']];
+    }
+    $first = explode("\n", (string)$s['body'])[0];
+    $names = tale_names([$s['head'], $first], [$s]);
+    return ['say' => '<b>' . e(mate_dot(tale_plain((string)$s['head'], $names, $s['kind'] === 'night'))) . '</b> ' . e(tale_plain($first, $names, true)), 'go' => [["stories.php?id={$s['id']}", 'The whole of it'], ['stories.php', 'The others']], 'then' => ['follow', 'paper', 'don']];
+}
+
+function mate_a_follow(array $x): array
+{
+    $lines = follow_lines($x['id'], 4);
+    if (!$lines) {
+        return ['say' => 'Nothing has become of anybody you follow, or you follow nobody. Press Follow on a profile, a gang or a company, or under a story, and I shall have something to say.', 'go' => [['stories.php?see=mine', 'Who you follow'], ['stories.php', 'Find somebody']], 'pool' => '', 'then' => ['tale', 'paper']];
+    }
+    $names = follow_names($lines);
+    $out = array_map(fn (array $l): array => [e(mate_dot(tale_plain(follow_say($l), $names, true))) . ' ' . ucfirst(talk_ago((int)$l['at'], $x['now'])) . '.', 'stories.php?see=mine', 'All of it'], $lines);
+    return ['say' => $out[0][0], 'go' => [['stories.php?see=mine', 'All of it']], 'list' => array_slice($out, 1), 'then' => ['tale', 'news']];
+}
+
+function mate_a_following(array $x): array
+{
+    return ['say' => 'Press Follow on a profile, on the page of a gang or a company, or under a story. You may have ' . MCC_FOLLOW_MOST . ' at once. To let one go, press Stop beside the name in the list of those you follow. They are not told of either.', 'go' => [['stories.php?see=mine', 'Those you follow'], ['stories.php', 'Find somebody']], 'then' => ['follow', 'tale']];
 }
 
 // ---- the player
@@ -604,7 +634,7 @@ function mate_a_loan(array $x): array
     $l = loan_of($x['id'], $x['now']);
     $max = loan_max((int)$x['ir']['level']);
     if ($l === null) {
-        return ['say' => 'Nothing, to anybody. The loan shark would lend you up to ' . mate_m($max) . '. He would also like to know where you sleep. I would not.', 'go' => [['loanshark.php', 'The loan shark']], 'mood' => 'pleased', 'pool' => 'good', 'then' => ['money', 'invest', 'earn']];
+        return ['say' => 'Nothing, to anybody. ' . (loan_bar($x['ir'], $x['now']) !== null ? 'The loan shark does not know you well enough to lend to you yet. I would leave it that way.' : 'The loan shark would lend you up to ' . mate_m($max) . '. He would also like to know where you sleep. I would not.'), 'go' => [['loanshark.php', 'The loan shark']], 'mood' => 'pleased', 'pool' => 'good', 'then' => ['money', 'invest', 'earn']];
     }
     return ['say' => 'You owe the loan shark ' . mate_m($l['owed']) . '. ' . ($l['overdue'] ? 'It was due ' . talk_ago((int)$l['due'], $x['now']) . '. He has noticed.' : 'It is due <b>' . mate_in((int)$l['due'], $x['now']) . '</b>, and it grows every day.') . (mate_purse($x['ir']) >= $l['owed'] ? ' You have enough to be rid of him today.' : ''),
         'go' => [['loanshark.php', 'Pay him']], 'mood' => $l['overdue'] ? 'cross' : 'thinking', 'pool' => 'warn', 'then' => ['money', 'earn', 'safe']];
@@ -644,7 +674,7 @@ function mate_a_bounty(array $x): array
 
 function mate_a_medal(array $x): array
 {
-    $did = once('mate_progress', fn (): array => progress_all($x['id']));
+    $did = progress_for_medals($x['id'], once('mate_progress', fn (): array => progress_all($x['id'])));
     $have = achievements_earned($x['id']);
     $near = [];
     foreach (MCC_ACHIEVEMENTS as $k => $a) {

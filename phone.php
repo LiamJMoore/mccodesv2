@@ -16,7 +16,7 @@ if (($_GET['do'] ?? '') === 'press' && isset($_POST['say'])) {
     } else {
         $job = in_int('job', 0, $_POST);
         $why = null;
-        switch ((string)$_POST['do']) {
+        switch (in_str('do', 12, '', $_POST)) {
             case 'take':
                 $why = phone_take($id, $job, in_str('way', 1, '', $_POST));
                 break;

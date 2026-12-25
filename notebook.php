@@ -92,8 +92,8 @@ if ($at !== null) {
     $total = $colour === null ? array_sum($by) : $by[$colour] ?? 0;
     $pages = max(1, (int)ceil($total / MCC_NOTES_PAGE));
     $page = min($pages, max(1, in_int('p', 1, $_GET)));
-    $rows = $total === 0 ? [] : $db->all('SELECT `n`.`about`, `n`.`text`, `n`.`colour`, `n`.`at`, `u`.`userid`, `u`.`username`, `u`.`level` FROM `v4_notes` AS `n` INNER JOIN `users` AS `u` ON `u`.`userid` = `n`.`about` WHERE `n`.`userid` = ?' . ($colour === null ? '' : ' AND `n`.`colour` = ' . $colour)
-        . ' ORDER BY `n`.`at` DESC, `n`.`about` LIMIT ' . MCC_NOTES_PAGE . ' OFFSET ' . ($page - 1) * MCC_NOTES_PAGE, [$userid]);
+    $rows = $total === 0 ? [] : $db->all('SELECT `n`.`about`, `n`.`text`, `n`.`colour`, `n`.`at`, `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`user_level` FROM `v4_notes` AS `n` INNER JOIN `users` AS `u` ON `u`.`userid` = `n`.`about` WHERE `n`.`userid` = ?' . ($colour === null ? '' : ' AND `n`.`colour` = ' . $colour)
+        . ' ORDER BY ' . real_first_sql('u') . ', `n`.`at` DESC, `n`.`about` LIMIT ' . MCC_NOTES_PAGE . ' OFFSET ' . ($page - 1) * MCC_NOTES_PAGE, [$userid]);
     if (count($by) > 1) {
         echo "<ul class='nb-by'><li><a href='notebook.php'" . ($colour === null ? " class='on' aria-current='true'" : '') . '>All ' . array_sum($by) . '</a></li>';
         ksort($by);
@@ -106,11 +106,7 @@ if ($at !== null) {
         echo $about > 0 ? '' : "<div class='nb-none'><h4>Nothing about anybody</h4><p>Open somebody's profile and choose <b>Write a note about them</b>. You will see it there every time you go back, and in every search that finds them.</p><p><a href='search.php'>Find somebody</a></p></div>";
     } else {
         people_prime(array_column($rows, 'userid'));
-        echo "<ul class='nb-lines'>";
-        foreach ($rows as $r) {
-            echo "<li class='n{$r['colour']}'>" . art_face_img((int)$r['userid'], 44) . "<div><a href='viewuser.php?u={$r['userid']}'>" . e((string)$r['username']) . "</a> <small>level {$r['level']}</small><p>" . text_show($r['text']) . '</p>' . ((int)$r['colour'] > 0 ? "<span class='sr'>In " . strtolower(MCC_NOTE_COLOURS[$r['colour']] ?? 'plain') . '.</span>' : '') . "</div><a class='nb-change' href='notebook.php?about={$r['userid']}'>Change<span class='sr'> the note about " . e((string)$r['username']) . '</span></a></li>';
-        }
-        echo '</ul>' . talk_pager($page, $pages, fn (int $n): string => 'notebook.php?p=' . $n . ($colour === null ? '' : "&c={$colour}"));
+        echo real_list($rows, fn (array $r): string => "<li class='n{$r['colour']} " . (real_person($r) ? 'real' : 'npc') . "'>" . art_face_img((int)$r['userid'], 44) . "<div><a href='viewuser.php?u={$r['userid']}'>" . e((string)$r['username']) . "</a> <small>level {$r['level']}</small><p>" . text_show($r['text']) . '</p>' . ((int)$r['colour'] > 0 ? "<span class='sr'>In " . strtolower(MCC_NOTE_COLOURS[$r['colour']] ?? 'plain') . '.</span>' : '') . "</div><a class='nb-change' href='notebook.php?about={$r['userid']}'>Change<span class='sr'> the note about " . e((string)$r['username']) . '</span></a></li>', "<ul class='nb-lines'>") . talk_pager($page, $pages, fn (int $n): string => 'notebook.php?p=' . $n . ($colour === null ? '' : "&c={$colour}"));
     }
 }
 echo "</section></div><section class='nb-who'>" . ui_icon('lock', 22) . '<div><b>Who can read this</b><p>You. No other player can see it, and there is no page where staff can. It is kept in the game&#39;s database as you typed it, so the person who runs the server could read it there: do not write a password in it. If your account is deleted, it goes too.</p></div></section>';

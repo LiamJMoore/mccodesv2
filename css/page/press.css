@@ -1,5 +1,5 @@
 @charset "ISO-8859-1";
-@import url("../people.css?1");
+@import url("../people.css?2");
 /* The players' sheet: ink on paper, in columns like the front page. The desk and the forms stay dark: they are not the paper. */
 .page{--paper:#E9DFC4;--ink2:#1F1A12;--rust:#7E2A20}
 .page h5{margin:0;color:var(--ink);font:900 21px/1.1 var(--disp)}

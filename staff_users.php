@@ -20,7 +20,6 @@ const MCC_MASS_PAY_AGAIN = 600;
 const MCC_CREDIT_AGAIN   = 20;
 /** The most a balance column can hold. */
 const MCC_INT_MAX = 2147483647;
-const MCC_NAME_RULE = "/^[a-z0-9_]+([\\s]{1}[a-z0-9_]|[a-z0-9_])+$/i";
 
 /**
  * What can be edited on a player: column => [label, kind, smallest value]. The kinds: 'name', 'text', 'long', 'int',
@@ -138,6 +137,11 @@ function new_user_create(bool &$done): string
     }
     if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || $type === '' || $level < 1) {
         return staff_error('Fill in the email, the type and a level of 1 or more.');
+    }
+    // more than anybody starts with is a gift like any other. A level is one too: the medals for it pay money and gold. So is what others have to train for
+    $strong = max(array_map(fn (string $k): int => $n($k, 10), ['strength', 'agility', 'guard', 'labour', 'iq'])) > 10;
+    if (($n('money', 100) > 100 || $n('crystals', 0) > 0 || $n('donatordays', 0) > 0 || $level > 1 || $strong) && ($why = staff_limited()) !== '') {
+        return staff_error($why);
     }
     $salt = generate_pass_salt();
     $id = names_locked(fn () => name_taken('username', $name) || name_taken('login_name', $login) ? 0 : $db->transaction(function () use ($db, $name, $login, $pass, $salt, $type, $level, $email, $n) {
@@ -265,7 +269,9 @@ function edit_user_value(string $col, string $typed): string|int|float|null
         case 'house':
             return ctype_digit($typed) && (int)$db->value('SELECT COUNT(*) FROM `houses` WHERE `hWILL` = ?', [(int)$typed]) > 0 ? (int)$typed : null;
         default:
-            return preg_match('/^-?\d{1,10}$/', $typed) && (int)$typed >= $f[2] && (int)$typed <= ($col === 'level' ? 1000000 : MCC_INT_MAX) ? (int)$typed : null;
+            // a balance can be bigger than the other numbers (engine/schema/448-purses.php)
+            $most = $col === 'level' ? 1000000 : (in_array($col, MCC_WALLETS, true) ? 10 ** 15 : MCC_INT_MAX);
+            return preg_match('/^-?\d{1,16}$/', $typed) && (int)$typed >= $f[2] && (int)$typed <= $most ? (int)$typed : null;
     }
 }
 
@@ -276,13 +282,14 @@ function edit_user_value(string $col, string $typed): string|int|float|null
  */
 function edit_user_save(int $id): string
 {
-    global $db;
-    return names_locked(fn () => $db->transaction(function () use ($db, $id): string {
+    global $db, $userid;
+    return names_locked(fn () => $db->transaction(function () use ($db, $userid, $id): string {
         $now = user_fields($id, true);
         if ($now === null) {
             return staff_error('There is no such player.');
         }
         $set = [];
+        $bans = ['mailban' => ['mailban', 'mail'], 'mb_reason' => ['mailban', 'mail'], 'forumban' => ['forumban', 'forum'], 'fb_reason' => ['forumban', 'forum']];
         foreach (MCC_USER_FIELDS as $col => $f) {
             if (!is_string($_POST[$col] ?? null)) {
                 continue;
@@ -302,11 +309,27 @@ function edit_user_save(int $id): string
             if ($f[1] === 'name' && name_taken($col, (string)$value, $id)) {
                 return staff_error("{$f[0]}: that name is in use, choose another.");
             }
-            if (in_array($col, MCC_WALLETS, true) && (int)$value > (int)$now[$col] && ($why = staff_limited()) !== '') {
+            // a house sells for its price, the medals for a level pay money and gold, and stats win fights and open posts
+            if ((in_array($col, [...MCC_WALLETS, 'maxwill', 'level'], true) || $f[1] === 'stat') && (float)$value > (float)$now[$col] && ($why = staff_limited()) !== '') {
                 return staff_error($why);
             }
-            $most = in_array($col, ['mailban', 'forumban'], true) ? staff_limit('max_ban') : null;
-            if ($most !== null && (int)$value > max($most, (int)$now[$col])) {
+            if (isset($bans[$col])) {
+                [$ban, $kind] = $bans[$col];
+                if (!staff_can('manage_punishments')) {
+                    return staff_error("{$f[0]}: your role does not cover that.");
+                }
+                // as on the page that lifts one: only whoever gave it, or somebody above them
+                if ((int)$now[$ban] > 0 && ($col !== $ban || (int)$value < (int)$now[$ban]) && ($why = pardon_wrong($kind, $id)) !== '') {
+                    return staff_error("{$f[0]}: {$why}");
+                }
+            }
+            // letting somebody out is anybody's who edits players. Putting them in, or for longer, is a punishment
+            $longer = in_array($col, ['jail', 'hospital'], true) && (int)$value > (int)$now[$col];
+            if ($longer && !staff_can('manage_punishments')) {
+                return staff_error("{$f[0]}: your role does not cover that.");
+            }
+            $most = in_array($col, ['mailban', 'forumban'], true) ? staff_limit('max_ban') : ($longer ? staff_limit('max_jail') : null);
+            if ($most !== null && (int)$value > max($most * ($longer ? 1440 : 1), (int)$now[$col])) {
                 return staff_error("{$f[0]}: your rank can give {$most} days at most.");
             }
             $set[$col] = $value;
@@ -334,9 +357,18 @@ function edit_user_save(int $id): string
                 $db->exec("UPDATE `{$table}` SET " . implode(', ', array_map(fn ($c) => "`{$c}` = ?", array_keys($cols))) . ' WHERE `userid` = ?', [...array_values($cols), $id]);
             }
         }
+        isset($set['username']) && name_was($id, (string)$now['username']);
         foreach (MCC_WALLETS as $w) {
             if (isset($set[$w])) {
                 ledger_add($id, $w, max(0, $set[$w]) - max(0, (int)$now[$w]), 'edited by staff');
+            }
+        }
+        // a ban lifted or made longer here is on the record too
+        foreach (['mailban' => 'mb_reason', 'forumban' => 'fb_reason'] as $col => $because) {
+            if (isset($set[$col]) && $set[$col] === 0) {
+                $db->exec('UPDATE `v4_staff_acts` SET `undone` = ?, `undone_by` = ? WHERE `target` = ? AND `kind` = ? AND `undone` = 0', [time(), $userid, $id, $bans[$col][1]]);
+            } elseif (isset($set[$col]) && $set[$col] > (int)$now[$col]) {
+                $db->insert('v4_staff_acts', ['by' => (int)$userid, 'target' => $id, 'kind' => $bans[$col][1], 'amount' => $set[$col], 'reason' => text_cut((string)($set[$because] ?? $now[$because]), MCC_STAFF_REASON), 'at' => time()]);
             }
         }
         // the log line is short: long edits take several, so nothing changed goes unrecorded
@@ -375,6 +407,7 @@ function deluser(): void
         if ($why === '') {
             $id = (int)$target['userid'];
             $gone = $db->transaction(function () use ($db, $id): bool {
+                marriage_gone($id);                       // first, while there is still a home to leave
                 if ($db->exec('DELETE FROM `users` WHERE `userid` = ?', [$id]) !== 1) {
                     return false;
                 }
@@ -389,6 +422,7 @@ function deluser(): void
                     $db->run("DELETE FROM `{$table}` WHERE `userid` = ?", [$id]);
                 }
                 door_forget($id);
+                king_forget($id);
                 return true;
             });
             if ($gone) {
@@ -417,6 +451,10 @@ function inv_user_view(): void
     $target = staff_sent('staff_viewinv', $said) ? staff_user() : null;
     if ($target === null) {
         inv_user_begin($said ?: staff_error('There is no such player.'));
+        return;
+    }
+    if (staff_private((int)$target['userid'])) {
+        inv_user_begin(staff_error('That player stands level with you or higher.'));
         return;
     }
     staff_log("Viewed user {$target['username']} [{$target['userid']}] inventory");
@@ -483,10 +521,7 @@ function credit_user(): void
         } else {
             $id  = (int)$target['userid'];
             $why = $db->transaction(function () use ($db, $id, $money, $crystals): string {
-                $has = $db->row('SELECT `money`, `crystals` FROM `users` WHERE `userid` = ? FOR UPDATE', [$id]);
-                if ($has['money'] + $money > MCC_INT_MAX || $has['crystals'] + $crystals > MCC_INT_MAX) {
-                    return 'They cannot hold that much.';
-                }
+                players_lock($id);
                 if (!staff_once("credit:{$id}:{$money}:{$crystals}", MCC_CREDIT_AGAIN)) {
                     return 'That player was given exactly this a moment ago. Wait ' . MCC_CREDIT_AGAIN . ' seconds if you mean to do it twice.';
                 }
@@ -524,7 +559,7 @@ function mass_credit(): void
                 if (!staff_once("masscredit:{$money}:{$crystals}", MCC_MASS_PAY_AGAIN)) {
                     return 0;
                 }
-                $n = $db->exec('UPDATE `users` SET `money` = LEAST(?, `money` + ?), `crystals` = LEAST(?, `crystals` + ?) WHERE `user_level` > 0', [MCC_INT_MAX, $money, MCC_INT_MAX, $crystals]);
+                $n = $db->exec('UPDATE `users` SET `money` = `money` + ?, `crystals` = `crystals` + ? WHERE `user_level` > 0', [$money, $crystals]);
                 foreach (['money' => $money, 'crystals' => $crystals] as $wallet => $amount) {
                     if ($amount > 0) {
                         $db->run('INSERT INTO `v3_ledger` (`userid`, `wallet`, `delta`, `at`, `page`, `note`) SELECT `userid`, ?, ?, ?, ?, ? FROM `users` WHERE `user_level` > 0', [$wallet, $amount, time(), 'staff_users.php', 'mass payment']);

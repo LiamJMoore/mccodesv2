@@ -79,13 +79,16 @@ function goods_held(int $userid): array
     return $db->all('SELECT `iv`.`inv_id`, `iv`.`inv_qty`, ' . MCC_ITEM_ART_COLS . ' FROM `inventory` AS `iv` INNER JOIN `items` AS `i` ON `i`.`itmid` = `iv`.`inv_itemid` WHERE `iv`.`inv_userid` = ? AND `iv`.`inv_qty` > 0 ORDER BY `i`.`itmname`, `iv`.`inv_id` LIMIT 300', [$userid]);
 }
 
-/** Choose one of them by its picture. The field is called `inv`. */
-function goods_picker(array $goods): string
+/** Choose one of them by its picture. The field is called `inv`. Only so many are drawn, more than the box shows at once: three hundred would be twice the weight of a page. One that is there already costs nothing to show again. The rest have an empty tile (css/page/parts-money.css). */
+function goods_picker(array $goods, int $pictures = 42): string
 {
     $usual = sold_usual(array_column($goods, 'itmid'));
     $out = "<fieldset class='pick'><legend>What are you selling?</legend><div>";
+    $drawn = [];
     foreach ($goods as $i => $g) {
-        $out .= "<label><input type='radio' name='inv' value='{$g['inv_id']}'" . ($i === 0 ? ' checked' : '') . ' />' . item_art($g, 48) . '<span>' . e($g['itmname']) . '<small>You have ' . number_format((int)$g['inv_qty']) . ((int)$g['itmsellprice'] > 0 ? ', a shop pays ' . money_formatter((int)$g['itmsellprice']) : '') . (($u = sold_small($usual[(int)$g['itmid']] ?? sold_sum([]))) !== '' ? ', ' . lcfirst($u) : '') . '</small></span></label>';
+        $art = implode(' ', item_art_of($g));
+        $drawn += count($drawn) < $pictures ? [$art => true] : [];
+        $out .= "<label><input type='radio' name='inv' value='{$g['inv_id']}'" . ((int)$g['itmsellprice'] > 0 ? " data-shop='{$g['itmsellprice']}'" : '') . ($i === 0 ? ' checked' : '') . ' />' . (isset($drawn[$art]) ? item_art($g, 48) : '') . '<span>' . e($g['itmname']) . '<small>You have ' . number_format((int)$g['inv_qty']) . ((int)$g['itmsellprice'] > 0 ? ', a shop pays ' . money_formatter((int)$g['itmsellprice']) : '') . (($u = sold_small($usual[(int)$g['itmid']] ?? sold_sum([]))) !== '' ? ', ' . lcfirst($u) : '') . '</small></span></label>';
     }
     return $out . '</div></fieldset>';
 }

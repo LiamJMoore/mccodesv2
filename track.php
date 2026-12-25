@@ -158,10 +158,12 @@ echo "</nav>{$said}";
 if ($person['warned'] > $now && in_array($t, ['card', 'race', 'stable'], true)) {
     echo "<p class='tk-warned'>" . ui_icon('ban', 20) . ' You are warned off every course until ' . date('l H:i', $person['warned']) . '. No bets, no entries. Your horses still eat.</p>';
 }
+/** What is left for owners in a race whose entries are open. The trainers' horses are only named when they close, so an empty race is not one that nobody wants. */
+$room = fn (array $r): string => ($left = MCC_TRACK_OWNED - (int)$r['field']) > 0 ? "Entries open, {$left} " . ($left === 1 ? 'place' : 'places') . ' for players&rsquo; horses' : 'No more places for players&rsquo; horses';
 /** One line of a card. */
 $line = function (array $r) use ($now): string {
     $off = (int)$r['off'];
-    $what = match (true) { $r['state'] === 'paid' => 'Result', $off <= $now => 'Running', $r['state'] === 'open' => "{$r['field']} run", (int)$r['field'] > 0 => "{$r['field']} entered", default => 'Entries open' };
+    $what = match (true) { $r['state'] === 'paid' => 'Result', $off <= $now => 'Running', $r['state'] === 'open' => "{$r['field']} run", (int)$r['field'] >= MCC_TRACK_OWNED => "{$r['field']} entered", (int)$r['field'] > 0 => "{$r['field']} entered, room for " . (MCC_TRACK_OWNED - (int)$r['field']), default => 'Entries open' };
     return "<li" . ($r['class'] <= 1 ? " class='big'" : '') . "><a href='track.php?t=race&amp;r={$r['id']}'><time>" . date('H:i', $off) . "</time><span><b>{$r['name']}</b><small>" . track_kind_name($r) . ', ' . track_dist_name((int)$r['dist']) . '. ' . money_formatter((int)$r['purse']) . "</small></span><em>{$what}</em></a></li>";
 };
 
@@ -173,7 +175,7 @@ if ($t === 'card') {
         $left = (int)$next['off'] - $now;
         $c = track_course((int)$next['city']);
         echo "<section class='tk-next'><div class='tk-lawn' aria-hidden='true'>" . track_horse_svg(array_keys(MCC_TRACK_COATS)[(int)$next['id'] % 8], (int)$next['id'] * 977, 250, $w['trainers'][(int)$next['id'] % 12][4]) . "</div><div class='tk-say'><p>" . ($left > 0 ? 'Next off, at ' : 'Running now, at ') . $city((int)$next['city']) . "</p><h4>{$next['name']}</h4>
-        <p class='tk-cond'>" . ucfirst(track_dist_name((int)$next['dist'])) . ', ' . ((int)$next['ground'] >= 0 ? 'ground ' . strtolower(MCC_TRACK_GOING[(int)$next['ground']]) : 'ground to be named') . ', ' . (int)$next['field'] . ' runners, ' . money_formatter((int)$next['purse']) . "</p>
+        <p class='tk-cond'>" . ucfirst(track_dist_name((int)$next['dist'])) . ', ' . ((int)$next['ground'] >= 0 ? 'ground ' . strtolower(MCC_TRACK_GOING[(int)$next['ground']]) : 'ground to be named') . ', ' . ($next['state'] === 'card' ? '' : (int)$next['field'] . ' runners, ') . money_formatter((int)$next['purse']) . ($next['state'] === 'card' ? '. ' . $room($next) : '') . "</p>
         <p class='tk-clock'>" . ($left > 0 ? city_clock($left, true) : 'They&#39;re off') . "</p><a class='btn big' href='track.php?t=race&amp;r={$next['id']}'>" . ($left > 0 ? 'Read the paper' : 'Watch it') . '</a></div></section>';
     }
     $slips = track_slips($userid, 8);

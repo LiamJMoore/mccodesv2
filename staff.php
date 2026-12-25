@@ -54,7 +54,7 @@ function basicset_value(string $name, string $typed): ?string
     global $db;
     $f = MCC_BASIC_SETTINGS[$name];
     return match ($f[1]) {
-        'name' => strlen($typed) <= 60 && preg_match('/^[a-z0-9_.]+([\\s]{1}[a-z0-9_.]|[a-z0-9_.])+$/i', $typed) ? $typed : null,
+        'name' => strlen($typed) <= 60 && preg_match('/^[a-z0-9_.]+(?: [a-z0-9_.]+)*\z/i', $typed) ? $typed : null,
         'email' => filter_var($typed, FILTER_VALIDATE_EMAIL) !== false ? $typed : null,
         'long' => ($text = typed_keep(strip_tags($typed))) !== '' ? $text : null,
         'choice' => isset($f[2][$typed]) ? $typed : null,

@@ -108,20 +108,24 @@ $GLOBALS['mcc_family'] ??= [];
 /** The player's family with 'traits' => [keys], or null. One query, kept until something here changes it. */
 function family_of(int $userid): ?array
 {
-    global $db;
     if (!array_key_exists($userid, $GLOBALS['mcc_family'])) {
-        $f = $db->row('SELECT `f`.*, (SELECT GROUP_CONCAT(`t`.`trait`) FROM `v4_family_traits` AS `t` WHERE `t`.`userid` = `f`.`userid`) AS `traits` FROM `v4_families` AS `f` WHERE `f`.`userid` = ?', [$userid]);
-        if ($f !== null) {
-            $f['traits'] = array_values(array_filter(explode(',', (string)$f['traits']), fn ($t) => isset(MCC_FAMILY_TRAITS[$t])));
-            $f['papers'] = json_decode((string)$f['papers'], true) ?: [];
-            foreach (['userid', 'motto', 'founded', 'generation', 'born', 'trust', 'trust_level', 'signed', 'letter_next', 'favours', 'wish_from', 'wish_done'] as $k) {
-                $f[$k] = (int)$f[$k];
-            }
-        }
-        $GLOBALS['mcc_family'][$userid] = $f;
+        beside_row('family', $userid);
     }
     return $GLOBALS['mcc_family'][$userid];
 }
+beside('family', '`fa`.*, (SELECT GROUP_CONCAT(`ft`.`trait`) FROM `v4_family_traits` AS `ft` WHERE `ft`.`userid` = `fa`.`userid`) AS `traits`', 'LEFT JOIN `v4_families` AS `fa` ON `fa`.`userid` = `w`.`who`', function (int $id, array $f): void {
+    if (array_key_exists($id, $GLOBALS['mcc_family'])) {
+        return;
+    }
+    if ($f['userid'] !== null) {
+        $f['traits'] = array_values(array_filter(explode(',', (string)$f['traits']), fn ($t) => isset(MCC_FAMILY_TRAITS[$t])));
+        $f['papers'] = json_decode((string)$f['papers'], true) ?: [];
+        foreach (['userid', 'motto', 'founded', 'generation', 'born', 'trust', 'trust_level', 'signed', 'letter_next', 'favours', 'wish_from', 'wish_done'] as $k) {
+            $f[$k] = (int)$f[$k];
+        }
+    }
+    $GLOBALS['mcc_family'][$id] = $f['userid'] === null ? null : $f;
+});
 
 function family_forget(int $userid): void
 {
@@ -337,7 +341,7 @@ function family_draft(int $userid, array $in): ?string
     if (!in_array($in['wish'], family_offers($userid, $f['generation'], MCC_FAMILY_WISHES, 2), true)) {
         return 'Pick what you leave unfinished.';
     }
-    if ($name !== '' && (strlen($name) < 3 || strlen($name) > 32 || !preg_match("/^[a-z0-9_]+([\\s]{1}[a-z0-9_]|[a-z0-9_])+$/i", $name))) {
+    if ($name !== '' && (strlen($name) < 3 || strlen($name) > 32 || !preg_match(MCC_NAME_RULE, $name))) {
         return 'The heir\'s name is 3 to 32 letters, numbers, underscores and single spaces. Leave it empty to pass on your own.';
     }
     if ($name !== '' && (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `username` = ? AND `userid` != ?', [$name, $userid]) > 0) {
@@ -389,8 +393,12 @@ function family_retire(int $userid, int $generation, string $typed, ?int $now = 
     $spouse = marriage_spouse($userid);
     $with = (int)($spouse['spouse'] ?? 0);
     // the heir may take a name, and nobody else may be taking the same one at that moment
-    $done = names_locked(fn (): bool => $db->attempt(function () use ($db, $userid, $generation, $typed, $now, $spouse, $with, &$why): bool {
+    $work = function () use ($db, $userid, $generation, $typed, $now, $spouse, $with, &$why): bool {
         players_lock($userid, ...($with > 0 ? [$with] : []));
+        if ((int)$db->value('SELECT `spouse` FROM `v3_spouses` WHERE `userid` = ? FOR UPDATE', [$userid], 0) !== $with) {
+            $why = 'Something has changed at home since you came in. Try again in a moment.';
+            return false;                      // whoever they are married to now is not the one who was locked
+        }
         family_forget($userid);
         $db->value('SELECT `userid` FROM `v4_families` WHERE `userid` = ? FOR UPDATE', [$userid]);
         $f = family_of($userid);
@@ -411,6 +419,9 @@ function family_retire(int $userid, int $generation, string $typed, ?int $now = 
         $p = $f['papers'];
         if (!in_array($p['trait'], family_open_traits($f['traits']), true)) {
             return $say('The family has that already. Tear the papers up and start again.');
+        }
+        if ($p['name'] !== '' && preg_match(MCC_NAME_RULE, $p['name']) !== 1) {         // papers drawn up before the rule was this strict
+            return $say('The heir\'s name will not do. Tear the papers up and choose another.');
         }
         if ($p['name'] !== '' && (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `username` = ? AND `userid` != ?', [$p['name'], $userid]) > 0) {
             return $say('Somebody else took the heir\'s name while the papers lay there. Tear them up and choose another.');
@@ -442,6 +453,8 @@ function family_retire(int $userid, int $generation, string $typed, ?int $now = 
             'purse' => $purse, 'keep' => $keep, 'trust' => $f['trust'], 'trust_level' => $f['trust_level'], 'wish' => [$f['wish'], $f['wish_from'], $f['wish_done']], 'start' => $f['start'], 'born' => $f['born'],
             'skills' => $db->all('SELECT `skill`, `ranks` FROM `v4_skills` WHERE `userid` = ?', [$userid]), 'courses' => array_column($db->all('SELECT `courseid` FROM `coursesdone` WHERE `userid` = ?', [$userid]), 'courseid'),
             'papers' => array_values(school_papers($userid)), 'career' => $db->row('SELECT `job`, `post`, `trade`, `perk`, `left_trade`, `left_perk`, `standing`, `here`, `seen`, `asked`, `shift`, `way` FROM `v4_career` WHERE `userid` = ?', [$userid])];
+        // put back once and retired again: the heir's pocket money was left with them the first time
+        $paid = $db->value('SELECT 1 FROM `v4_family_elders` WHERE `userid` = ? AND `generation` = ? AND `undone` > 0 LIMIT 1', [$userid, $generation]) !== null;
         $db->insert('v4_family_elders', ['userid' => $userid, 'generation' => $generation, 'name' => substr(html_entity_decode((string)$me['username'], ENT_QUOTES, 'ISO-8859-1'), 0, 64), 'level' => (int)$me['level'], 'born' => $f['born'], 'retired' => $now,
             'place' => $p['place'], 'trait' => $p['trait'], 'spouse' => substr((string)($spouse['username'] ?? ''), 0, 64), 'words' => (string)hex2bin($p['words']), 'facts' => json_encode($facts, JSON_INVALID_UTF8_SUBSTITUTE), 'face' => family_face($userid), 'before' => json_encode($before)]);
         $db->insert('v4_family_traits', ['userid' => $userid, 'trait' => $p['trait'], 'generation' => $generation]);
@@ -465,24 +478,26 @@ function family_retire(int $userid, int $generation, string $typed, ?int $now = 
             foreach (MCC_FAMILY_STARTS[$s]['stats'] as $k => $n) {
                 $stats[$k] += $n;
             }
-            $cash += MCC_FAMILY_STARTS[$s]['money'];
-            $gems += MCC_FAMILY_STARTS[$s]['crystals'];
+            $cash += $paid ? 0 : MCC_FAMILY_STARTS[$s]['money'];
+            $gems += $paid ? 0 : MCC_FAMILY_STARTS[$s]['crystals'];
         }
         job_quit($userid);                                               // left like any other job: the trade lends the heir half, and there is a line in the record
         $db->exec('UPDATE `users` SET `username` = ?, `level` = 1, `exp` = 0, `energy` = 12, `maxenergy` = 12, `brave` = 5, `maxbrave` = 5, `hp` = 100, `maxhp` = 100, `will` = `maxwill`, `crimexp` = 0,
                    `job` = 0, `jobrank` = 0, `course` = 0, `cdays` = 0, `location` = 1 WHERE `userid` = ?', [$p['name'] !== '' ? $p['name'] : $me['username'], $userid]);
+        name_was($userid, (string)$me['username']);
         $db->exec('UPDATE `userstats` SET `strength` = ?, `agility` = ?, `guard` = ?, `labour` = ?, `IQ` = ? WHERE `userid` = ?', [...array_values($stats), $userid]);
         $db->exec('DELETE FROM `v4_skills` WHERE `userid` = ?', [$userid]);
         $db->exec('DELETE FROM `coursesdone` WHERE `userid` = ?', [$userid]);
         $db->exec('DELETE FROM `v4_school_papers` WHERE `userid` = ?', [$userid]);
         school_count($userid);
-        trade_money($userid, $cash, 'pocket money for the heir');
+        $cash > 0 && trade_money($userid, $cash, 'pocket money for the heir');
         $gems > 0 && wallet_give($userid, 'crystals', $gems);
         [$stat] = MCC_FAMILY_WISHES[$p['wish']];
         $db->exec("UPDATE `v4_families` SET `generation` = `generation` + 1, `born` = ?, `start` = ?, `trust` = `trust` + ?, `trust_level` = 0, `papers` = NULL, `signed` = 0, `letter_next` = ?, `favour_week` = '', `favours` = 0,
                    `wish` = ?, `wish_from` = ?, `wish_done` = 0 WHERE `userid` = ? AND `generation` = ?", [$now, implode(',', $p['start']), $keep, $now, $p['wish'], $counts[$stat], $userid, $generation]);
         return true;
-    }));
+    };
+    $done = names_locked(fn (): bool => $db->attempt($work));
     family_forget($userid);
     unset($GLOBALS['mcc_skill_cache'][$userid], $GLOBALS['mcc_beside'][$userid]);
     if ($done !== true) {
@@ -536,11 +551,13 @@ function family_undo(int $elder, ?int $now = null): ?string
             return false;
         }
         $b = json_decode((string)$el['before'], true);
-        $u = $b['user'] + ['username' => (string)hex2bin($b['name'])];
+        $u = $b['user'] + ['username' => preg_replace('/[\x00-\x1F\x7F]/', ' ', (string)hex2bin($b['name']))];
         job_quit($id);                                                   // whatever the heir did for a living
-        $name = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `username` = ? AND `userid` != ?', [$u['username'], $id]) === 0 ? $u['username'] : $db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$id]);
+        $heir = (string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$id], '');
+        $name = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `username` = ? AND `userid` != ?', [$u['username'], $id]) === 0 ? $u['username'] : $heir;
         $db->exec('UPDATE `users` SET `username` = ?, `level` = ?, `exp` = ?, `energy` = ?, `maxenergy` = ?, `brave` = ?, `maxbrave` = ?, `hp` = ?, `maxhp` = ?, `crimexp` = ?, `job` = ?, `jobrank` = ?, `course` = ?, `cdays` = ? WHERE `userid` = ?',
             [$name, $u['level'], $u['exp'], $u['maxenergy'], $u['maxenergy'], $u['maxbrave'], $u['maxbrave'], $u['maxhp'], $u['maxhp'], $u['crimexp'], $u['job'], $u['jobrank'], $u['course'], $u['cdays'], $id]);
+        name_was($id, $heir);
         $db->exec('UPDATE `userstats` SET `strength` = ?, `agility` = ?, `guard` = ?, `labour` = ?, `IQ` = ? WHERE `userid` = ?', [...array_values($b['stats']), $id]);
         $db->exec('DELETE FROM `v4_skills` WHERE `userid` = ?', [$id]);
         foreach ($b['skills'] as $s) {

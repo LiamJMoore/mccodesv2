@@ -57,18 +57,19 @@ foreach ($best as $b) {
     array_push($fighters, ...array_keys($b['us'] + $b['them']));
 }
 // in one question: this page of members, the names of who else is fighting its wars, when the reader last walked out of it, promises kept and broken, and what residents in it think of the reader
-$rows = ['member' => [], 'fighter' => [], 'left' => [], 'word' => [], 'likes' => []];
-$cols = '`userid`, `username`, `level`, `daysingang`, `laston`, `hospital`, `jail`';
-foreach ($db->all("(SELECT 'member' AS `what`, {$cols} FROM `users` WHERE `gang` = ? ORDER BY `userid` = ? DESC, `userid` = ? DESC, `daysingang` DESC, `level` DESC, `userid` LIMIT " . GANG_MEMBERS_PAGE . ' OFFSET ' . ($page - 1) * GANG_MEMBERS_PAGE . ")
+$rows = ['member' => [], 'fighter' => [], 'left' => [], 'word' => [], 'likes' => [], 'follow' => []];
+$cols = '`userid`, `username`, `level`, `daysingang`, `laston`, `hospital`, `jail`, `user_level`';
+foreach ($db->all("(SELECT 'member' AS `what`, {$cols} FROM `users` WHERE `gang` = ? ORDER BY `userid` = ? DESC, `userid` = ? DESC, " . real_first_sql('users') . ", `daysingang` DESC, `level` DESC, `userid` LIMIT " . GANG_MEMBERS_PAGE . ' OFFSET ' . ($page - 1) * GANG_MEMBERS_PAGE . ")
     UNION ALL (SELECT 'fighter', {$cols} FROM `users` WHERE `userid` IN (" . implode(', ', $fighters) . "))
-    UNION ALL (SELECT 'left', `userid`, '', 0, 0, `at`, 0, 0 FROM `v4_gang_left` WHERE `userid` = ? AND `gang` = ?)
-    UNION ALL (SELECT 'word', COALESCE(SUM(`kept` = 1), 0), '', COALESCE(SUM(`kept` = 0), 0), 0, 0, 0, 0 FROM `v4_pact_book` WHERE `gang` = ?)
-    UNION ALL (SELECT 'likes', COALESCE(SUM(`b`.`standing`), 0), '', 0, 0, 0, 0, 0 FROM `v4_resident_bonds` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`resident` WHERE `b`.`userid` = ? AND `u`.`gang` = ?)", [$id, $g['gangPRESIDENT'], $g['gangVICEPRES'], $userid, $id, $id, $userid, $id]) as $r) {
+    UNION ALL (SELECT 'left', `userid`, '', 0, 0, `at`, 0, 0, 0 FROM `v4_gang_left` WHERE `userid` = ? AND `gang` = ?)
+    UNION ALL (SELECT 'follow', 1, '', 0, 0, 0, 0, 0, 0 FROM `v4_follow` WHERE `userid` = ? AND `kind` = 'g' AND `target` = ?)
+    UNION ALL (SELECT 'word', COALESCE(SUM(`kept` = 1), 0), '', COALESCE(SUM(`kept` = 0), 0), 0, 0, 0, 0, 0 FROM `v4_pact_book` WHERE `gang` = ?)
+    UNION ALL (SELECT 'likes', COALESCE(SUM(`b`.`standing`), 0), '', 0, 0, 0, 0, 0, 0 FROM `v4_resident_bonds` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`resident` WHERE `b`.`userid` = ? AND `u`.`gang` = ?)", [$id, $g['gangPRESIDENT'], $g['gangVICEPRES'], $userid, $id, $userid, $id, $id, $userid, $id]) as $r) {
     $rows[$r['what']][] = $r;
 }
 $members = $rows['member'];
-usort($members, fn (array $a, array $b): int => [(int)$b['userid'] === (int)$g['gangPRESIDENT'], (int)$b['userid'] === (int)$g['gangVICEPRES'], (int)$b['daysingang'], (int)$b['level'], (int)$a['userid']]
-    <=> [(int)$a['userid'] === (int)$g['gangPRESIDENT'], (int)$a['userid'] === (int)$g['gangVICEPRES'], (int)$a['daysingang'], (int)$a['level'], (int)$b['userid']]);        // a UNION does not promise to keep the order
+usort($members, fn (array $a, array $b): int => [(int)$b['userid'] === (int)$g['gangPRESIDENT'], (int)$b['userid'] === (int)$g['gangVICEPRES'], real_person($b), (int)$b['daysingang'], (int)$b['level'], (int)$a['userid']]
+    <=> [(int)$a['userid'] === (int)$g['gangPRESIDENT'], (int)$a['userid'] === (int)$g['gangVICEPRES'], real_person($a), (int)$a['daysingang'], (int)$a['level'], (int)$b['userid']]);        // a UNION does not promise to keep the order
 $g['grade'] = gang_grade_turn($id, [(int)$g['gangRESPECT'], (int)$g['won'], (int)$g['grade']]);
 $rank = gang_grade_words((int)$g['grade'], (int)$g['gangRESPECT'], (int)$g['won']);
 $open = $free && crew_door($g) === 'open';
@@ -78,7 +79,7 @@ $me = ['userid' => $userid, 'level' => (int)$ir['level'], 'gang' => $mine, 'powe
 people_prime([(int)$g['gangPRESIDENT'], ...array_column($members, 'userid'), ...array_filter($fighters)]);
 $about = text_from_html($g['gangDESC']);
 $door = crew_door($g);
-$ask = $free && $door !== 'shut' && !isset($me['apps'][$id]) && !isset($me['bids'][$id]) && $me['level'] >= (int)$g['level'];
+$ask = $free && $door !== 'shut' && !isset($me['apps'][$id]) && !isset($me['bids'][$id]) && $me['level'] >= crew_least($g);
 $foot = crew_action($g, $me, '', true);
 if ($mine === $id) {
     $foot .= "<a class='btn ghost' href='chat.php?room=gang'>Gang chat</a>";
@@ -88,6 +89,7 @@ if ($mine === $id) {
     $foot = "<p>They are not taking anybody.</p><a class='btn ghost' href='gangcentral.php?taking=1'>Who is</a>";
 }
 echo "<p class='gang-back'><a href='gangcentral.php'>Every gang</a></p>{$said}" . gang_banner($g, '<p>' . gang_grade_show((int)$g['grade']) . " <span class='quiet'>{$rank['says']}." . ((int)$g['grade_best'] > (int)$g['grade'] ? ' They have been called ' . MCC_GANG_GRADES[(int)$g['grade_best']][0] . '.' : '') . "</span></p>") . "<div class='gang'><div class='gang-side'>" . crew_defs() . crew_front($g, crew_known([$g])[$id], $foot, '', true);
+echo $mine === $id && !$rows['follow'] ? '' : follow_button('g', $id, $rows['follow'] !== [], $rows['follow'] ? 'Stop following them' : 'Follow this gang');
 if ($ask) {
     // some of the residents' gangs want to know somebody first. Better heard here than from a no three days before they can ask again
     $short = $g['charter'] !== null && (int)($rows['likes'][0]['userid'] ?? 0) < (int)(resident_charter($g['charter'])[5] ?? 0);
@@ -100,10 +102,11 @@ if ((string)$g['motto'] !== '' && $mine !== $id) {
     echo "<div class='gang-report' id='motto'>" . talk_form("gangs.php?action=motto&ID={$id}", "<button class='ghost'>Report the motto</button>") . ($staff ? talk_form("gangs.php?action=unmotto&ID={$id}", "<button class='danger'>Take the motto down</button>") : '') . '</div>';
 }
 echo '</div><div>' . face_wars($g, $wars, $best, array_column($rows['fighter'], 'username', 'userid')) . face_roll(...gang_roll_seen($id)) . "<section class='gang-about'><h4>What they say</h4><div class='gang-desc'>" . ($about !== '' ? nl2br(text_show($about)) : "<span class='quiet'>They have not said what they stand for.</span>") . '</div>';
-echo pact_record_line($id, ['kept' => (int)$rows['word'][0]['userid'], 'broken' => (int)$rows['word'][0]['level']]) . '</section>' . face_old_wars(gang_old_wars($id, 5)) . "<section><h4 id='members'>Members</h4>" . ($members ? "<ul class='people'>" : "<p class='quiet'>Nobody is left in it.</p>");
+echo pact_record_line($id, ['kept' => (int)$rows['word'][0]['userid'], 'broken' => (int)$rows['word'][0]['level']]) . '</section>' . face_old_wars(gang_old_wars($id, 5)) . "<section><h4 id='members'>Members</h4>" . ($g['charter'] !== null && $count > 0 ? "<p class='quiet'>{$count} of them, " . ((int)$g['players'] === 0 ? 'and no player yet' : ((int)$g['players'] === 1 ? 'one a player' : "{$g['players']} of them players")) . '.</p>' : '') . ($members ? "<ul class='people'>" : "<p class='quiet'>Nobody is left in it.</p>");
+$apart = real_apart("<ul class='people'>");
 foreach ($members as $r) {
     $role = (int)$r['userid'] === (int)$g['gangPRESIDENT'] ? "<span class='tag gold'>President</span> " : ((int)$r['userid'] === (int)$g['gangVICEPRES'] ? "<span class='tag gold'>Vice-president</span> " : '');
-    echo people_row($r, "{$role}Level {$r['level']}, " . number_format((int)$r['daysingang']) . ((int)$r['daysingang'] === 1 ? ' day' : ' days') . ' in', people_state($r), '', (int)$r['userid'] === $userid);
+    echo $apart($r) . people_row($r, "{$role}Level {$r['level']}, " . number_format((int)$r['daysingang']) . ((int)$r['daysingang'] === 1 ? ' day' : ' days') . ' in', people_state($r), '', (int)$r['userid'] === $userid);
 }
 echo ($members ? '</ul>' : '') . talk_pager($page, $pages, fn (int $n): string => "gangs.php?action=userlist&ID={$id}&p={$n}") . '</section></div></div>';
 $h->endpage();

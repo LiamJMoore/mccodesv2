@@ -14,6 +14,16 @@
         });
     });
     document.addEventListener('mcc:swap', function (e) { if (/auction\.php/.test(e.detail.url || '')) { history.replaceState(null, '', e.detail.url); } });
+    // the starting price is what a shop pays for what is chosen, until the player types one. It is set as the field's own value, so it does not count as typing
+    function price() {
+        var f = document.querySelector('.sell-form'), g = f && f.querySelector('[name=inv]:checked');
+        if (!g) { return; }
+        var sum = Math.min(2000000000, Number(g.getAttribute('data-shop') || 0) * Number(f.elements.qty.value.replace(/[^\d]/g, '') || 1));
+        f.elements.start.defaultValue = sum > 0 ? sum : '';
+    }
+    document.addEventListener('input', function (e) { if (e.target.closest && e.target.closest('.sell-form') && e.target.name !== 'start') { price(); } });
+    document.addEventListener('mcc:swap', price);
+    price();
     function typing() {
         return Array.from(document.querySelectorAll('.page input[type=text]')).some(function (i) { return i === document.activeElement || i.value !== i.defaultValue; });
     }

@@ -26,6 +26,25 @@ the last v2 code is gone. `ENGINE_V3.md` still describes the core (money, input,
 | A script for one page | `js/page/<page>.js`: linked by itself |
 | A script for every page | `js/shell/<name>.js` |
 | Tests | `tests/v4/<name>.py`: found by `python3 tests/run.py` |
+| A script for the command line | `tests/` or `tools/`, with `if (PHP_SAPI !== 'cli') { exit(...); }` before anything else |
+| A folder visitors do not open | An `.htaccess` in it that says so, as `engine/` has. Never one in the game's own folder: that file is the host's |
+
+## Putting a new version on a running site
+
+`tools/deploy.sh` lays the new files ready beside the site, shuts the gate (`engine/Gate.php`), moves in what differs, brings the
+database up to date (`tools/upgrade.php`) and opens the gate again. If any of it fails the old files come back. What to know when adding to the game:
+
+- Every way in begins with `engine/boot.php`, which asks at the gate first. A root file that does without it has to ask by itself,
+  as `sent.php` does, or it may meet half a version.
+- A schema step is a list of statements, and the game remembers after which of them it was cut off (`engine/Schema.php`). A statement
+  that changes rows is kept together with that mark. One that changes a table commits by itself, so it may be run a second time:
+  write `CREATE TABLE IF NOT EXISTS`. An index or a column that is there already is no fault.
+- Old files must be able to run on the new database: they come back when a version fails, and the database does not. Add; do not rename or drop.
+- A big table is changed while the gate is shut. Keep it to what a slow host does in a minute.
+- What the database is asked in an hour is counted (`engine/Questions.php`) and shown on the health page beside what the host allows
+  (`max_questions`). A root file that asks the database without the engine calls `questions_note()` before it ends, as `live.php` does.
+- A job of the new day (`crons/classes/CronOneDay.php`) that goes through all players uses `updateInBatches()`, or keeps its own place
+  with `upTo()`: what a time limit cuts off goes on with the next run (`v4_cron_left`).
 
 ## The shell
 
@@ -40,7 +59,7 @@ Links put the next page in place of the last (`js/shell/go.js`); without JavaScr
   file in `engine/mods/`. It is announced on the page, and on the phone of anybody who asked (`Push.php`).
 - A page whose GET changes nothing may be added to `SWIFT_AHEAD` (`engine/mods/Swift.php`), to be fetched a moment early.
 - Something to do from the Go to box: push `{ say, page, form }` to `MCC.doings` (`js/shell/palette.js`).
-- `tests/v4/swift.py` holds the size budgets. What runs by itself runs from `clock.php`, once a minute from a crontab, or from page loads: `engine/mods/Clock.php` has the list, and a new clock on the skyline (`mcc_scene_notes`) has to be added to it by name.
+- `tests/v4/swift.py` holds the size budgets. What runs by itself runs from `clock.php`, once a minute from a crontab, or from page loads: `engine/mods/Clock.php` has the list (where a crontab runs, pages and open tabs leave it the first twenty seconds: `clock_grace()`), and a new clock on the skyline (`mcc_scene_notes`) has to be added to it by name.
 
 ## The look
 
@@ -59,10 +78,16 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 | System | Page | Rules | Worth knowing |
 |---|---|---|---|
 | Residents | `residents.php`, `staff_residents.php` | `Residents.php`, `ResidentLife.php`, `ResidentCrime.php`, `ResidentGear.php`, `ResidentCare.php`, `ResidentWork.php` | Computer players, always labelled. They arrive some forty a minute while the timer keeps up, until the city has its number, and can be paused |
+| Players first | every list of people | `RealFirst.php`, `ResidentMatch.php`, `FirstFaces.php` | A list of people puts players before residents and marks them: `real_first_sql()` for the order, `folk_tabs()` and `folk_asked()` for the choice of whom to see, `people_row()` for a line. Whatever puts a player forward by name leaves out who should not be: `real_shown_sql()`. Residents answer a player's bid once, at what a shop pays and never above it (`resident_auction()`), and leave what a player has just put up for sale alone for twelve hours when another player has been about (`MCC_RESIDENT_PICK`, `ResidentTrade.php`) |
+| Residents' lives, and the great houses | `viewuser.php`, `dynasties.php` | `ResidentLives.php`, `ResidentHouses.php`, `ResidentHousesView.php` | Residents walk out with one another, marry, part, pick who comes after them, retire and leave them the gang or the company; now and then one who runs a gang goes from the chair to a cell. What happened to them is written down as it happens (`life_note()`), and told on their profile. Families put a name over a door: at most 40 houses of 5 to 16 people, joined by weddings and split by feuds, with a tree on the wall. Houses back their own when a city votes, when a gang does, and in which gang they join: `great_backs($resident, $people)` says what one makes of others. Players are in none of it. `php tools/dev/lives.php --days=30` plays a month |
 | City Hall | `cityhall.php` | `CityHall.php`, `HallCampaign.php`, `ResidentHall.php`, `HallTable.php`, `engine/hall/` | A Don for each city each week. All the residents of a city count one player's vote between them. `hall_count()` is the count, `hall_government()` the coalition of the Dons |
-| Residents' companies | `firms.php` | `ResidentFirms.php` | Residents with drive put money by, open companies by the players' rules, buy each other out and go bankrupt. They take no trade from players. `resident_firms_top()` and `resident_richest()` say who has what; `tools/dev/resident_days.py` plays sixty days of it on a copy |
+| Residents' companies | `firms.php` | `ResidentFirms.php`, `ResidentHands.php` | Residents with drive put money by, open companies by the players' rules, buy each other out and go bankrupt. They take no trade from players. Beyond the posts they keep a payroll of ordinary residents (`v4_resident_hands`), paid out of the till at the end of each day into what those have put by, where no player can reach it. `resident_firms_top()` and `resident_richest()` say who has what; `tools/dev/resident_days.py` plays sixty days of it on a copy |
+| The Kingmakers | `kingmaker.php`, a panel on `viewuser.php` | `Kingmaker.php`, `KingmakerView.php` | Players stand behind residents, speak for or against them twice a day, are owed favours, and betray or are betrayed. Moves residents' clout (`ResidentSway.php`), which counts in a gang's votes and succession, in who opens the hall of an old gang, at City Hall, and in how often somebody looks round for a company |
 | Power among them | `power.php` | `ResidentSway.php`, `ResidentPower.php`, `PowerView.php` | Who leads the government, the gangs and the companies, and the record of what changed hands. It only reads. `tools/dev/society.php --days=30` lets a development game live a month and says who came out on top |
-| While you were out | `loggedin.php`, `back.php`, `wire.php?since=` | `CityDigest.php`, `ResidentTies.php` | What players did, then residents, for somebody away three hours or more. Residents have feuds, and old hands retire |
+| While you were out | `loggedin.php`, `back.php`, `wire.php?since=` | `CityDigest.php`, `ResidentTies.php` | Who is new, by name, what players did, the city, then a few residents, for somebody away three hours or more. The bell and home_events() put players first in the same way (event_rank(), `Notify.php`), and residents' purchases in one line. Residents have feuds, and old hands retire |
+| Follow the Money | `follow.php` | `BigMoney*.php` | Residents' gangs, companies and the Hall pull at each other: envelopes, robberies, contracts, crackdowns, booms and slumps. One house step (`big_step()`), a line in `v4_big_flows` for whatever moves. When gangs merge or split the round goes with them (`big_gang_into()`, `big_gang_split()`). Only residents can lose by it. After `tools/dev/society.php`, `tools/dev/big_money.php` says what it came to |
+| The strings | `staff_strings.php`, a choice on `cityhall.php` | `Strings*.php`, `engine/strings/` | What an administrator can set going among the residents: a flood, a sickness, a war, a gang without its head, a government without a majority. `string_pull()` and `string_stop()` do it, `string_step()` (a house step) carries it on, and `StringsView.php` has everything a page shows. A string is an event and never an outcome, it ends by itself, and nothing with a player in it can be chosen: `string_bar()` asks for the form and again under the locks. `string_gate_player()` is for a player who is Don while a city is under water. `v4_string_eco` has who had the money, hour by hour |
+| Old Man Harrow | `staff_harrow.php` | `Harrow*.php`, `engine/harrow/` | Nobody has ever seen him, and all residents with anything pay him a share (`harrow_rate()`). An administrator has his chair. What comes in goes into one number in `v4_harrow`, which is in nobody's wallet and never reaches a player. Players never pay: he takes from what a resident spends on living, from savings, from what an owner draws and from a gang's kitty, and leaves alone any company or gang with a player in it. Money a gang needs to ask nobody for dues (`resident_gang_ample()`) stays where it is, because dues come out of the pockets players are paid from, and an owner who was away for longer than two days is billed for one. He tells resident Dons what to do and they may say no (`HarrowOrders.php`). For players everything stays as the Don had chosen it: `own_policy` and `own` in `hall_state()`, also after a scandal, and `big_told()` and `big_told_police()` say when the odds, covers, contracts and moods that touch a player have to go by that. He cannot send police or a scandal while a player has a side in a robbery there. He also spends on gangs, shops and people on the way up (`HarrowVault.php`), and if he asks too much they hide money, plot, and stop paying (`HarrowPlots.php`). To come down while they plot is a promise, whichever button he does it with. The city hears rumours (`HarrowTales.php`) and never who he is, unless he says so himself, once (`harrow_reveal()`). From then on the paper and Earwig have other lines for him (`harrowafter`). Nobody else can take the name (`staff_name_harrow()`), and his lines in the staff log are for administrators (`staff_log_sees()`). `HarrowView.php` draws the room and only reads. `php tools/dev/harrow.php` says what it has come to |
 | People | `souls.php` | `Souls*.php`, `engine/souls/` | Characters with a day of their own, who remember. `souls_day()` moves them on |
 | Families | `family.php` | `Family.php` | A character retires at 80; the heir keeps part |
 | Masters | `mastery.php` | `Mastery.php` | For players past level 100 |
@@ -105,6 +130,7 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 | Crimes as scenes | `criminal.php` | `CrimeScene.php` | Each kind has its place; "Why" shows what makes the chance |
 | The bag | `inventory.php`, `iteminfo.php` | `Kit.php`, `KitArt.php` | A starred thing cannot be sold, sent, listed, pawned or thrown away: ask `kit_starred()` |
 | The daily paper | `newspaper.php` | `Courier*.php`, `SmallAds.php`, `engine/courier/` | Teach it a new Wire line in `MCC_COURIER_KNOWS` |
+| The AI writer | `newspaper.php?see=desk` | `Writer.php`, `CourierWriter.php` | Off until an administrator turns it on. `writer_ask()` is the one door to Claude: a monthly limit, words only, and the caller checks them. The key is `anthropic_key` in `config.php` |
 | The books | `books.php` | `Worth.php`, `WorthView.php` | One line a day per active player; `worth_of()` is the only net worth sum |
 | Finding people | `search.php`, `targets.php`, `notebook.php` | `Seek.php`, `Notebook.php`, `Contacts.php` | `seek_unseen()` says whose city must not be named |
 | Gangs with room | `gangcentral.php` | | A gang pins a card to its door; players apply, walk in or put their name up |
@@ -137,6 +163,7 @@ Each has its rules in `engine/mods/`, a page or two, its tables in `engine/schem
 | The showroom | `showroom.php` | `Showroom*.php`, `ModernCars.php` | New cars, finance, plates, the Sunday meet. `motors_new()` puts a car in somebody's garage |
 | Nature | `nature.php` | `Nature*.php` | What kind of person a character is, out of what they did. Nothing may ask it for a number |
 | Earwig | `feed.php` | `Feed*.php`, `engine/feed/` | The feed. The city's posts are written beforehand and chosen by what truly happened |
+| Up and Down, and following | `stories.php` | `Tales.php`, `TaleDesk.php`, `TalesView.php`, `Follow.php`, `engine/power/` | Who rose and who fell, told from the books and never made up. The clock writes a few a day; the paper, Earwig, the digest and the machine read them from `tale_list()`. No sentence comes round twice in a week. `follow_button()` goes on any page. From `power_note()` these words have sentences of their own when the tables bear them out: `coup`, `founded`, `takeover`, `bought`, `broke`, `bankrupt`, `closed`; `elected` and `recall` are told from the Hall's terms instead, and every other word with the line as it was written, from weight 2 up. So the line has to be true by itself, a coup that failed goes under another word, and a third resident in a line has `(resident)` after the name. Where `other` is a gang and not a person, the word belongs in `MCC_TALE_GANGS`. At most 14 stories a day, two of a kind; four players rung a step, once in six hours each, who can turn it off |
 | The Big Blackout | `blackout.php` | `Blackout*.php` | Called, moved or stopped from the switchboard; off when the setting `engine_happening` is off |
 
 A few percent here and there add up: when a system pays money, compare it with a day's income in

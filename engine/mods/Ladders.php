@@ -119,9 +119,10 @@ function ladder_band_name(int $band): string
 }
 
 /** A counter moved: the week's ladder. */
-function ladder_progress(int $userid, string $stat, int $added, int $total): void
+function ladder_progress(int $userid, string $stat, int $added, int $total, ?int $counts = null): void
 {
     global $db, $ir;
+    $added = $counts ?? $added;
     if (!isset(MCC_LADDER_POINTS[$stat]) || $added <= 0) {
         return;
     }

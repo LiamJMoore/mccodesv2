@@ -96,9 +96,8 @@ check($one("SELECT COUNT(*) FROM `v4_wire` WHERE `text` LIKE '%(residents)%'") =
 foreach ($ids as $id) {
     $f = firm_get($id);
     $free = resident_firm_free($f['kind'], 1, []);
-    $held = array_count_values($people($id));
     foreach (firm_places($f['kind'], 1) as $post => $n) {
-        $full = ($full ?? 0) + ($n - ($held[$post] ?? 0) < 1 || $free[$post] < 1 ? 1 : 0);
+        $full = ($full ?? 0) + ($free[$post] < 1 ? 1 : 0);               // residents may hold every place: they give it up when somebody asks, further down
     }
 }
 
@@ -217,7 +216,7 @@ check(is_array($r) && !isset($people($c)[3]) && str_contains($said(3), 'shares y
 $db->exec("UPDATE `users` SET `lastip` = '10.0.3.1' WHERE `userid` = 3");
 $ask(3, $g, 'mechanic');
 $step();
-check(count($people($g)) === 2, 'a stranger is taken on', $said(3));
+check(($people($g)[3] ?? '') === 'mechanic' && isset($people($g)[2]), 'a stranger is taken on', $said(3));
 check(str_contains((string)firm_ask(4, $g, 'desk', 0), 'as many as they take'), 'two is as many as they take');
 check(firm_get($g)['hiring'] === '', 'and the card is out of the window');
 check(resident_firm_places('garage')['garage'][$g]['free'] === 0, 'with no place shown as free');
@@ -235,6 +234,7 @@ check(!isset($people($g)[3]) && str_contains($said(3), 'two days') && firm_get($
 $press = array_keys(MCC_FIRMS['press']['posts']);
 $free = array_map('intval', array_column($db->all('SELECT `r`.`userid` FROM `v4_residents` AS `r` WHERE `r`.`state` = 1 AND NOT EXISTS (SELECT 1 FROM `v4_firms` AS `f` WHERE `f`.`owner` = `r`.`userid`) LIMIT 2'), 'userid'));
 foreach ($free as $id) {
+    $db->exec('DELETE FROM `v4_firm_staff` WHERE `userid` = ?', [$id]);  // whatever they did before
     $db->run('INSERT INTO `v4_firm_staff` (`userid`, `firm`, `post`, `wage`, `since`) VALUES (?, ?, ?, 100, ?)', [$id, $c, $press[0], time()]);
 }
 check(resident_firm_places('press')['press'][$c]['posts'][$press[0]] === 2, 'places residents hold are places a player can have');
@@ -242,7 +242,7 @@ $db->exec('UPDATE `users` SET `laston` = ? WHERE `userid` = 4', [time()]);
 $ask(4, $c, $press[0]);
 $step();
 $now = $people($c);
-check(($now[4] ?? '') === $press[0] && count($now) <= 2, 'one of them goes when a player asks', $now);
+check(($now[4] ?? '') === $press[0] && count(array_intersect($free, array_keys($now, $press[0], true))) <= 1, 'one of them goes when a player asks', $now);
 check(count(array_filter($now, fn (string $p): bool => $p === $press[0])) <= firm_places('press', 1)[$press[0]], 'and nobody is squeezed in');
 for ($i = 0; $i < 30; $i++) {
     $db->transaction(function () use ($c): void {
@@ -252,7 +252,54 @@ for ($i = 0; $i < 30; $i++) {
     });
 }
 $held = array_count_values($people($c));
-check(!array_filter(firm_places('press', 1), fn (int $n, string $p): bool => $n - ($held[$p] ?? 0) < 1, ARRAY_FILTER_USE_BOTH), 'however long it goes on, every post has a place for a player', $held);
+check($held == firm_places('press', 1), 'however long it goes on, every place is filled and none twice', $held);
+// and with residents in every chair, a player who asks for any post has it with the answer. This is the promise that used to be kept by leaving a chair empty
+foreach ($press as $post) {
+    $db->exec('DELETE FROM `v4_firm_staff` WHERE `userid` = 4');
+    $db->transaction(function () use ($c): void {
+        $f = firm_get($c, true);
+        resident_firm_crew($f);
+        firm_save($f);
+    });
+    $packed = array_count_values($people($c)) == firm_places('press', 1);
+    $shown = resident_firm_places('press')['press'][$c]['posts'][$post];
+    $db->exec('UPDATE `users` SET `laston` = ? WHERE `userid` = 4', [time()]);
+    $ask(4, $c, $post);
+    $step();
+    $now = $people($c);
+    check($packed && $shown >= 1 && ($now[4] ?? '') === $post && array_count_values($now) == firm_places('press', 1), "full of residents, and a player who asks to be {$post} gets it with the answer", [$packed, $shown, $now, $said(4)]);
+}
+
+// nor do residents' wages stand in the way: with a till that could never carry all of them and one more, whoever it can carry alone gets any post, full or free
+foreach ([true, false] as $packed) {
+    foreach ($press as $post) {
+        $db->exec('DELETE FROM `v4_firm_staff` WHERE `userid` = 4');
+        $db->exec('UPDATE `v4_firms` SET `till` = 10000000 WHERE `id` = ?', [$c]);
+        $db->transaction(function () use ($c): void {
+            $f = firm_get($c, true);
+            resident_firm_crew($f);
+            firm_save($f);
+        });
+        $packed || $db->exec('DELETE FROM `v4_firm_staff` WHERE `firm` = ? AND `post` = ?', [$c, $post]);
+        $db->exec('UPDATE `v4_firm_staff` SET `since` = ? WHERE `firm` = ?', [time(), $c]);
+        $cheap = min(array_column(MCC_FIRMS['press']['posts'], 4));
+        $pay = max($cheap, resident_post_wage('press', $post, (int)$user(4)['level']));
+        $db->exec('UPDATE `v4_firms` SET `till` = ? WHERE `id` = ?', [3 * $pay + 200, $c]);
+        $bill = firm_reserve($c);
+        $db->transaction(function () use ($c): void {
+            $f = firm_get($c, true);
+            resident_firm_card($f);
+            firm_save($f);
+        });
+        $shown = resident_firm_places('press')['press'][$c]['posts'][$post];
+        $db->exec('UPDATE `users` SET `laston` = ? WHERE `userid` = 4', [time()]);
+        $ask(4, $c, $post);
+        $step();
+        $now = $people($c);
+        check(3 * $bill > 3 * $pay + 200 && $shown >= 1 && ($now[4] ?? '') === $post && 3 * firm_reserve($c) <= firm_get($c)['till'], ($packed ? 'full' : 'one chair empty') . " and little in the till, and a player who asks to be {$post} gets it, while residents the till cannot carry as well go", [$bill, $pay, $shown, $now, firm_get($c)['till'], $said(4)]);
+    }
+}
+$db->exec('UPDATE `v4_firms` SET `till` = 10000000 WHERE `id` = ?', [$c]);
 
 // an empty till promises nothing
 $k = (int)$db->value("SELECT `id` FROM `v4_firms` WHERE `npc` = 1 AND `kind` = 'laundry' LIMIT 1");
@@ -327,8 +374,10 @@ $crowd = function (): float {
 $db->exec("UPDATE `v4_firms` SET `pull` = 300 WHERE `kind` = 'garage'");
 $with = $crowd();
 $db->exec('UPDATE `v4_residents` SET `state` = 2 WHERE `state` = 1 ORDER BY `userid` DESC LIMIT 40');
+resident_here_new();                                                     // put aside by hand, so nobody has said that the number is another
 $without = $crowd();
 $db->exec('UPDATE `v4_residents` SET `state` = 1 WHERE `state` = 2');
+resident_here_new();
 $step();
 check($without < $with && $with < 1 && $one("SELECT COUNT(*) FROM `v4_firms` WHERE `npc` = 1 AND `state` = 'open' AND `st` NOT LIKE '%\"down\":%'") === $open, 'fewer residents leave less for each of their companies, and it is up to the owners what they make of that', [$with, $without]);
 

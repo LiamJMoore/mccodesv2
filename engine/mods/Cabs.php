@@ -433,7 +433,7 @@ function cab_now(array $ride, array $me, array $c, array $k): array
         $ways[$key] = ['label' => $label, 'cost' => $cost, 'under' => $cost > 0 ? money_formatter($cost) . ' on top' : 'and nothing on top', 'odds' => $c['tips'] < MCC_CABS_TIPS ? cab_talks($key, $k) : null];
     }
     return ['title' => cab_districts()[$ride['to']], 'ways' => $ways,
-        'text' => "The cab stops. {$d['first']} pulls the flag down, and looks at you in the mirror. " . ($c['tips'] < MCC_CABS_TIPS ? 'It is the look of somebody who hears things, and is making up their mind.' : 'You have heard everything that there is to hear in a cab today.')];
+        'text' => "The cab stops. {$d['first']} pulls the flag down, and looks at you in the mirror. " . ($c['tips'] < MCC_CABS_TIPS ? 'It is the look of somebody who hears things, and is making up their mind.' : 'You have heard everything that there is to hear in a cab today.') . harrow_cab($d['first'], date('Y-m-d') . "/{$ride['who']}/{$ride['to']}/{$ride['say']}")];
 }
 
 /** [first, second, third] => ['a' => first, 'b' => second, 'c' => third]. */

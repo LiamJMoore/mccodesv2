@@ -106,7 +106,7 @@ function hall_effects_html(array $does): string
 
 /**
  * Every city as it stands now, in one query kept for the request: [city => ['name', 'min_level', 'don' (0 for a caretaker or a character), 'don_name',
- * 'soul' (the character in the office, or ''), 'runs' (whoever it is, by name, or ''), 'policy', 'tax', 'fund', 'works' => [keys running], 'term' => row]]. $fresh reads it again after a change.
+ * 'soul' (the character in the office, or ''), 'runs' (whoever it is, by name, or ''), 'policy', 'own_policy' (the one players go by: a Don who was told to change it changed it for residents, and that is still so for the rest of the week if they are thrown out), 'tax', 'own' (what players pay of it: a Don who was told to ask for more asks residents), 'fund', 'works' => [keys running], 'term' => row]]. $fresh reads it again after a change.
  */
 function hall_state(bool $fresh = false): array
 {
@@ -117,14 +117,15 @@ function hall_state(bool $fresh = false): array
     }
     $kept = [];
     foreach ($db->all('SELECT `c`.`cityid`, `c`.`cityname`, `c`.`cityminlevel`, `t`.`userid`, `t`.`promise`, `t`.`policy`, `t`.`tax`, `t`.`tax_at`, `t`.`votes`, `t`.`turnout`, `t`.`ousted`, `u`.`username`,
-                              `f`.`balance`, `f`.`taxed`, `f`.`gifts`, `f`.`spent`, `f`.`works` AS `built`, `t`.`soul`, `t`.`score`, `t`.`outof`, `t`.`backed`, `t`.`party`, `t`.`stance`, `t`.`stance_at`, `t`.`polled`, `t`.`polls`,
+                              `f`.`balance`, `f`.`taxed`, `f`.`gifts`, `f`.`spent`, `f`.`works` AS `built`, `t`.`soul`, `t`.`score`, `t`.`outof`, `t`.`backed`, `t`.`party`, `t`.`stance`, `t`.`stance_at`, `t`.`polled`, `t`.`polls`, `h`.`own`, `hp`.`own` AS `own_policy`,
                               (SELECT GROUP_CONCAT(`w`.`work`) FROM `v4_hall_works` AS `w` WHERE `w`.`city` = `c`.`cityid` AND `w`.`until` > ?) AS `running`
                        FROM `cities` AS `c` LEFT JOIN `v4_hall_terms` AS `t` ON `t`.`city` = `c`.`cityid` AND `t`.`week` = ? LEFT JOIN `users` AS `u` ON `u`.`userid` = `t`.`userid`
-                       LEFT JOIN `v4_hall_fund` AS `f` ON `f`.`city` = `c`.`cityid` ORDER BY `c`.`cityminlevel`, `c`.`cityid`', [time(), turf_week()]) as $r) {
+                       LEFT JOIN `v4_hall_fund` AS `f` ON `f`.`city` = `c`.`cityid` LEFT JOIN `v4_harrow_tax` AS `h` ON `h`.`city` = `c`.`cityid` AND `h`.`week` = `t`.`week`
+                       LEFT JOIN `v4_harrow_policy` AS `hp` ON `hp`.`city` = `c`.`cityid` AND `hp`.`week` = `t`.`week` ORDER BY `c`.`cityminlevel`, `c`.`cityid`', [time(), turf_week()]) as $r) {
         $sits = (int)$r['userid'] > 0 && (int)$r['ousted'] === 0 && $r['username'] !== null;
         $soul = !$sits && (int)$r['ousted'] === 0 ? hall_folk((string)$r['soul']) : null;
         $kept[(int)$r['cityid']] = ['name' => (string)$r['cityname'], 'min_level' => (int)$r['cityminlevel'], 'don' => $sits ? (int)$r['userid'] : 0, 'don_name' => $sits ? (string)$r['username'] : '',
-            'soul' => $soul['id'] ?? '', 'runs' => $sits ? (string)$r['username'] : ($soul['name'] ?? ''), 'policy' => $sits || $soul ? (string)$r['policy'] : 'steady', 'tax' => $sits ? (int)$r['tax'] : 0, 'fund' => (int)$r['balance'],
+            'soul' => $soul['id'] ?? '', 'runs' => $sits ? (string)$r['username'] : ($soul['name'] ?? ''), 'policy' => $sits || $soul ? (string)$r['policy'] : 'steady', 'own_policy' => $sits || $soul ? (string)($r['own_policy'] ?? $r['policy']) : ((int)$r['ousted'] > 0 ? (string)($r['own_policy'] ?? 'steady') : 'steady'), 'tax' => $sits ? (int)$r['tax'] : 0, 'own' => $sits ? min((int)$r['tax'], (int)($r['own'] ?? $r['tax'])) : 0, 'fund' => (int)$r['balance'],
             'works' => array_values(array_filter(explode(',', (string)$r['running']), fn ($w) => isset(MCC_HALL_WORKS[$w]))), 'term' => $r];
     }
     once('city_names', fn (): array => array_column($kept, 'name') ? array_combine(array_keys($kept), array_column($kept, 'name')) : []);      // city_name() need not ask again
@@ -135,7 +136,8 @@ function hall_state(bool $fresh = false): array
 function hall_whereabouts(int $userid): int
 {
     global $db, $ir;
-    static $asked = 0, $known = [];
+    static $asked = 0;
+    $known = &$GLOBALS['mcc_hall_known'];
     if (isset($ir['userid']) && (int)$ir['userid'] === $userid) {
         return (int)$ir['location'];
     }
@@ -150,12 +152,17 @@ function hall_whereabouts(int $userid): int
     return $known[$userid];
 }
 
+beside('place', '`u`.`location`', '', function (int $id, array $r): void {
+    $GLOBALS['mcc_hall_known'][$id] ??= (int)$r['location'];
+    once("weather_city_{$id}", fn (): int => (int)$r['location']);          // Weather.php asks the same
+});
+
 /** What City Hall adds to one player's $kind: the policy where they stand, the city's cut, and its public works. */
 function hall_bonus(int $userid, string $kind): int
 {
     $by_city = [];
     foreach (hall_state() as $id => $c) {
-        $n = (hall_policy($c['policy'])['does'][$kind] ?? 0) - ($kind === 'crime_pay' ? $c['tax'] : 0);
+        $n = (hall_policy($c['own_policy'])['does'][$kind] ?? 0) - ($kind === 'crime_pay' ? $c['own'] : 0);
         foreach ($c['works'] as $w) {
             $n += MCC_HALL_WORKS[$w]['does'][$kind] ?? 0;
         }
@@ -174,7 +181,7 @@ function hall_progress(int $userid, string $stat, int $added, int $total): void
         return;
     }
     $city = hall_whereabouts($userid);
-    $share = intdiv($added * (hall_state()[$city]['tax'] ?? 0), 100);
+    $share = intdiv($added * (hall_state()[$city]['own'] ?? 0), 100);
     if ($share > 0) {
         // the columns are set left to right, so the balance uses the week's total as it was before this crime
         $db->exec('UPDATE `v4_hall_fund` SET `balance` = `balance` + LEAST(?, GREATEST(0, ? - `taxed`)), `taxed` = LEAST(?, `taxed` + ?) WHERE `city` = ?',
@@ -246,6 +253,40 @@ function hall_stand(int $userid, string $pledge, string $policy, ?int $now = nul
     return $ok ? null : $why;
 }
 
+/** Whether one of these accounts plays from the same place as this player: the same device, or an address that is not a crowd's or a household's. */
+function hall_roof(int $userid, array $others): bool
+{
+    foreach (array_keys(accounts_shared([$userid, ...$others])) as $pair) {
+        if (in_array((string)$userid, explode('-', (string)$pair), true)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Put a vote in the box, by the statement $sql, unless somebody from under the same roof is behind that name already: one hand, one vote for a name.
+ * $first locks the name on the ballot, so of two such votes at the same moment the second sees the first. Null when counted, or why not.
+ */
+function hall_cast(int $userid, string $week, int $candidate, array $first, string $sql, array $with): ?string
+{
+    global $db;
+    $why = null;
+    $ok = $db->attempt(function () use ($db, $userid, $week, $candidate, $first, $sql, $with, &$why): bool {
+        if ($db->value(...$first) === null || $db->exec($sql, $with) !== 1) {
+            return false;
+        }
+        $behind = array_map('intval', array_column($db->all('SELECT `voter` FROM `v4_hall_votes` WHERE `week` = ? AND `candidate` = ?', [$week, $candidate]), 'voter'));
+        $why = hall_roof($userid, $candidate > 0 ? [$candidate, ...$behind] : $behind) ? 'Somebody from under your roof is behind that name already. You can still vote for another.' : null;
+        return $why === null;
+    });
+    if (!$ok) {
+        return $why ?? hall_vote_no($userid, $week);
+    }
+    progress_add($userid, 'votes_cast');
+    return null;
+}
+
 /** One vote a week, in the city the player is in. Null when counted, or why not. */
 function hall_vote(int $userid, int $candidate, ?int $now = null): ?string
 {
@@ -253,14 +294,11 @@ function hall_vote(int $userid, int $candidate, ?int $now = null): ?string
     $now ??= time();
     $week = hall_next_week($now);
     // the rules are in the statement itself, and the primary key (week, voter) takes one vote however many are sent
-    if ($db->exec('INSERT IGNORE INTO `v4_hall_votes` (`week`, `voter`, `city`, `candidate`, `at`)
+    return hall_cast($userid, $week, $candidate, ['SELECT 1 FROM `v4_hall_candidates` WHERE `week` = ? AND `userid` = ? FOR UPDATE', [$week, $candidate]],
+        'INSERT IGNORE INTO `v4_hall_votes` (`week`, `voter`, `city`, `candidate`, `at`)
                    SELECT `c`.`week`, `u`.`userid`, `c`.`city`, `c`.`userid`, ? FROM `users` AS `u` INNER JOIN `v4_hall_candidates` AS `c` ON `c`.`week` = ? AND `c`.`userid` = ? AND `c`.`city` = `u`.`location`
                    WHERE `u`.`userid` = ? AND `u`.`level` >= ? AND `u`.`signedup` <= ?',
-            [$now, $week, $candidate, $userid, MCC_HALL_VOTE_LEVEL, $now - MCC_HALL_VOTE_DAYS * 86400]) === 1) {
-        progress_add($userid, 'votes_cast');
-        return null;
-    }
-    return hall_vote_no($userid, $week);
+            [$now, $week, $candidate, $userid, MCC_HALL_VOTE_LEVEL, $now - MCC_HALL_VOTE_DAYS * 86400]);
 }
 
 /** Why a vote was not counted. */
@@ -387,6 +425,7 @@ function hall_set_tax(int $userid, int $city, int $tax): ?string
             $why = 'You changed the cut less than a day ago.';
             return false;
         }
+        $db->exec('DELETE FROM `v4_harrow_tax` WHERE `city` = ? AND `week` = ?', [$city, turf_week()]);       // this one is the Don's own (HarrowOrders.php)
         return $db->exec('UPDATE `v4_hall_terms` SET `tax` = ?, `tax_at` = ? WHERE `city` = ? AND `week` = ?', [$tax, time(), $city, turf_week()]) === 1;
     }) ? null : $why;
 }
@@ -422,6 +461,10 @@ function hall_recall(int $userid, int $city): array
             $why = 'You have signed once this week already.';
             return false;
         }
+        if (hall_roof($userid, array_map('intval', array_column($db->all('SELECT `voter` FROM `v4_hall_recall` WHERE `week` = ? AND `city` = ?', [$week, $city]), 'voter')))) {
+            $why = 'Somebody from under your roof has signed already. One roof, one name.';
+            return false;
+        }
         if ((int)$db->value('SELECT COUNT(*) FROM `v4_hall_recall` WHERE `week` = ? AND `city` = ?', [$week, $city]) >= hall_recall_need((int)$t['votes'])) {
             $out = $db->exec('UPDATE `v4_hall_terms` SET `ousted` = ? WHERE `city` = ? AND `week` = ? AND `ousted` = 0', [time(), $city, $week]) === 1;
         }
@@ -431,7 +474,13 @@ function hall_recall(int $userid, int $city): array
         wire_post('event', 0, (hall_folk($soul)['name'] ?? 'The Don') . ' has been thrown out of City Hall in ' . city_name($city) . ', by petition', $city);
     } elseif ($out) {
         $name = (string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$don], '');
-        resident_named($name) ? sway_give($don, -MCC_HALL_SWAY['out']) : event_add($don, 'The people of ' . e(city_name($city)) . " have had enough. You are no longer their Don. <a href='cityhall.php?city={$city}'>City Hall</a>");
+        if (resident_named($name)) {
+            sway_give($don, -MCC_HALL_SWAY['out']);
+            life_note($don, 'hall', 'was thrown out of City Hall in ' . city_name($city) . ', by petition');        // engine/mods/ResidentLives.php
+            great_deed($don, 'fell');
+        } else {
+            event_add($don, 'The people of ' . e(city_name($city)) . " have had enough. You are no longer their Don. <a href='cityhall.php?city={$city}'>City Hall</a>");
+        }
         wire_post('event', $don, 'was thrown out of City Hall in ' . city_name($city), $city);
         power_note('hall', 'recall', "{$name} was thrown out of City Hall in " . city_name($city) . '. Enough people had signed.', ['weight' => 3, 'city' => $city, 'who' => $don]);
         dons_hold();                                            // the government may have needed that chair
@@ -648,7 +697,7 @@ function hall_scene(array $ir): string
         return '';
     }
     $c = hall_state()[(int)$ir['location']] ?? null;
-    return $c === null || $c['don'] === 0 ? '' : 'Don ' . e($c['don_name']) . ' runs it: ' . e(hall_policy($c['policy'])['name']) . ($c['tax'] > 0 ? ", {$c['tax']}% cut" : '');
+    return $c === null || $c['don'] === 0 ? '' : 'Don ' . e($c['don_name']) . ' runs it: ' . e(hall_policy($c['own_policy'])['name']) . ($c['own'] > 0 ? ", {$c['own']}% cut" : '');
 }
 
 $GLOBALS['mcc_scene_notes'] ??= [];

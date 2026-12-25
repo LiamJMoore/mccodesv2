@@ -76,7 +76,7 @@ function feed_book(string $file): array
         }
         $now = null;
     };
-    foreach (explode("\n", require dirname(__DIR__) . "/feed/{$file}.php") as $line) {
+    foreach (explode("\n", (require dirname(__DIR__) . "/feed/{$file}.php") . ($file === 'events' ? "\n\n" . require dirname(__DIR__) . '/power/feed.php' : '')) as $line) {
         $line = rtrim($line);
         if ($line === '') {
             $end();
@@ -219,6 +219,17 @@ function feed_news(int $from, int $now, array &$s): array
         }
     }
 
+    // what is said of Old Man Harrow is news to talk about, whichever line it was; and so is his name (HarrowTales.php)
+    foreach (array_keys(harrow_heard($from, $now + 1)) as $text) {
+        $own[$text] = 'harrow';
+    }
+    $him = harrow_shown();
+    $shown = harrow()['shown'];
+    if ($him !== null && $him['at'] > $from && $him['at'] <= $now) {
+        $add('harrowname', 99, ['who' => $p($him['userid'])], $him['at'], $him['userid']);
+    }
+    $own[MCC_HARROW_IS] = true;
+
     // the Wire
     $lines = $db->all("SELECT `w`.`id`, `w`.`kind`, `w`.`userid`, `w`.`city`, `w`.`text`, `w`.`at`, `u`.`username` FROM `v4_wire` AS `w` LEFT JOIN `users` AS `u` ON `u`.`userid` = `w`.`userid`
                        WHERE `w`.`id` > ? AND `w`.`at` > ? AND (`w`.`userid` = 0 OR (`u`.`userid` IS NOT NULL{$off})) ORDER BY `w`.`id` DESC LIMIT 600", [(int)($s['wire'] ?? 0), $from]);
@@ -240,6 +251,9 @@ function feed_news(int $from, int $now, array &$s): array
         $s['wire'] = max((int)($s['wire'] ?? 0), (int)$w['id']);
         $id = (int)$w['userid'];
         $text = (string)$w['text'];
+        if ($id === 0 && ($own[$text] ?? '') === 'harrow') {
+            (int)$w['at'] >= $shown ? $add($shown > 0 ? 'harrowafter' : 'harrow', 46, [], (int)$w['at']) : null;       // other words for it, once he is known
+        }
         if (isset($hush[$id]) || isset($own[$text]) || $said($text)
             || preg_match('/Somebody has been talking|^(?:was in court for|was found (?:not )?guilty|has split a jury|has made a bargain with|was tried without|(?:has )?skipped bail|has been charged on)/', $text)) {
             continue;                                       // a court is not laughed about
@@ -274,6 +288,18 @@ function feed_news(int $from, int $now, array &$s): array
         }
         $f = str_replace("\x01", $them === null ? '' : $p($them[0]), $f);
         $add($kind, ($t['w'] ?? 30) - $resident, $f, (int)$w['at'], $id);
+    }
+
+    // who rose and who fell (Tales.php). The words here are the feed's own; the story says the rest
+    foreach (array_reverse(tale_list("`s`.`id` > ? AND `s`.`at` > ? AND `s`.`kind` NOT IN ('night', 'gossip', 'profile', 'leader')", [(int)($s['tale'] ?? 0), $from], 30)) as $r) {
+        $s['tale'] = max((int)($s['tale'] ?? 0), (int)$r['id']);
+        $kind = MCC_FEED_TALES[$r['kind']] ?? $r['kind'];
+        if (isset(feed_book('events')[$kind]) && $kind !== 'any') {
+            $res = resident_named((string)$r['who_name']) || (int)$r['who'] === 0 ? 14 : 0;
+            $add($kind, (int)$r['weight'] - 20 - $res, array_filter(['who' => (int)$r['who'] > 0 ? $p((int)$r['who']) : '', 'them' => (int)$r['them'] > 0 && $r['them_name'] !== null ? $p((int)$r['them']) : '', 'gang' => $r['gang_name'] !== null ? tale_name('g', $r['gang_name']) : $r['gangn'],
+                'firm' => $r['firm_name'] !== null ? tale_name('f', $r['firm_name']) : $r['firmn'], 'city' => (int)$r['city'] > 0 ? city_name((int)$r['city']) : '', 'n' => in_array($r['kind'], ['climb', 'retired'], true) ? $r['line'] : '',
+                'line' => !in_array($r['kind'], ['climb', 'retired'], true) && preg_replace('/\[\[[gf]:\d+\]\]/', '', $r['line']) === $r['line'] ? $r['line'] : ''], fn (string $v): bool => $v !== ''), (int)$r['at'], (int)$r['who']);
+        }
     }
 
     foreach ($db->all("SELECT `s`.`userid`, `s`.`spouse`, `s`.`since` FROM `v3_spouses` AS `s` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` INNER JOIN `users` AS `v` ON `v`.`userid` = `s`.`spouse`
@@ -363,6 +389,9 @@ function feed_news(int $from, int $now, array &$s): array
     }
     return $out;
 }
+
+/** What the feed calls a story, where it is not the word the stories use. */
+const MCC_FEED_TALES = ['priced' => 'scandal', 'elected' => 'don'];
 
 /* ---- the turn ---- */
 

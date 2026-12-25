@@ -9,4 +9,7 @@ declare(strict_types=1);
 
 // PayPal calls this page when somebody pays for an order. See engine/mods/Paypal.php.
 require_once('globals_nonauth.php');
+if (schema_behind()) {
+    schema_upgrade();
+}
 paypal_answer();

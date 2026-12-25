@@ -342,8 +342,9 @@ function island_gym(array $isle, ?bool $on = null): int
 
 bonus_provide(function (int $userid, string $kind): int {
     if ($kind === 'fight_damage') {               // asked for both sides of every fight, so it is one cheap look and takes no money
-        global $db;
-        return (int)$db->value('SELECT `shoot` FROM `v4_islands` WHERE `userid` = ? AND `paid_until` > UNIX_TIMESTAMP()', [$userid], 0);
+        $n = $GLOBALS['mcc_island_shoot'][$userid] ?? (int)beside_row('island', $userid)['shoot'];
+        unset($GLOBALS['mcc_island_shoot'][$userid]);               // read together with the rest for one fight, and not kept for the next
+        return $n;
     }
     if ($kind !== 'gym_gain') {
         return 0;
@@ -351,6 +352,9 @@ bonus_provide(function (int $userid, string $kind): int {
     $isle = island_of($userid);
     return $isle === null ? 0 : island_gym($isle);
 }, 'Your island', 'island.php');
+beside('island', 'IF(`il`.`paid_until` > {now}, `il`.`shoot`, 0) AS `shoot`', 'LEFT JOIN `v4_islands` AS `il` ON `il`.`userid` = `w`.`who`', function (int $id, array $r): void {
+    $GLOBALS['mcc_island_shoot'][$id] = (int)$r['shoot'];
+});
 
 /** A name for an island: letters, digits, spaces and a little punctuation, or '' if nothing is left. */
 function island_name(string $name): string

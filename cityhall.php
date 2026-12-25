@@ -16,7 +16,7 @@ if (!isset($cities[$city])) {
 }
 $said = '';
 if (isset($_POST['verf'])) {
-    $do = in_choice('do', ['vote', 'stand', 'give', 'build', 'decree', 'tax', 'recall', 'say'], '', $_POST);
+    $do = in_choice('do', ['vote', 'stand', 'give', 'build', 'decree', 'tax', 'recall', 'say', 'gate'], '', $_POST);
     if (!verify_csrf_code('cityhall', in_str('verf', 64, '', $_POST))) {
         $said = play_expired();
     } elseif ($do === 'vote') {
@@ -28,7 +28,7 @@ if (isset($_POST['verf'])) {
         $why = hall_stand($userid, in_str('pledge', MCC_HALL_PLEDGE_LENGTH, '', $_POST), $policy);
         $said = $why === null ? play_outcome('win', 'Your poster is up', 'You promised ' . e(MCC_HALL_POLICIES[$policy]['name']) . '. The count is on Monday.', ['money' => -MCC_HALL_DEPOSIT]) : play_outcome('info', 'No poster', $why);
     } elseif ($do === 'give') {
-        $amount = in_int('amount', 0, $_POST);
+        $amount = str_starts_with(in_str('amount', 20, '', $_POST), '-') ? 0 : in_int('amount', 0, $_POST);     // in_int() would read -500 as 500
         $why = hall_give($userid, $city, $amount);
         $said = $why === null ? play_outcome('win', 'In the city fund', 'The clerk writes your name in the book.', ['money' => -$amount]) : play_outcome('info', 'Nothing given', $why);
     } elseif ($do === 'build') {
@@ -49,6 +49,10 @@ if (isset($_POST['verf'])) {
     } elseif ($do === 'say') {
         $why = dons_say($userid, $city, in_str('party', 12, '', $_POST), in_str('stance', 12, '', $_POST));
         $said = $why === null ? play_outcome('win', 'The others have been told', 'You can say something else tomorrow.') : play_outcome('info', 'Nothing said', $why);
+    } elseif ($do === 'gate') {
+        $says = in_choice('says', ['in', 'half', 'shut'], '', $_POST);
+        $why = string_gate_player($userid, $city, $says);
+        $said = $why === null ? play_outcome('info', ['in' => 'The gates are open', 'half' => 'There is a list', 'shut' => 'The gates are shut'][$says], 'The gatekeeper has been told. It costs you nothing, and nobody holds it against you.') : play_outcome('info', 'No change at the gate', $why);
     }
     $cities = hall_state(true);
 }
@@ -83,15 +87,17 @@ foreach ($cities as $id => $x) {
 echo "</nav><figure class='hall-front'>" . hall_building($city, $c['don'], $cast, in_array('lamps', $c['works'], true), null, $c['soul']) . "</figure><p class='quiet'>What the city is building to last: <a href='works.php?city={$city}'>great works</a>.</p>";
 
 // ---- who runs it
-$policy = hall_policy($c['policy']);
-$broke = $c['don'] > 0 && $t['policy'] !== $t['promise'];
+$policy = hall_policy($c['own_policy']);                                   // the one players go by
+$changed = $c['don'] > 0 && $t['policy'] !== $t['promise'];                  // once is all a week allows
+$broke = $changed && $c['own_policy'] !== $t['promise'];                  // what they were told to change is said below, and not held against them
 echo "<section class='office'><div class='who-runs'>" . ($c['don'] > 0 ? art_face_img($c['don'], 72) : ($c['soul'] !== '' ? souls_face($c['soul'], 72) : "<span class='no-don'>" . ui_icon('key', 34) . '</span>'))
     . '<div><p>' . ($c['runs'] !== '' ? 'Don of ' . e($c['name']) : e($c['name']) . ' this week') . '</p><h4>' . ($c['don'] > 0 ? "<a href='viewuser.php?u={$c['don']}'>" . e($c['don_name']) . '</a>' : ($c['soul'] !== '' ? e($c['runs']) : 'The caretaker')) . '</h4><p>'
     . ($c['soul'] !== '' ? "<span class='own'>" . e(hall_folk($c['soul'])['trade']) . '</span>' : '')
     . ($c['runs'] !== '' ? ((int)$t['outof'] > 0 ? (int)$t['score'] . ' of ' . (int)$t['outof'] . ' at the count' : (int)$t['votes'] . ' of ' . (int)$t['turnout'] . ' votes') : ((int)($t['ousted'] ?? 0) > 0 ? 'The Don was thrown out.' : 'Nobody was elected.')) . "</p></div></div>
 <div class='runs'><h4>" . e($policy['name']) . '</h4><p>' . e($policy['line']) . '</p>' . hall_effects_html($policy['does'])
-    . ($broke ? "<p class='broke'>" . ui_icon('alert', 16) . ' The poster promised ' . e(hall_policy((string)$t['promise'])['name']) . '.</p>' : '') . "</div>
-<div class='cut'><b>{$c['tax']}%</b><p>" . ($c['tax'] > 0 ? "off crime pay here. The city fund gets it." : 'No cut of street crime.') . '</p></div></section>';
+    . ($broke ? "<p class='broke'>" . ui_icon('alert', 16) . ' The poster promised ' . e(hall_policy((string)$t['promise'])['name']) . '.</p>' : '')
+    . ($c['policy'] !== $c['own_policy'] ? '<p>For residents it is ' . e(hall_policy($c['policy'])['name']) . ' now. Nobody will say why.</p>' : '') . "</div>
+<div class='cut'><b>{$c['own']}%</b><p>" . ($c['own'] > 0 ? "off crime pay here. The city fund gets it." : 'No cut of street crime.') . ($c['tax'] > $c['own'] ? " Residents are asked for {$c['tax']}%, and nobody will say why." : '') . '</p></div></section>';
 
 // ---- the Don's desk
 if ($is_don) {
@@ -106,9 +112,23 @@ if ($is_don) {
     $wait = (int)$t['tax_at'] + MCC_HALL_TAX_WAIT - $now;
     echo "<section class='desk'><h4>Your desk</h4><div>" . $form('tax', "<label for='cut'>The cut of street crime</label><span class='row'><select id='cut' name='tax'>{$cuts}</select><button class='ghost'" . ($wait > 0 ? ' disabled' : '') . '>Set it</button></span><small>'
         . ($wait > 0 ? 'You can change it again in ' . max(1, (int)ceil($wait / 3600)) . ' h.' : 'Once a day. It feeds the fund, up to ' . money_formatter(MCC_HALL_TAX_WEEK_CAP) . ' a week, and nobody will thank you.') . '</small>')
-        . ($broke ? "<div><b>The policy</b><small>You have changed it once. That is all a week allows.</small></div>"
+        . ($changed ? "<div><b>The policy</b><small>You have changed it once. That is all a week allows.</small></div>"
             : $form('decree', "<label for='decree'>Change the policy</label><span class='row'><select id='decree' name='policy'>{$opts}</select><button class='ghost'>Break your word</button></span><small>Once, and it goes on your record.</small>"))
         . "</div><p class='quiet'>Public works are further down: only you can sign for them. Finish the week with at least one built and the city gives you " . MCC_HALL_STIPEND . ' gold.</p></section>';
+}
+
+// ---- a city is under water, and its people are at the gate (engine/mods/StringsFlood.php)
+$gate = $is_don ? string_gate_for($userid, $city) : null;
+if ($gate !== null) {
+    $g = $gate['gate'];
+    $n = $g['let'] + $g['smuggled'] + $g['climbed'];
+    $from = e(city_name($gate['from']));
+    $does = "<div class='row'>";
+    foreach (['in' => ['Let them in', 'open'], 'half' => ['A fair share', 'quota'], 'shut' => ['Shut the gate', 'shut']] as $k => [$word, $is]) {
+        $does .= "<button name='says' value='{$k}' class='" . ($g['answer'] === $is ? '' : 'ghost') . "'" . ($g['answer'] === $is ? " aria-pressed='true'" : '') . ">{$word}</button>";
+    }
+    echo "<section class='desk'><h4>People from {$from} are at the gate</h4><p>There is water in their streets. " . ($n === 0 ? 'None are in yet' : number_format($n) . ($n === 1 ? ' is in' : ' are in')) . ', and there is room for ' . number_format($g['cap']) . '. ' . ($g['player'] === 2 ? 'The gate does what you told it to.' : 'You have said nothing, so the clerks are letting in a fair share.') . '</p>'
+        . $form('gate', $does . '</div><small>They are residents, and come to live here for a while. Whatever you say costs you nothing. You can change it once an hour.</small>') . '</section>';
 }
 
 // ---- the government of all the cities

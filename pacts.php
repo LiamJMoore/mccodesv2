@@ -83,7 +83,16 @@ foreach ($wars as $w) {
 $say = array_map('intval', array_slice(array_values(array_unique(array_filter(array_merge([$gang, $who], ...array_map(fn (array $l): array => [$l[0], $l[1]], array_values($lines)))))), 0, MCC_PACT_SEATS));
 $marks = $say ? implode(', ', array_fill(0, count($say), '?')) : '0';
 $gangs = array_column($db->all("SELECT `gangID`, `gangNAME`, `gangPREF` FROM `gangs` ORDER BY `gangID` = ? DESC, `gangID` IN ({$marks}) DESC, `gangNAME` LIKE '%(residents)', `gangRESPECT` DESC, `gangID` LIMIT 200", [$gang, ...$say]), null, 'gangID');
-$seats = array_slice($gangs, 0, MCC_PACT_SEATS, true);
+// at the table: the players' gangs, and whoever has something to do with the reader or with one of theirs. The other residents' are a line under it
+$theirs = array_filter($gangs, fn (array $r): bool => resident_named(gang_plain($r['gangNAME'])));
+$tied = array_fill_keys([$gang, $who], 1);
+foreach ($lines as [$a, $b]) {
+    if ($g === null || $a === $gang || $b === $gang || !isset($theirs[$a]) || !isset($theirs[$b])) {
+        $tied += [$a => 1, $b => 1];
+    }
+}
+$seats = array_slice(array_filter($gangs, fn (array $r): bool => !isset($theirs[(int)$r['gangID']]) || isset($tied[(int)$r['gangID']])), 0, MCC_PACT_SEATS, true);
+$seats = count($seats) > 2 ? $seats : array_slice($seats + $gangs, 0, 8, true);          // two do not make a table, so some residents sit down with them
 
 echo "<div class='pacts'><h3>Treaties</h3><p class='lede'>The city keeps a copy of every promise, and a list of who kept them.</p>{$said}";
 if ($g !== null) {
@@ -98,7 +107,7 @@ if ($g !== null) {
         echo '</section>';
     }
 }
-echo count($seats) > 1 ? pact_map($seats, array_values($lines), $gang) : talk_empty('users', 'Nobody at the table', "It takes two gangs to have a treaty. <a href='creategang.php'>Start one of them</a>.");
+echo count($seats) > 1 ? pact_map($seats, array_values($lines), $gang) . pact_others(array_diff_key($theirs, $seats)) : talk_empty('users', 'Nobody at the table', "It takes two gangs to have a treaty. <a href='creategang.php'>Start one of them</a>.");
 if ($g !== null && $offers) {
     echo "<section id='offers'><h4>On the table</h4><div class='papers'>";
     foreach ($offers as $id => $p) {

@@ -139,10 +139,11 @@ function season_add(int $userid, int $points, ?string $season = null): void
     }
 }
 
-/** A counter moved: turn it into season points. */
-function season_progress(int $userid, string $stat, int $added, int $total): void
+/** A counter moved: turn it into season points, for as much of it as counts today (MCC_PROGRESS_DAY). */
+function season_progress(int $userid, string $stat, int $added, int $total, ?int $counts = null): void
 {
     global $db;
+    $added = $counts ?? $added;
     if (!isset(MCC_SEASON_POINTS[$stat]) || $added <= 0) {
         return;
     }

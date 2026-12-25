@@ -1,5 +1,5 @@
 @charset "ISO-8859-1";
-@import url("../people.css?1");
+@import url("../people.css?2");
 /* A poll: a question, and answers you can hit with a thumb. */
 .poll{max-width:680px;padding:4px 0 26px}
 .poll + .poll{border-top:1px solid var(--line)}

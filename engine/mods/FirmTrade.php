@@ -11,6 +11,7 @@ const MCC_DEAL_BAND = [70, 130];           // percent of today's price a contrac
 const MCC_DEAL_OPEN = 6;                   // contracts a company can have waiting
 const MCC_OFFER_HOURS = 72;
 const MCC_OFFER_SLACK = 100;               // how much worse kept (of 1000) a company may be than when the offer was made
+const MCC_OFFER_GOODS = 60;                // percent of a full store: what a maker with a full one is left with after a night (firm_sell_store())
 const MCC_HIT_DAYS = 3;                    // days between two pieces of rough business by one company, and between two suffered by one
 const MCC_HIT_CHANCE = 55;                 // percent...
 const MCC_HIT_GUARDED = 40;                // ...less this when somebody is paid to stand at the door
@@ -63,6 +64,7 @@ function firm_deal_offer(array &$f, int $with, int $qty, int $total): array|stri
             return 'You do not have that many in the store.';
         }
         $f['st']['stock'][$good] -= $qty;
+        firm_hand_sold($f, $qty);
     } else {
         if ($qty > firm_store_room($f)) {
             return 'Your store holds ' . number_format(firm_store_room($f)) . ' at most.';
@@ -122,6 +124,7 @@ function firm_deal_take(int $id, int $userid, int $total): array|string
                 return false;
             }
             $s['st']['stock'][$d['good']] -= $qty;
+            firm_hand_sold($s, $qty);
         }
         $b['st']['stock'][$d['good']] = (int)($b['st']['stock'][$d['good']] ?? 0) + $qty;
         $s['till'] += $total;
@@ -138,7 +141,7 @@ function firm_deal_take(int $id, int $userid, int $total): array|string
         $out = ['good' => $d['good'], 'qty' => $qty, 'total' => $total, 'selling' => !$d['by_seller'], 'name' => $other['name']];
         return true;
     });
-    if (count($owners) === 2) {                                   // a contract with yourself is housekeeping
+    if (count($owners) === 2 && nw_strangers(...$owners)) {       // a contract with yourself is housekeeping, under whatever name
         foreach ($owners as $o) {
             progress_add($o, 'contracts');
         }
@@ -155,6 +158,7 @@ function firm_deal_undo(array &$f, array $d): void
     }
     if ($d['by_seller']) {
         $f['st']['stock'][$d['good']] = (int)($f['st']['stock'][$d['good']] ?? 0) + (int)$d['qty'];
+        firm_hand_sold($f, -(int)$d['qty']);
     } else {
         $f['till'] += (int)$d['total'];
         firm_book($f['id'], ['goods' => -(int)$d['total']]);
@@ -204,18 +208,31 @@ function firm_seen(array $f): int
     return $f['cond'] * 100 + min(99, count(array_filter($f['st']['units'], fn (array $u): bool => !in_array($u['s'] ?? '', ['empty', 'dry', 'blown'], true))));
 }
 
-/** Whom it comes with, at what wage, and what it has on sale. Kept with an offer. */
+/** So many of what a maker makes have left the store by its owner's hand, sold or put down for a contract; below zero when they come back. The nights' own work is not in it. */
+function firm_hand_sold(array &$f, int $n): void
+{
+    $f['st']['hand'] = (int)($f['st']['hand'] ?? 0) + $n;
+}
+
+/** Whom it comes with, at what wage, what it has on sale, what is in the store, how much the owner had ever sold out of it and how often they have told it to part with more. Kept with an offer. */
 function firm_seen_crew(array $f): array
 {
     $l = $f['st']['line'] ?? null;
-    return ['hands' => array_column(firm_hands($f), 'w', 'id'), 'line' => is_array($l) ? [(int)$l['id'], (int)$l['fame']] : null];
+    return ['hands' => array_column(firm_hands($f), 'w', 'id'), 'line' => is_array($l) ? [(int)$l['id'], (int)$l['fame']] : null, 'stock' => array_filter($f['st']['stock'] ?? []), 'hand' => (int)($f['st']['hand'] ?? 0), 'eased' => (int)($f['st']['eased'] ?? 0)];
 }
 
-/** Whether that is not so any more: somebody has gone, they cost a tenth more, or what was on sale is off it or thought much less of. */
+/** Whether that is not so any more: somebody has gone, they cost a tenth more, what was on sale is off it or thought much less of, or the owner has sold out of the store or had the nights sell more of it. */
 function firm_stripped(array $f, array $seen): bool
 {
     $now = firm_seen_crew($f);
     $stay = array_intersect_key($now['hands'], $seen['hands']);
+    // only what a company makes can be sold out of its store. What it uses goes in the nights, and a busy place uses more: that is no reason to go back on an offer
+    $good = MCC_FIRMS[$f['kind']]['makes'] ?? '';
+    $n = (int)($seen['stock'][$good] ?? 0);                    // an offer from before the goods were written down has none to compare
+    $have = (int)($now['stock'][$good] ?? 0);
+    if ($have < $n && ($now['hand'] > (int)($seen['hand'] ?? 0) || $now['eased'] > (int)($seen['eased'] ?? $now['eased']) || $have < intdiv(firm_store_room($f, true) * MCC_OFFER_GOODS, 100) - 1)) {
+        return true;
+    }
     return count($stay) < count($seen['hands']) || array_sum($stay) > array_sum($seen['hands']) * 1.1
         || ($seen['line'] !== null && ($now['line'] === null || $now['line'][0] !== $seen['line'][0] || $now['line'][1] < $seen['line'][1] - MCC_OFFER_SLACK));
 }
@@ -311,11 +328,19 @@ function firm_offer_take(array &$f, int $userid, int $id, int $amount): array|st
     if ($f['ask'] < 1) {
         return 'You took it off the market.';
     }
+    if ((int)($f['st']['arrears'] ?? 0) > 0) {
+        return 'The rent is behind. It is paid before you sell: ' . ($f['state'] === 'quiet' ? 'open up again first.' : 'put money in, and it comes out of the till at midnight.');
+    }
+    $buyer = (int)$o['buyer'];
     firm_pay_owed($f);
     if (firm_owed_total($f['id']) > 0) {
         return 'You owe wages. Pay them before you sell.';
     }
-    $buyer = (int)$o['buyer'];
+    $post = $db->row('SELECT * FROM `v4_firm_staff` WHERE `userid` = ? AND `firm` = ? FOR UPDATE', [$buyer, $f['id']]);
+    $wage = $post !== null ? firm_part($f, $post) : 0;         // they cannot work for themselves, so they go as anybody goes: paid to the hour
+    if ($post !== null && firm_owed_total($f['id']) > 0) {
+        return 'They work for you, and the till cannot cover their wage for today. Put money in before you sell.';
+    }
     $till = $f['till'];
     $db->exec("UPDATE `v4_firm_offers` SET `state` = 'taken' WHERE `id` = ?", [$id]);
     firm_offers_return($f['id'], $id);
@@ -323,7 +348,7 @@ function firm_offer_take(array &$f, int $userid, int $id, int $amount): array|st
     if ($db->exec('UPDATE IGNORE `v4_firms` SET `owner` = ? WHERE `id` = ? AND `owner` = ?', [$buyer, $f['id'], $userid]) !== 1) {
         return 'They have another company now and cannot take this one.';
     }
-    $db->exec('DELETE FROM `v4_firm_staff` WHERE `userid` = ? AND `firm` = ?', [$buyer, $f['id']]);          // you cannot work for yourself
+    $db->exec('DELETE FROM `v4_firm_asks` WHERE `firm` = ? AND `userid` = ?', [$f['id'], $buyer]);        // a post there is not for its owner
     tender_follow($f['id'], $buyer);
     firm_book($f['id'], ['drawn' => $till]);
     $f['owner'] = $buyer;
@@ -333,7 +358,7 @@ function firm_offer_take(array &$f, int $userid, int $id, int $amount): array|st
         return 'The money had nowhere to go.';
     }
     firm_note($f['id'], ['The company changed hands for $' . number_format($amount) . '.']);
-    event_add($buyer, 'The papers are signed: ' . e($f['name']) . " is yours. The till is empty, so put something in it today. <a href='business.php?f={$f['id']}'>Go and see</a>");
+    event_add($buyer, 'The papers are signed: ' . e($f['name']) . ' is yours. ' . ($wage > 0 ? 'You were paid ' . money_formatter($wage) . ' for your last hours in it. ' : '') . "The till is empty, so put something in it today. <a href='business.php?f={$f['id']}'>Go and see</a>");
     wire_post('money', $buyer, 'bought ' . $f['name']);
     return ['money' => $amount + $till, 'price' => $amount, 'till' => $till];
 }
@@ -577,7 +602,13 @@ function rig_open_bids(int $plot): bool
             return false;
         }
         $won = null;
-        foreach ($db->all('SELECT * FROM `v4_firm_bids` WHERE `plot` = ? ORDER BY `amount` DESC, `at`, `firm` FOR UPDATE', [$plot]) as $b) {
+        $bids = $db->all('SELECT * FROM `v4_firm_bids` WHERE `plot` = ? ORDER BY `amount` DESC, `at`, `firm` FOR UPDATE', [$plot]);
+        foreach ($bids as $b) {
+            if (!array_key_exists((int)$b['firm'], $firms)) {
+                return false;                                  // an envelope came in between looking and locking; the next look finds them all
+            }
+        }
+        foreach ($bids as $b) {
             $f = $firms[(int)$b['firm']] ?? null;
             if ($f === null || $f['state'] === 'closed') {
                 continue;

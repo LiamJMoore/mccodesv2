@@ -26,6 +26,7 @@ const MCC_GUIDE_STEPS = [
     'level' => ['stat' => 'level', 'need' => 3, 'pay' => 500, 'text' => 'Reach level 3', 'why' => 'Crimes and fights do it. Each level is a bigger bar of everything, and a skill point.', 'do' => 'Find a crime', 'href' => 'criminal.php', 'icon' => 'star'],
 ];
 const MCC_GUIDE_CRYSTALS = 5;             // for the whole list
+const MCC_GUIDE_AGAIN = 7 * 86400;        // one of the same hand (accounts_others()) paid for the same step this lately: a tenth of the money, and no gold
 const MCC_GUIDE_LEVEL = 10;               // above this the card is not shown on the home page
 const MCC_GUIDE_BEGIN = 3;                // up to this level the home page is kept to the list and little else, until it is done or put away
 
@@ -153,7 +154,17 @@ function guide_find(string $q, int $most = 4, bool $deep = false): array
     return array_slice(array_values($out), 0, $most);
 }
 
-/** Where a player is in the first hour: ['steps' => [key => [..., 'have', 'done', 'paid']], 'hidden' => , 'finished' => , 'due' => money to collect]. */
+/** What somebody of the same hand has been paid for in the last MCC_GUIDE_AGAIN, so that this player has a tenth of it: [step => true], and 'all' is the gold. $others: accounts_others(). */
+function guide_thin(array $others): array
+{
+    global $db;
+    return $others ? array_fill_keys(array_column($db->all('SELECT DISTINCT `step` FROM `v4_guide` WHERE `userid` IN (' . implode(', ', array_fill(0, count($others), '?')) . ') AND `at` > ?', [...$others, time() - MCC_GUIDE_AGAIN]), 'step'), true) : [];
+}
+
+/**
+ * Where a player is in the first hour: ['steps' => [key => [..., 'have', 'done', 'paid']], 'hidden' => , 'finished' => , 'due' => money to collect, 'thin' => guide_thin(), of that].
+ * 'pay' of a step that waits to be collected is what it will really bring, and 'thin' is asked for only when there is one, or only the gold is left.
+ */
 function guide_status(array $ir): array
 {
     global $db;
@@ -169,7 +180,7 @@ function guide_status(array $ir): array
         }
     }
     once('progress_home', fn (): array => $counters);
-    $out = ['steps' => [], 'hidden' => isset($rows['hidden']), 'finished' => isset($rows['all']), 'due' => 0];
+    $out = ['steps' => [], 'hidden' => isset($rows['hidden']), 'finished' => isset($rows['all']), 'due' => 0, 'thin' => []];
     if ($out['finished']) {
         unset($_SESSION['first_hour']);
         return $out;
@@ -179,47 +190,61 @@ function guide_status(array $ir): array
         $have = min($s['need'], (int)($counters[$s['stat']] ?? 0));
         $s += ['have' => $have, 'done' => isset($rows[$key]) || $have >= $s['need'], 'paid' => isset($rows[$key])];
         $out['steps'][$key] = $s;
-        $out['due'] += $s['done'] && !$s['paid'] ? $s['pay'] : 0;
+    }
+    $wait = array_filter($out['steps'], fn (array $s): bool => $s['done'] && !$s['paid']);
+    $all = !array_filter($out['steps'], fn (array $s): bool => !$s['done']);
+    if ($wait || $all) {
+        $out['thin'] = array_intersect_key(guide_thin(accounts_others($id, (int)$ir['level'] < MCC_DAILY_KNOWN)), $wait + ($all ? ['all' => true] : []));
+        foreach ($wait as $key => $s) {
+            $out['steps'][$key]['pay'] = isset($out['thin'][$key]) ? intdiv($s['pay'], 10) : $s['pay'];
+            $out['due'] += $out['steps'][$key]['pay'];
+        }
     }
     if ($out['hidden'] || (int)$ir['level'] > MCC_GUIDE_LEVEL) {
         unset($_SESSION['first_hour']);
     } else {
-        $_SESSION['first_hour'] = array_map(fn (array $s): array => [$s['have'], $s['paid']], $out['steps']) + ['bare' => $_SESSION['first_hour']['bare'] ?? false];
+        $_SESSION['first_hour'] = array_map(fn (array $s): array => [$s['have'], $s['paid'], $s['pay']], $out['steps']) + ['bare' => $_SESSION['first_hour']['bare'] ?? false];
     }
     return $out;
 }
 
-/** Pay for every step that is done and not yet paid, and the gold with the last. ['money' => , 'crystals' => ]. */
+/** Pay for every step that is done and not yet paid, and the gold with the last. ['money' => , 'crystals' => ], and 'thin' when somebody of the same hand had some of it just before. */
 function guide_collect(array $ir): array
 {
     global $db;
     $id = (int)$ir['userid'];
     $got = ['money' => 0, 'crystals' => 0];
-    foreach (guide_status($ir)['steps'] as $key => $s) {
-        if (!$s['done'] || $s['paid']) {
-            continue;
-        }
-        $paid = $db->attempt(function () use ($db, $id, $key, $s) {
-            // the row is the receipt: it goes in once, however many requests arrive together
-            if ($db->exec('INSERT IGNORE INTO `v4_guide` (`userid`, `step`, `at`) VALUES (?, ?, ?)', [$id, $key, time()]) !== 1) {
-                return false;
-            }
-            wallet_give($id, 'money', $s['pay']);
-            return true;
-        });
-        $got['money'] += $paid ? $s['pay'] : 0;
-    }
+    $steps = guide_status($ir)['steps'];
+    $others = accounts_others($id, (int)$ir['level'] < MCC_DAILY_KNOWN);
+    $first = accounts_first($id);
     $keys = array_keys(MCC_GUIDE_STEPS);
-    if ((int)$db->value('SELECT COUNT(*) FROM `v4_guide` WHERE `userid` = ? AND `step` IN (' . implode(',', array_fill(0, count($keys), '?')) . ')', [$id, ...$keys]) === count($keys)) {
-        $db->attempt(function () use ($db, $id, &$got) {
-            if ($db->exec("INSERT IGNORE INTO `v4_guide` (`userid`, `step`, `at`) VALUES (?, 'all', ?)", [$id, time()]) !== 1) {
-                return false;
+    $db->attempt(function () use ($db, $id, $steps, $others, $first, $keys, &$got): bool {
+        $got = ['money' => 0, 'crystals' => 0];
+        // one lock for all of it, before anything is read, so that of any number of the same hand who collect together each sees those before
+        players_lock($id, ...$first);
+        $thin = guide_thin($others);
+        foreach ($steps as $key => $s) {
+            // the row is the receipt: it goes in once, however many requests arrive together
+            if (!$s['done'] || $s['paid'] || $db->exec('INSERT IGNORE INTO `v4_guide` (`userid`, `step`, `at`) VALUES (?, ?, ?)', [$id, $key, time()]) !== 1) {
+                continue;
             }
+            $pay = isset($thin[$key]) ? intdiv(MCC_GUIDE_STEPS[$key]['pay'], 10) : MCC_GUIDE_STEPS[$key]['pay'];
+            isset($thin[$key]) && $got['thin'] = true;
+            wallet_give($id, 'money', $pay);
+            $got['money'] += $pay;
+        }
+        if ((int)$db->value('SELECT COUNT(*) FROM `v4_guide` WHERE `userid` = ? AND `step` IN (' . implode(',', array_fill(0, count($keys), '?')) . ')', [$id, ...$keys]) !== count($keys)
+            || $db->exec("INSERT IGNORE INTO `v4_guide` (`userid`, `step`, `at`) VALUES (?, 'all', ?)", [$id, time()]) !== 1) {
+            return true;
+        }
+        if (isset($thin['all'])) {
+            $got['thin'] = true;
+        } else {
             wallet_give($id, 'crystals', MCC_GUIDE_CRYSTALS);
             $got['crystals'] = MCC_GUIDE_CRYSTALS;
-            return true;
-        });
-    }
+        }
+        return true;
+    }) || $got = ['money' => 0, 'crystals' => 0];
     return $got;
 }
 
@@ -239,10 +264,22 @@ function guide_act(array $ir): string
             return play_outcome('info', 'Put away', "The list is in <a href='helptutorial.php'>the guide</a> if you want it.");
     }
     $got = guide_collect($ir);
-    if ($got['money'] === 0 && $got['crystals'] === 0) {
+    if ($got['money'] === 0 && $got['crystals'] === 0 && !isset($got['thin'])) {
         return play_outcome('info', 'Nothing to collect', 'Do one more thing on the list first.');
     }
-    return $got['crystals'] > 0 ? play_outcome('jackpot', 'You know your way around', 'That is the first hour done. The city is yours to find out about now.', $got) : play_outcome('win', 'Getting the hang of it', '', $got);
+    return $got['crystals'] > 0 ? play_outcome('jackpot', 'You know your way around', 'That is the first hour done. The city is yours to find out about now.', ['money' => $got['money'], 'crystals' => $got['crystals']]) : play_outcome('win', 'Getting the hang of it', isset($got['thin']) ? 'Somebody at your address was paid for this only days ago, so there is less of it.' : '', ['money' => $got['money']]);
+}
+
+/** The button that pays for what is done, with what it pays. */
+function guide_press(array $st): string
+{
+    return '<button>' . ($st['due'] > 0 ? 'Collect ' . money_formatter($st['due']) : (isset($st['thin']['all']) ? 'Finish the list' : 'Collect ' . MCC_GUIDE_CRYSTALS . ' gold')) . '</button>';
+}
+
+/** Why there is less of it than the list says. */
+function guide_why(array $st): string
+{
+    return "Somebody at your address was paid for this in the last week, " . ($st['due'] > 0 ? 'so there is less of it' . (isset($st['thin']['all']) ? ', and no gold' : '') : 'so there is no gold') . ". If you are two people, <a href='tickets.php'>tell staff</a>: they can write you down as a household.";
 }
 
 /** One token for the list's forms: a second one asked for on the same page would spoil the first. */
@@ -273,8 +310,8 @@ function guide_card(array $ir, string $page, bool $brief, ?array $st = null): st
         $rows .= $s['done'] ? "<li class='done'><div>{$line}</div></li>" : "<li><a href='{$s['href']}'>{$line}</a></li>";
     }
     return "<section class='guide-card'><style>" . MCC_GUIDE_CSS . "</style><header><h4>Your first hour</h4><span>{$done} of " . count(MCC_GUIDE_STEPS) . "</span></header><i class='bar'><i style='--v:" . (int)round($done / count(MCC_GUIDE_STEPS) * 100) . "%'></i></i>"
-        . ($rows !== '' ? "<ul>{$rows}</ul>" : '') . "<footer>" . ($led !== 'collect' && ($st['due'] > 0 || $done === count(MCC_GUIDE_STEPS)) ? play_form($page, 'guide', '<button>Collect ' . ($st['due'] > 0 ? money_formatter($st['due']) : MCC_GUIDE_CRYSTALS . ' gold') . '</button>', ['guide' => 'collect'], '', $token) : '')
-        . '<p>' . MCC_GUIDE_CRYSTALS . ' gold when the whole list is done.' . ($brief ? " <a href='helptutorial.php'>All of it, and the guide</a>" : '') . '</p>'
+        . ($rows !== '' ? "<ul>{$rows}</ul>" : '') . "<footer>" . ($led !== 'collect' && ($st['due'] > 0 || $done === count(MCC_GUIDE_STEPS)) ? play_form($page, 'guide', guide_press($st), ['guide' => 'collect'], '', $token) : '')
+        . '<p>' . (isset($st['thin']['all']) ? '' : MCC_GUIDE_CRYSTALS . ' gold when the whole list is done.') . ($st['thin'] ? ' ' . guide_why($st) : '') . ($brief ? " <a href='helptutorial.php'>All of it, and the guide</a>" : '') . '</p>'
         . ($brief ? play_form($page, 'guide', "<button class='gd-off'>Put this away</button>", ['guide' => 'hide'], '', $token) : '') . '</footer></section>';
 }
 
@@ -304,11 +341,18 @@ function guide_begin(array $ir): array
         if ((int)$ir['jail'] > 0 || (int)$ir['hospital'] > 0 || (int)$ir['hp'] < (int)$ir['maxhp'] / 3 || ($GLOBALS['MCC_TRIP'] ?? null) !== null) {
             return $out;                   // that comes first, and home_suggestions() says so
         }
+        $fight = (int)($ir['attacking'] ?? 0) > 0 ? fight_open((int)$ir['userid']) : null;
+        if ($fight !== null) {             // it is not won until they have chosen, and nobody lies there for ever
+            $name = e(fight_name($fight['defender']));
+            $out['step'] = 'fight';
+            $out['lead'] = ['icon' => 'fist', 'href' => "attack.php?ID={$fight['defender']}", 'do' => 'Go back'] + ($fight['state'] === 'won' ? ['title' => "{$name} is down", 'text' => 'It counts once you have chosen what happens to them. They will not lie there for ever.'] : ['title' => "{$name} is still standing", 'text' => 'You are in the middle of a fight. Leave it too long and it counts as walking away.']);
+            return $out;
+        }
         $done = array_filter($st['steps'], fn (array $s): bool => $s['done'] && !$s['paid']);
         if ($st['due'] > 0) {
             $out['step'] = 'collect';
             $what = array_map(fn (array $s): string => $s['text'], $done);
-            $out['lead'] = ['icon' => 'check', 'title' => count($what) === 1 ? 'That is one done' : count($what) . ' things done', 'text' => implode('. ', $what) . '.',
+            $out['lead'] = ['icon' => 'check', 'title' => count($what) === 1 ? 'That is one done' : count($what) . ' things done', 'text' => implode('. ', $what) . '.' . ($st['thin'] ? ' ' . guide_why($st) : ''),
                 'form' => play_form('index.php', 'guide', "<button class='btn big'>Collect " . money_formatter($st['due']) . '</button>', ['guide' => 'collect'], '', guide_token())];
             return $out;
         }
@@ -388,13 +432,13 @@ function guide_strip(array $ir): string
     $say = '';
     $due = 0;
     foreach (MCC_GUIDE_STEPS as $key => $s) {
-        [$have, $paid] = $at[$key] ?? [0, true];
+        [$have, $paid, $pay] = ($at[$key] ?? [0, true]) + [2 => $s['pay']];
         $have = $key === 'level' ? min($s['need'], max($have, (int)$ir['level'])) : $have;
         if ($paid) {
             continue;
         }
         if ($have >= $s['need']) {
-            $due += $s['pay'];
+            $due += $pay;
         } elseif (!guide_reach($key, $ir, ($at['crime'][0] ?? 0) >= MCC_GUIDE_STEPS['crime']['need'])) {
             $later = $later !== '' ? $later : "Next, when you are out: <b>{$s['text']}</b>" . ($s['need'] > 1 ? ", {$have} of {$s['need']}" : '');
         } elseif ($say === '' && guide_ready($key, $ir)) {
@@ -435,7 +479,7 @@ function guide_held(array $ir, string $page): string
     $done = count(array_filter($st['steps'], fn (array $s): bool => $s['done']));
     $all = $done === count(MCC_GUIDE_STEPS);
     return "<section class='guide-card'><style>" . MCC_GUIDE_CSS . "</style><header><h4>Your first hour</h4><span>{$done} of " . count(MCC_GUIDE_STEPS) . '</span></header>'
-        . ($st['due'] > 0 || $all ? play_form($page, 'guide', '<button>Collect ' . ($st['due'] > 0 ? money_formatter($st['due']) : MCC_GUIDE_CRYSTALS . ' gold') . '</button>', ['guide' => 'collect'], '', guide_token()) : '')
+        . ($st['due'] > 0 || $all ? play_form($page, 'guide', guide_press($st), ['guide' => 'collect'], '', guide_token()) . ($st['thin'] ? "<p class='gd-out'>" . guide_why($st) . '</p>' : '') : '')
         . ($here !== '' ? "<ul>{$here}</ul>" : '') . ($out !== '' ? "<p class='gd-out'>" . ($here !== '' ? 'Then, when you are out: ' : 'Next, when you are out: ') . "<b>{$out}</b>.</p>" : '') . '</section>';
 }
 

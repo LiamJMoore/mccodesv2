@@ -507,11 +507,15 @@ function outfit_gift(array $m): array
 /** What a player's bonuses are made of, asked for together, once a page for each player: their right hand, `door` (what the fighter on their door is good for) and `skills` ('fingers:2,nerve:1'). */
 function outfit_beside(int $userid): array
 {
-    global $db;
-    return $GLOBALS['mcc_beside'][$userid] ??= $db->row("SELECT `o`.`trade`, `o`.`level`, `o`.`paid_until`, COALESCE((SELECT 1 + (`power` + `heart`) DIV 600 FROM `v4_corner_fighters` WHERE `userid` = `w`.`who` AND `state` = 'door' LIMIT 1), 0) AS `door`,
-                                               (SELECT GROUP_CONCAT(`skill`, ':', `ranks`) FROM `v4_skills` WHERE `userid` = `w`.`who`) AS `skills`
-                                        FROM (SELECT ? AS `who`) AS `w` LEFT JOIN `v4_outfit` AS `o` ON `o`.`userid` = `w`.`who` AND `o`.`right_hand` = 1 LIMIT 1", [$userid]) ?? ['trade' => null, 'door' => 0, 'skills' => null];
+    if (!isset($GLOBALS['mcc_beside'][$userid])) {
+        beside_row('outfit', $userid);
+    }
+    return $GLOBALS['mcc_beside'][$userid];
 }
+beside('outfit', "`ou`.`trade`, `ou`.`level`, `ou`.`paid_until`, COALESCE((SELECT 1 + (`od`.`power` + `od`.`heart`) DIV 600 FROM `v4_corner_fighters` AS `od` WHERE `od`.`userid` = `w`.`who` AND `od`.`state` = 'door' LIMIT 1), 0) AS `door`,
+    (SELECT GROUP_CONCAT(`os`.`skill`, ':', `os`.`ranks`) FROM `v4_skills` AS `os` WHERE `os`.`userid` = `w`.`who`) AS `skills`", 'LEFT JOIN `v4_outfit` AS `ou` ON `ou`.`userid` = `w`.`who` AND `ou`.`right_hand` = 1', function (int $id, array $r): void {
+        $GLOBALS['mcc_beside'][$id] ??= $r;
+    });
 
 /** The right hand's bonus. Only while they are paid. */
 function outfit_bonus(int $userid, string $kind): int

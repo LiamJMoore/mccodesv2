@@ -65,8 +65,8 @@ function link_token(): string
 
 function link_token_ok(): bool
 {
-    $given = (string)($_GET['tk'] ?? $_POST['tk'] ?? '');
-    return $given !== '' && !empty($_SESSION['mcc_link_token']) && hash_equals($_SESSION['mcc_link_token'], $given);
+    $given = $_GET['tk'] ?? $_POST['tk'] ?? '';
+    return is_string($given) && $given !== '' && !empty($_SESSION['mcc_link_token']) && hash_equals($_SESSION['mcc_link_token'], $given);
 }
 
 /**
@@ -122,4 +122,19 @@ function backstage(callable $do, mixed $or = null): mixed
         restore_error_handler();
         $GLOBALS['mcc_db_contain'] = $was;
     }
+}
+
+/**
+ * The address a visitor's tries and requests are counted against. An IPv6 home has 2^64 of them, so the first half stands
+ * for all, written so that staff can look it up; an IPv4 address written the IPv6 way is the IPv4 address, or everybody would share one count.
+ * Nothing else says which addresses are the same one: accounts are compared by this too (accounts_home() in engine/mods/Accounts.php).
+ */
+function mcc_address(?string $ip = null): string
+{
+    $ip ??= (string)($_SERVER['REMOTE_ADDR'] ?? '');
+    $raw = @inet_pton($ip);
+    if ($raw === false || strlen($raw) !== 16) {
+        return $ip;
+    }
+    return str_starts_with($raw, "\0\0\0\0\0\0\0\0\0\0\xff\xff") ? (string)inet_ntop(substr($raw, 12)) : inet_ntop(substr($raw, 0, 8) . str_repeat("\0", 8)) . '/64';
 }

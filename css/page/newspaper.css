@@ -11,6 +11,7 @@
 .paper a:hover{background:var(--ink);color:#EDE6D3}
 .paper a:focus-visible,.paper button:focus-visible,.paper input:focus-visible,.paper select:focus-visible,.paper textarea:focus-visible{outline:3px solid #7E2A20;outline-offset:2px}
 .paper ul,.paper ol{list-style:none;margin:0;padding:0}
+.page .paper .np-ai,.page .cut .np-ai{margin:6px 0 0;color:var(--mute);font:14px/1.4 var(--body,Barlow,sans-serif)}
 .page .paper .np-over{margin:0 0 4px;color:#7E2A20;font:600 14.5px/1.3 var(--body,Barlow,sans-serif)}
 .page .paper .np-more{font-size:15px;white-space:nowrap}
 /* the head */
@@ -38,11 +39,14 @@
 .np-side{grid-row:span 2;padding-left:28px;border-left:var(--thin)}
 .np-side>*{padding-bottom:12px;margin-bottom:14px;border-bottom:var(--thin)}.np-side>:last-child{margin:0;border:0}
 .page .paper .np-second h4{font-size:32px}
+.page .paper .np-late .npc{color:#4A4436}.np-late .npc a{font-weight:400}
 .np-late li{padding:6px 0;font-size:16px;line-height:1.4}.np-late li+li{border-top:1px dotted #8D8269}
 .np-more-news{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;align-content:start;margin-top:14px;padding-top:14px;border-top:1px solid var(--ink)}.np-third+.np-third{position:relative}.np-third+.np-third::before{content:"";position:absolute;inset:0 auto 0 -14px;border-left:var(--thin)}
 /* the back pages: one sheet of columns, ruled off */
 .np-pages{columns:3 260px;column-gap:28px;column-rule:var(--thin);margin-top:20px;padding-top:18px;border-top:4px double var(--ink);font-size:16px}
 .np-pages section{margin-bottom:20px}
+.np-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:26px;margin-top:20px;padding-top:18px;border-top:4px double var(--ink);font-size:16.5px}
+.page .paper .np-columns h4{margin:0 0 8px;font:900 32px/1 var(--disp)}.np-columns .np-body p{margin:0 0 8px}
 .page .paper .np-pages h4{padding-bottom:4px;border-bottom:2px solid var(--ink);break-after:avoid}
 .np-pages li{padding:5px 0;break-inside:avoid}.np-pages li+li{border-top:1px dotted #8D8269}
 .np-pages p,.np-pages tr,.np-face{break-inside:avoid}

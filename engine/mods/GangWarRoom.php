@@ -404,7 +404,11 @@ function yg_tonight(array $y): string
     $rows = war_night_rows($y);
     $o = "<section class='yw-tonight'><h4>On tonight</h4>";
     if (!$rows) {
-        return $o . "<p class='quiet'>Nothing yet. <a href='yourgang.php?action=crimes'>Plan an operation</a>, <a href='convoy.php?see=send'>send a lorry</a>, <a href='siege.php'>call a night</a> or <a href='yourgang.php?action=warview#declare'>find somebody to be at war with</a>.</p></section>";
+        // only what this member has the say to begin; a lorry anybody can send
+        $may = array_filter(["<a href='yourgang.php?action=crimes'>plan an operation</a>" => gang_can($y['powers'], 'jobs'), "<a href='convoy.php?see=send'>send a lorry</a>" => true,
+            "<a href='siege.php'>call a night</a>" => gang_can($y['powers'], 'war'), "<a href='yourgang.php?action=warview#declare'>find somebody to be at war with</a>" => gang_can($y['powers'], 'war')]);
+        $last = array_key_last($may);
+        return $o . "<p class='quiet'>Nothing yet. You can " . (count($may) > 1 ? implode(', ', array_slice(array_keys($may), 0, -1)) . ' or ' : '') . $last . '.</p></section>';
     }
     $o .= '<ul>';
     foreach ($rows as $r) {

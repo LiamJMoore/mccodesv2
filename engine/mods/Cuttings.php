@@ -76,7 +76,7 @@ function cutting_html(array $e, int $slot, int $userid, string $under = '', bool
     $pic = $art ? (string)($e['art'][[0 => 'lead', 1 => 'second'][$slot] ?? ''] ?? '') : '';
     $body = implode(' ', array_map(fn (string $t): string => courier_html($t, $people), $s['p']));
     return "<article class='cut'><p class='cut-top'><b>" . text_show($e['name'] !== '' ? $e['name'] : courier_name()) . "</b><time datetime='{$e['day']}'>" . date('j F Y', (int)strtotime($e['day'])) . '</time></p>'
-        . "<h4><a href='newspaper.php?day={$e['day']}'>" . courier_html($s['h'], $people, false) . '</a></h4>' . ($pic !== '' ? "<figure>{$pic}</figure>" : '') . "<p>{$body}</p>{$under}</article>";
+        . "<h4><a href='newspaper.php?day={$e['day']}'>" . courier_html($s['h'], $people, false) . '</a></h4>' . ($pic !== '' ? "<figure>{$pic}</figure>" : '') . "<p>{$body}</p>" . courier_ai_mark($s) . "{$under}</article>";
 }
 
 /** The card for being on the front page today, or ''. Every day in $fronts (20260131) is told by this, and only today's is shown. */

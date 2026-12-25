@@ -68,11 +68,8 @@ EOF;
     public function userdata($ir, $lv, $fm, $cm, int $dosessh = 1): void
     {
         global $db, $userid, $set;
-        $IP = $db->escape($_SERVER['REMOTE_ADDR']);
-        $db->query(
-            "UPDATE `users`
-                 SET `laston` = {$_SERVER['REQUEST_TIME']}, `lastip` = '$IP'
-                 WHERE `userid` = $userid");
+        $IP = (string)$_SERVER['REMOTE_ADDR'];
+        $db->run('UPDATE `users` SET `laston` = ?, `lastip` = ?, `lasthome` = ? WHERE `userid` = ?', [(int)$_SERVER['REQUEST_TIME'], $IP, accounts_home($IP), (int)$userid]);
         if (!$ir['email']) {
             plain_page(403, 'Something is wrong with your account', '<p>It has no email address on it, so it cannot be used. Tell ' . $set['game_owner'] . ', who runs the game: your name is <b>' . $ir['username'] . "</b> and your player number is <b>{$ir['userid']}</b>.</p>", [['logout.php', 'Log out']]);
         }

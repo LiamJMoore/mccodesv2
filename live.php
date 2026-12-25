@@ -24,6 +24,8 @@ declare(strict_types=1);
 const LIVE_SLOTS  = 4;       // questions held at one time, over all players. $_CONFIG['live_slots'] changes it; 0 never holds one
 const LIVE_HOLD   = 20;      // seconds a question is held at most: under the usual 30-second limits
 const LIVE_LOOK   = 1;       // seconds between looks while it is held
+const LIVE_GRACE  = 20;      // seconds clock.php has for what is due, where it runs: MCC_CLOCK_GRACE and MCC_CLOCK_SEEN (engine/mods/Clock.php), which are not loaded here
+const LIVE_SEEN   = 360;
 const LIVE_NEXT   = 12;      // seconds until the next question when this one could not be held
 
 function live_say(int $status, array $body): never
@@ -46,7 +48,12 @@ function live_say(int $status, array $body): never
     exit;
 }
 
+if (is_file(__DIR__ . '/engine/gate.lock')) {
+    require_once __DIR__ . '/engine/Gate.php';          // new files may be on their way in
+    gate_pass();
+}
 require_once __DIR__ . '/lib/session.php';
+require_once __DIR__ . '/engine/Questions.php';
 mcc_session_start();
 $me = !empty($_SESSION['loggedin']) ? (int)($_SESSION['userid'] ?? 0) : 0;
 session_write_close();                       // the player's other requests must not wait for this one
@@ -62,6 +69,11 @@ if (!@$my->real_connect($_CONFIG['hostname'], $_CONFIG['username'], $_CONFIG['pa
     live_say(503, ['ok' => false]);
 }
 
+$count = questions_turn();
+if ($count) {
+    register_shutdown_function(static fn () => questions_note($my, 'live'));         // however it ends
+}
+
 /** How things stand, in one row: a short sign that changes when anything the shell shows has changed, and whether timed work is due. */
 function live_look(mysqli $my, int $me, string $key): ?array
 {
@@ -69,7 +81,7 @@ function live_look(mysqli $my, int $me, string $key): ?array
     $r = $my->query("SELECT CONCAT_WS('.', `money`, `crystals`, `level`, FLOOR(`exp`), `energy`, `maxenergy`, `will`, `maxwill`, `brave`, `maxbrave`, `hp`, `maxhp`, `hospital`, `jail`, `new_events`, `new_mail`, `gang`, `location`) AS `sig`,
             `fedjail` + `force_logout` + (`door_no` <> {$door}) AS `out`, (SELECT COALESCE(MAX(`id`), 0) FROM `v4_wire`) AS `wire`,
             " . ($key === '' ? '0' : "(SELECT CAST(`conf_value` AS UNSIGNED) FROM `settings` WHERE `conf_name` = 'engine_{$key}_rev' LIMIT 1)") . " AS `rev`,
-            EXISTS (SELECT 1 FROM `cron_times` WHERE `name` = 'minute-1' AND `last_run` < NOW() - INTERVAL 60 SECOND) AS `due`
+            EXISTS (SELECT 1 FROM `cron_times` WHERE `name` = 'minute-1' AND `last_run` <= NOW() - INTERVAL (60 + IF((SELECT CAST(`conf_value` AS SIGNED) FROM `settings` WHERE `conf_name` = 'engine_clock_at' LIMIT 1) > " . (time() - LIVE_SEEN) . ", " . LIVE_GRACE . ", 0)) SECOND) AS `due`
         FROM `users` WHERE `userid` = {$me}");
     $row = $r instanceof mysqli_result ? $r->fetch_assoc() : null;
     return $row ?: null;
@@ -89,13 +101,13 @@ if ((int)$now['out'] > 0) {
 $sign  = fn (array $row): string => hash('crc32b', $row['sig'] . $me);
 // timed work: the game's own clock and the residents' round (when they are not a crontab's), and news for phones
 $jobs  = [];
-$r     = $my->query("SELECT `conf_name`, `conf_value` FROM `settings` WHERE `conf_name` IN ('use_timestamps_over_crons', 'engine_push_due', 'engine_resident_due')");
+$r     = $my->query("SELECT `conf_name`, `conf_value` FROM `settings` WHERE `conf_name` IN ('use_timestamps_over_crons', 'engine_push_due', 'engine_resident_due', 'engine_clock_at')");
 while ($r instanceof mysqli_result && $row = $r->fetch_row()) {
     $jobs[$row[0]] = (int)$row[1];
 }
 $clock = ($jobs['use_timestamps_over_crons'] ?? 0) > 0;
 $push  = time() >= ($jobs['engine_push_due'] ?? PHP_INT_MAX);
-$round = $clock && time() >= ($jobs['engine_resident_due'] ?? PHP_INT_MAX);        // looked at once: a question that is being held does not end for it
+$round = $clock && time() - (($jobs['engine_clock_at'] ?? 0) > time() - LIVE_SEEN ? LIVE_GRACE : 0) >= ($jobs['engine_resident_due'] ?? PHP_INT_MAX);        // looked at once: a question that is being held does not end for it
 $work  = fn (array $row): bool => $sign($row) !== $sent || ($clock && (int)$row['due'] === 1);
 $moved = fn (array $row): bool => ($wire !== null && (int)$row['wire'] !== $wire) || ($key !== '' && (int)$row['rev'] !== $rev);
 
@@ -124,6 +136,7 @@ if (!$push && !$round && !$work($now)) {
     }
     if ($held) {
         ignore_user_abort(false);
+        unset($GLOBALS['mcc_gate']);         // an update need not wait for this one: it loads nothing more
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: no-store');
         header('X-Accel-Buffering: no');
@@ -143,7 +156,11 @@ if (!$push && !$round && !$work($now)) {
     }
     live_say(200, ['ok' => true, 'same' => true, 'next' => $held ? 0 : LIVE_NEXT]);
 }
+if ($count) {
+    questions_note($my, 'live');             // now, because the engine has a connection of its own
+}
 $my->close();
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);           // the engine hears of trouble that way
 
 // something to say, or to do: now the engine
 $MCC_BOOT = 'public';
@@ -159,11 +176,9 @@ if ($round) {
 }
 if ($clock) {
     define('SILENT_CRONS', true);            // a player who only watches still gets their energy back
-    try {
+    backstage(function (): void {
         require_once __DIR__ . '/crons/cronless_crons.php';
-    } catch (Throwable) {
-        // the next one will
-    }
+    });
 }
 if ($round) {
     // a tab asks for this behind the page, so nobody waits for one: but where PHP can, the answer still goes first

@@ -51,6 +51,17 @@ function deed_name(int $will): string
     return deed_houses()[$will]['name'] ?? 'A house';
 }
 
+/**
+ * What a house of this size costs now, or null when there is none. For whoever holds the rows and is about to pay by it: staff may have
+ * changed the houses while the page waited, and deed_houses() is still what they were when it began.
+ */
+function deed_price(int $will): ?int
+{
+    global $db;
+    $price = $db->value('SELECT `hPRICE` FROM `houses` WHERE `hWILL` = ? LIMIT 1', [$will]);
+    return $price === null ? null : (int)$price;
+}
+
 /** The least, a fair and the most rent a day for a house of this price. */
 function deed_rents(int $price): array
 {
@@ -88,6 +99,13 @@ function deed_ties(int $userid): array
         EXISTS (SELECT 1 FROM `v3_spouses` WHERE `spouse` = ? AND `own_will` IS NOT NULL) AS `host`', [$userid, $userid, $userid]));
 }
 
+/** Why the house somebody lives in is not theirs to deal with, or null when it is. Asked by whoever holds their row: until then the answer can change. */
+function deed_not_own(int $userid): ?string
+{
+    $ties = deed_ties($userid);
+    return $ties['tenant'] ? 'You have a lease. Give notice on it first.' : ($ties['guest'] ? 'You are living at your spouse&rsquo;s. Move out first.' : null);
+}
+
 /** The will bar of the house somebody owns and calls home, wherever they sleep. */
 function deed_home(int $userid): int
 {
@@ -118,11 +136,12 @@ function deed_change(int $id, int $also, callable $work): ?string
 {
     global $db;
     $why = 'That house is not there any more.';
-    $db->attempt(function () use ($db, $id, $also, $work, &$why): bool {
-        $was = $db->row('SELECT `owner`, `tenant` FROM `v4_deeds` WHERE `id` = ?', [$id]);
-        if ($was === null) {
-            return false;
-        }
+    // who to lock is read before the transaction begins. Its first plain read fixes what all the later ones see, and that has to be the state of things after the wait
+    $was = $db->row('SELECT `owner`, `tenant` FROM `v4_deeds` WHERE `id` = ?', [$id]);
+    if ($was === null) {
+        return $why;
+    }
+    $db->attempt(function () use ($db, $id, $also, $work, $was, &$why): bool {
         gang_lock('SELECT `userid` FROM `users` WHERE `userid` IN (%s) ORDER BY `userid` FOR UPDATE', 'userid', array_values(array_filter([(int)$was['owner'], (int)$was['tenant'], $also])) ?: [0]);
         $d = $db->row('SELECT * FROM `v4_deeds` WHERE `id` = ? FOR UPDATE', [$id]);
         if ($d === null || $d['tenant'] != $was['tenant'] || (int)$d['owner'] !== (int)$was['owner']) {
@@ -149,6 +168,14 @@ function deed_add(int $userid, int $will, ?int $now = null): int
     return deed_count($userid) >= MCC_DEEDS_MAX ? 0 : $db->insert('v4_deeds', ['owner' => $userid, 'will' => $will, 'at' => $now ?? time()]);
 }
 
+/** Why a house is not to be had any more at the price somebody read, or null when it is. Asked by whoever holds their row: until then staff can have torn it down. */
+function deed_gone(int $house, int $will, int $price): ?string
+{
+    global $db;
+    $now = $db->value('SELECT `hPRICE` FROM `houses` WHERE `hID` = ? AND `hWILL` = ?', [$house, $will]);
+    return $now === null ? 'There is no such house for sale.' : ((int)$now !== $price ? 'The price has just changed. Nothing was signed.' : null);
+}
+
 /** Buy a house to own and not to live in. Null when done, or why not. */
 function deed_buy(int $userid, int $will): ?string
 {
@@ -160,6 +187,10 @@ function deed_buy(int $userid, int $will): ?string
     $why = 'You have not got ' . money_formatter($h['price']) . ' on you.';
     $db->attempt(function () use ($db, $userid, $will, $h, &$why): bool {
         $db->value('SELECT `userid` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
+        if (($gone = deed_gone($h['id'], $will, $h['price'])) !== null) {
+            $why = $gone;
+            return false;
+        }
         if (!wallet_take($userid, 'money', $h['price'])) {
             return false;
         }
@@ -169,14 +200,15 @@ function deed_buy(int $userid, int $will): ?string
     return $why;
 }
 
-/** Sell a deed for what the house costs. */
-function deed_sell(int $userid, int $id): ?string
+/** Sell a deed for what the house costs. $got is what was paid for it. */
+function deed_sell(int $userid, int $id, int &$got = 0): ?string
 {
     global $db;
-    if (($entail = family_entail($userid)) !== null) {
-        return $entail;
-    }
-    return deed_change($id, $userid, function (array $d) use ($db, $userid): ?string {
+    return deed_change($id, $userid, function (array $d) use ($db, $userid, &$got): ?string {
+        family_forget($userid);                    // they may have retired while we waited
+        if (($entail = family_entail($userid)) !== null) {
+            return $entail;
+        }
         if ($d['owner'] !== $userid) {
             return 'That is not yours to sell.';
         }
@@ -186,9 +218,13 @@ function deed_sell(int $userid, int $id): ?string
         if ($db->value("SELECT 1 FROM `v4_mortgages` WHERE `userid` = ? AND `deed` = ? AND `state` = 'on'", [$userid, $d['id']]) !== null) {
             return 'The bank has the deed until the mortgage is paid.';
         }
+        $price = deed_price($d['will']);
+        if ($price === null) {
+            return 'Nobody can say what that house is worth just now. Nothing was signed.';
+        }
         lodger_out($d, 'sold');
         $db->exec('DELETE FROM `v4_deeds` WHERE `id` = ?', [$d['id']]);
-        wallet_give($userid, 'money', deed_houses()[$d['will']]['price'] ?? 0);
+        wallet_give($userid, 'money', $got = $price);
         return null;
     });
 }
@@ -201,12 +237,11 @@ function deed_move(int $userid, int $id): ?string
         if ($d['owner'] !== $userid || $d['tenant'] !== null) {
             return $d['owner'] !== $userid ? 'That is not your house.' : 'Somebody lives there. Give them notice first.';
         }
-        $ties = deed_ties($userid);
-        if ($ties['tenant'] || $ties['guest']) {
-            return $ties['tenant'] ? 'You have a lease. Give notice on it first.' : 'You are living at your spouse&rsquo;s. Move out first.';
+        if (($why = deed_not_own($userid)) !== null) {
+            return $why;
         }
         lodger_out($d, 'home');
-        $from = (int)$db->value('SELECT `maxwill` FROM `users` WHERE `userid` = ?', [$userid]);
+        $from = (int)$db->value('SELECT `maxwill` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
         $db->exec('UPDATE `v4_mortgages` SET `deed` = CASE `deed` WHEN 0 THEN ? ELSE 0 END WHERE `userid` = ? AND `deed` IN (0, ?)', [$d['id'], $userid, $d['id']]);
         $from > 100 ? $db->exec('UPDATE `v4_deeds` SET `will` = ?, `listed` = 0, `rent` = 0, `earned` = 0, `at` = ? WHERE `id` = ?', [$from, time(), $d['id']]) : $db->exec('DELETE FROM `v4_deeds` WHERE `id` = ?', [$d['id']]);
         deed_set_home($userid, $d['will']);
@@ -228,7 +263,7 @@ function deed_list(int $userid, int $id, int $rent, int $days): ?string
             lodger_board($d['id'], false);
             return null;
         }
-        [$low, , $high] = deed_rents(deed_houses()[$d['will']]['price'] ?? 0);
+        [$low, , $high] = deed_rents(deed_price($d['will']) ?? 0);
         if ($d['tenant'] !== null) {
             return 'Somebody lives there, on the terms they signed.';
         }
@@ -311,13 +346,17 @@ function deed_rent(int $userid, int $id, int $will, int $rent, int $days, bool $
     if ($id > 0) {
         return deed_change($id, $userid, $sign);
     }
-    $price = deed_houses()[$will]['price'] ?? 0;
+    $h = deed_houses()[$will] ?? null;
+    $price = $h['price'] ?? 0;
     if ($price < 1 || $rent !== deed_rents($price)[2] || !in_array($days, MCC_LEASE_DAYS, true)) {
         return 'The city has nothing like that.';
     }
     $why = null;
-    $db->attempt(function () use ($db, $userid, $will, $rent, $days, $now, $sign, &$why): bool {
+    $db->attempt(function () use ($db, $userid, $will, $rent, $days, $now, $sign, $h, &$why): bool {
         $db->value('SELECT `userid` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
+        if (($why = deed_gone($h['id'], $will, $h['price'])) !== null) {
+            return false;
+        }
         $new = $db->insert('v4_deeds', ['owner' => 0, 'will' => $will, 'at' => $now, 'rent' => $rent, 'days' => $days, 'listed' => 1]);
         $why = $sign(deed_ints($db->row('SELECT * FROM `v4_deeds` WHERE `id` = ?', [$new])));
         return $why === null;

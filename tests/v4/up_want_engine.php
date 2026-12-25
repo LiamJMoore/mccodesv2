@@ -132,18 +132,15 @@ check((worth_of($user(2))['parts']['wants'] ?? 0) === 5400, 'what an order holds
 check(want_settle() === 0 && $held() === 5400, 'nothing is closed before its time');
 $db->exec('UPDATE `v4_wants` SET `ends` = ?', [time() - 1]);
 check(str_contains($say(want_fill(3, $id, 1)), 'gone') && $has(3, $lamp) === 2, 'an order whose days are up takes no more, whether or not it has been closed');
-$db->exec('UPDATE `users` SET `money` = 2147483000 WHERE `userid` = 2');
-check(want_settle() === 0 && $held() === 5400, 'it waits while its owner could not carry the money');
-$db->exec('UPDATE `users` SET `money` = 0 WHERE `userid` = 2');
-check(want_settle() === 1 && want_settle() === 0 && $money(2) === 5400 && $held() === 0 && $db->value('SELECT `state` FROM `v4_wants` WHERE `id` = ?', [$id]) === 'ended' && str_contains((string)$db->value('SELECT `evTEXT` FROM `events` WHERE `evUSER` = 2 ORDER BY `evID` DESC LIMIT 1'), '4 of 10 came'), 'then the rest comes back, once, with a word about it');
+$db->exec('UPDATE `users` SET `money` = 2147483000 WHERE `userid` = 2');                          // more than would have fitted once
+check(want_settle() === 1 && want_settle() === 0 && $money(2) === 2147483000 + 5400 && $held() === 0 && $db->value('SELECT `state` FROM `v4_wants` WHERE `id` = ?', [$id]) === 'ended' && str_contains((string)$db->value('SELECT `evTEXT` FROM `events` WHERE `evUSER` = 2 ORDER BY `evID` DESC LIMIT 1'), '4 of 10 came'), 'then the rest comes back, once, with a word about it');
 $db->exec('UPDATE `users` SET `money` = 50000 WHERE `userid` = 2');
 want_place(2, $lamp, 5, 500, 1);
 check(want_drop(0, $lamp) === 1 && $money(2) === 50000 && $held() === 0, 'when staff take a thing out of the city the orders for it are paid back');
 want_place(2, $lamp, 5, 500, 1);
 $db->exec('UPDATE `users` SET `money` = 2147483000 WHERE `userid` = 2');
-check(want_drop(0, $lamp) === 0 && $money(2) === 2147483000 && $held() === 2500 && str_contains($say(want_off(2, $one("SELECT `id` FROM `v4_wants` WHERE `state` = 'open'"))), 'could not carry'), 'whoever could not carry the money then does not lose it: the order is over, and holds it');
-$db->exec('UPDATE `users` SET `money` = 47500 WHERE `userid` = 2');
-check(want_settle() === 1 && $money(2) === 50000 && $held() === 0, 'and it comes back when they can');
+check(want_drop(0, $lamp) === 1 && $money(2) === 2147483000 + 2500 && $held() === 0 && want_settle() === 0 && $money(2) === 2147483000 + 2500, 'whatever they carry, and once');
+$db->exec('UPDATE `users` SET `money` = 50000 WHERE `userid` = 2');
 check(want_next(0, 1000) === 0 && want_next(MCC_WANT_CLOSE, 1000) === 1060, 'the clock looks again in a minute when there were too many to close at once');
 want_place(2, $lamp, 5, 500, 1);
 check(abs(want_next(0, time()) - time() - 86400) < 5, 'and otherwise when the next one ends');

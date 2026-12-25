@@ -61,8 +61,10 @@ echo "<h3>Loan Shark</h3>{$said}<p class='lede'>" . match (true) {
     $today >= MCC_LOAN_GROWS => 'You owe him <b>' . money_formatter($l['owed']) . '</b>. It has stopped growing.',
     default => 'You owe him <b>' . money_formatter($l['owed']) . '</b>. It goes up again in ' . clock_left(86400 - (time() - $l['taken']) % 86400) . '.',
 } . '</p>';
+$bar = $l === null ? loan_bar($ir) ?? loan_roof((int)$userid, accounts_others((int)$userid)) : null;
+$known = $bar !== null && $bar !== loan_bar($ir) ? "<p class='quiet'>If the people at your address really are other people, <a href='tickets.php'>tell staff</a>. They can write you down as a household.</p>" : '';
 $form = $l === null
-    ? play_form('loanshark.php', 'loan', amount_field('amount', $max, 'Borrow', ['A little' => MCC_LOAN_MIN, 'Half' => intdiv($max, 2), 'All he will lend' => $max]) . loan_steps(null, $rate, $n, 0) . "<button class='big'>Take his money</button>", ['do' => 'borrow'], 'loan-form')
+    ? ($bar !== null ? "<p class='quiet'>" . e($bar) . '</p>' . $known : play_form('loanshark.php', 'loan', amount_field('amount', $max, 'Borrow', ['A little' => MCC_LOAN_MIN, 'Half' => intdiv($max, 2), 'All he will lend' => $max]) . loan_steps(null, $rate, $n, 0) . "<button class='big'>Take his money</button>", ['do' => 'borrow'], 'loan-form'))
     : play_form('loanshark.php', 'loan', ($l['share'] > 0 ? loan_line($l) : loan_steps($l, $rate, $n, $today)) . amount_field('amount', min($me['money'], $l['owed']), 'Pay him', ['Half' => intdiv(min($me['money'], $l['owed']), 2), $me['money'] >= $l['owed'] ? 'Clear it' : 'All you have' => min($me['money'], $l['owed'])]) . "<button class='big'" . ($me['money'] < 1 ? ' disabled' : '') . '>Hand it over</button>', ['do' => 'repay'], 'loan-form');
 echo $l !== null && $l['overdue'] && $l['share'] === 0 ? $talk . $form : $form . $talk;
 if ($l !== null && school_knows((int)$userid, 'figures') && (perks_of((int)$userid)['school:sums'] ?? '') !== (string)$l['taken']) {

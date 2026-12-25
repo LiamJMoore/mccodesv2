@@ -9,6 +9,9 @@ declare(strict_types=1);
 
 global $db, $set;
 require_once('globals_nonauth.php');
+if (schema_behind()) {
+    schema_upgrade();
+}
 if (!verify_csrf_code('login', in_str('verf', 64, '', $_POST)))
 {
     auth_page_stop('That took too long', 'Your request has expired for security reasons! Please try again.');

@@ -326,7 +326,7 @@ if ($bid > 0 && ($b = corner_bout($bid)) !== null) {
             } else {
                 $pick = '';
                 foreach ($b['a_user'] === $uid ? ['a'] : ['a', 'b'] as $n => $x) {
-                    $ch = $x === 'a' ? $b['chance'] : 1000 - $b['chance'];
+                    $ch = $b['a_user'] === $uid ? corner_own_chance($b, $people) : ($x === 'a' ? $b['chance'] : 1000 - $b['chance']);
                     $pick .= "<label class='cn-odd'><input type='radio' name='on' value='" . $b[$x] . "'" . ($n === 0 ? ' checked' : '') . ' /><span><b>' . $call($x) . '</b><small>' . round($ch / 10) . ' in 100. $100 comes back as $' . corner_pays($ch) . '</small></span></label>';
                 }
                 echo '<h4>The house will take a bet</h4>' . $form('bet', "<fieldset class='cn-odds'><legend class='quiet'>The house keeps about " . MCC_CORNER_BET['house'] . " in every 100. A draw gives your stake back.</legend>{$pick}</fieldset>" . amount_field('stake', min($cap, max(10, intdiv($cap, 4))), 'Stake, up to ' . money_formatter($cap), ['Half' => intdiv($cap, 2), 'Most' => $cap]) . '<button>Buy the ticket</button>', ['id' => $bid], 'cn-bet', "corner.php?bout={$bid}");

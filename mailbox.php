@@ -51,7 +51,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $compose = $do === 'send' && $with === null;
     } elseif ($do === 'send') {
         $who = $with !== null ? ['userid' => $with] : mailbox_who($to);
-        $why = $who === null ? ($to === '' ? 'Say who it is for.' : 'There is no player called ' . e($to) . '.') : mailbox_send($userid, (int)$who['userid'], in_str('text', 20000, '', $_POST));
+        $npc = $who !== null && (int)$db->value('SELECT `user_level` FROM `users` WHERE `userid` = ?', [$who['userid']], 1) === 0;
+        $why = $npc ? 'They are played by the computer, and answer no letters.' : ($who === null ? ($to === '' ? 'Say who it is for.' : 'There is no player called ' . e($to) . '.') : mailbox_send($userid, (int)$who['userid'], in_str('text', 20000, '', $_POST)));
         if ($why === null) {
             $with = (int)$who['userid'];
             $draft = '';
@@ -92,7 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // who the open conversation is with
 $other = null;
 if ($with !== null) {
-    $other = $with === 0 ? ['userid' => 0, 'username' => 'The game', 'level' => 0, 'laston' => 0] : $db->row('SELECT `userid`, `username`, `level`, `laston`, `hospital`, `jail` FROM `users` WHERE `userid` = ?', [$with]);
+    $other = $with === 0 ? ['userid' => 0, 'username' => 'The game', 'level' => 0, 'laston' => 0] : $db->row('SELECT `userid`, `username`, `level`, `laston`, `hospital`, `jail`, `user_level` FROM `users` WHERE `userid` = ?', [$with]);
     $before = in_int('before', 0, $_GET);
     $lines = $with === $userid ? [] : mailbox_lines($userid, $with, $before);
     if ($with === $userid || ($other === null && !$lines)) {
@@ -101,6 +102,7 @@ if ($with !== null) {
         $compose = true;
     } else {
         $other ??= ['userid' => $with, 'username' => '', 'level' => 0, 'laston' => 0];
+        $npc = $with > 0 && (int)($other['user_level'] ?? 1) === 0;            // a resident, or a fighter from the tent: nobody is there to read a letter
         mailbox_read($userid, $with);
     }
 }
@@ -130,14 +132,13 @@ if ($with !== null) {
     $face = $with === 0 ? "<span class='face mail-game'>" . ui_icon('megaphone', 24) . '</span>' : "<a href='viewuser.php?u={$with}' tabindex='-1' aria-hidden='true'>" . art_face_img($with, 48) . '</a>';
     $ignored = $with > 0 && talk_ignores($userid, $with);
     echo "<header class='mail-who'>{$face}<div><b>" . ($with === 0 ? 'The game' : "<a href='viewuser.php?u={$with}'>" . people_name($with, $other['username']) . '</a>') . '</b><small>'
-        . ($with === 0 ? 'Notices from the city' : "Level {$other['level']}, " . ((int)$other['laston'] > time() - MCC_ONLINE_SECONDS ? 'online now' : 'last seen ' . talk_ago((int)$other['laston']))) . "</small></div><details class='mail-more' id='mail-more'><summary>Manage</summary><div>"
-        . ($with > 0 ? $form("<button name='do' value='" . ($ignored ? "hear' class='ghost'>Take their mail again" : "ignore' class='ghost'>Ignore them") . '</button>', ['with' => $with]) . "<a class='btn ghost' href='contactlist.php?action=add&amp;ID={$with}'>Add to contacts</a>" : '')
-        . $form("<button name='do' value='drop' class='danger'>Delete conversation</button>", ['with' => $with]) . '</div></details></header>'
-        . "<ol class='mail-lines' data-mail-lines tabindex='0' aria-label='Messages'>";
+        . ($with === 0 ? 'Notices from the city' : "Level {$other['level']}, " . ($npc ? 'played by the computer' : ((int)$other['laston'] > time() - MCC_ONLINE_SECONDS ? 'online now' : 'last seen ' . talk_ago((int)$other['laston'])))) . "</small></div><details class='mail-more' id='mail-more'><summary>Manage</summary><div>"
+        . ($with > 0 && !$npc ? $form("<button name='do' value='" . ($ignored ? "hear' class='ghost'>Take their mail again" : "ignore' class='ghost'>Ignore them") . '</button>', ['with' => $with]) . "<a class='btn ghost' href='contactlist.php?action=add&amp;ID={$with}'>Add to contacts</a>" : '')
+        . $form("<button name='do' value='drop' class='danger'>Delete conversation</button>", ['with' => $with]) . '</div></details></header>' . ($npc && !$lines ? '' : "<ol class='mail-lines' data-mail-lines tabindex='0' aria-label='Messages'>");
     if (count($lines) === MCC_MAIL_LINES) {
         echo "<li class='mail-earlier'><a class='btn ghost' href='mailbox.php?with={$with}&amp;before={$lines[0]['mail_id']}'>Earlier messages</a></li>";
     }
-    if (!$lines) {
+    if (!$lines && !$npc) {
         echo "<li class='mail-day'>" . ($before > 0 ? 'That is the start of it.' : 'You have not written to each other yet.') . '</li>';
     }
     $day = '';
@@ -152,9 +153,11 @@ if ($with !== null) {
         echo "<li class='" . ($mine ? 'mine' : 'theirs') . "'><div class='mail-slip'>" . ($subject !== '' ? "<b>{$subject}</b>" : '') . '<p>' . mailbox_words($m['mail_text']) . "</p></div><div class='mail-meta'><time datetime='" . date('c', (int)$m['mail_time']) . "' title='" . date('j F Y, g:i a', (int)$m['mail_time']) . "'>" . date('g:i a', (int)$m['mail_time']) . '</time>'
             . $form("<button name='do' value='delete' class='linkish'>Delete</button>" . ($mine || $with === 0 ? '' : "<button name='do' value='report' class='linkish'>Report</button>"), ['with' => $with, 'id' => $m['mail_id']]) . '</div></li>';
     }
-    echo '</ol>';
+    echo $npc && !$lines ? '' : '</ol>';
     if ($before > 0) {
         echo "<p><a class='btn ghost' href='mailbox.php?with={$with}'>Latest messages</a></p>";
+    } elseif ($npc) {
+        echo "<p>They are played by the computer, and answer no letters. <a href='viewuser.php?u={$with}'>See them</a>, or <a href='userlist.php'>write to a player</a>.</p>";
     } elseif ($with > 0 && $other['username'] !== '') {
         echo ($ignored ? "<p class='quiet'>You are ignoring them, so they cannot answer.</p>" : '')
             . $form("<label for='mail-text' class='mail-label'>Your message</label><textarea id='mail-text' name='text' rows='2' placeholder='Write back' required>" . text_show($draft) . "</textarea><button name='do' value='send'>Send</button>", ['with' => $with], 'mail-say');
@@ -162,7 +165,7 @@ if ($with !== null) {
         echo "<p class='quiet'>" . ($with === 0 ? 'Nobody reads replies to these.' : 'They have left the game. There is nobody to write to.') . '</p>';
     }
 } elseif ($compose) {
-    $contacts = contact_rows('contacts', $userid);
+    $contacts = array_filter(contact_rows('contacts', $userid), 'real_person');
     echo '<h4>Write to somebody</h4>';
     if ($contacts) {
         echo "<ul class='mail-people' aria-label='Your contacts'>";
