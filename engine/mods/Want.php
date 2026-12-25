@@ -16,7 +16,7 @@ declare(strict_types=1);
  * to each other here; and every sale is a line in the market's log, where staff see it. What has a star on stays where it is.
  *
  * RESIDENTS put some up themselves, for things no shop or resident sells (ResidentOrders.php), at the price they give for a listing or a tenth over what it costs to make one, and
- * within the same day's limit for each player (resident_room). They bring what players ask for once an order has stood half an hour, if it pays what they would list it for.
+ * within the same day's limit for each player (resident_room). They bring what players ask for once other players have had first go at it (resident_first_pick), if it pays what they would list it for.
  */
 const MCC_WANT_DAYS = [1, 3, 7, 14];
 const MCC_WANT_OPEN = 10;                  // orders one player may have up
@@ -258,21 +258,22 @@ function want_where(string $q, int $type, int $now): array
     return [$where, $with];
 }
 
-/** How many orders of other people there are for a search, as SQL for a sub-query: [it, its values]. */
+/** How many orders of other people there are for a search, and how many of those are residents', as SQL for a sub-query of one row, `n` and `npc`: [it, its values]. */
 function want_count(string $q, int $type, int $me): array
 {
     [$where, $with] = want_where($q, $type, time());
-    return ["SELECT COUNT(*) FROM `v4_wants` AS w INNER JOIN `items` AS i ON i.`itmid` = w.`item` INNER JOIN `users` AS u ON u.`userid` = w.`userid` WHERE {$where} AND w.`userid` <> ?", [...$with, $me]];
+    return ["SELECT COUNT(*) AS `n`, COALESCE(SUM(u.`user_level` = 0), 0) AS `npc` FROM `v4_wants` AS w INNER JOIN `items` AS i ON i.`itmid` = w.`item` INNER JOIN `users` AS u ON u.`userid` = w.`userid` WHERE {$where} AND w.`userid` <> ?", [...$with, $me]];
 }
 
-/** A page of other people's orders, first those for what the player has with them, and players' before residents'. 'held' is how many that is, 'star' whether they are keeping it. */
-function want_list(string $q, int $type, int $me, int $page): array
+/** A page of other people's orders: players' before residents', and in each first those for what the player has with them. 'held' is how many that is, 'star' whether they are keeping it. $who: one of MCC_FOLK. */
+function want_list(string $q, int $type, int $me, int $page, string $who = 'all'): array
 {
     global $db;
     [$where, $with] = want_where($q, $type, time());
-    return $db->all("SELECT w.*, i.*, u.`username`, COALESCE(h.`n`, 0) AS `held`, EXISTS (SELECT 1 FROM `v4_kit_stars` AS k WHERE k.`userid` = ? AND k.`item` = w.`item`) AS `star` FROM `v4_wants` AS w INNER JOIN `items` AS i ON i.`itmid` = w.`item` INNER JOIN `users` AS u ON u.`userid` = w.`userid`
+    $where .= ['players' => ' AND u.`user_level` <> 0', 'residents' => ' AND u.`user_level` = 0'][$who] ?? '';
+    return $db->all("SELECT w.*, i.*, u.`username`, u.`user_level`, COALESCE(h.`n`, 0) AS `held`, EXISTS (SELECT 1 FROM `v4_kit_stars` AS k WHERE k.`userid` = ? AND k.`item` = w.`item`) AS `star` FROM `v4_wants` AS w INNER JOIN `items` AS i ON i.`itmid` = w.`item` INNER JOIN `users` AS u ON u.`userid` = w.`userid`
         LEFT JOIN (SELECT `inv_itemid`, MAX(`inv_qty`) AS `n` FROM `inventory` WHERE `inv_userid` = ? AND `inv_qty` > 0 GROUP BY `inv_itemid`) AS h ON h.`inv_itemid` = w.`item`
-        WHERE {$where} AND w.`userid` <> ? ORDER BY h.`n` IS NULL, u.`user_level` = 0, w.`id` DESC LIMIT " . MCC_WANT_PAGE . ' OFFSET ' . (max(1, $page) - 1) * MCC_WANT_PAGE, [$me, $me, ...$with, $me]);
+        WHERE {$where} AND w.`userid` <> ? ORDER BY u.`user_level` = 0, h.`n` IS NULL, w.`id` DESC LIMIT " . MCC_WANT_PAGE . ' OFFSET ' . (max(1, $page) - 1) * MCC_WANT_PAGE, [$me, $me, ...$with, $me]);
 }
 
 /** A player's own open orders. */
@@ -291,13 +292,13 @@ function want_best(int $item, int $me): ?array
 
 // ---- residents
 
-/** A resident brings some of what a player has asked for, if it pays what they would list it for. Whether anything came of it. */
-function want_resident_brings(array $u): bool
+/** A resident brings some of what a player has asked for, if it pays what they would list it for. Whether anything came of it. $seen: resident_onlookers(), if the caller has asked. */
+function want_resident_brings(array $u, ?array $seen = null): bool
 {
     global $db;
     $id = (int)$u['userid'];
     $w = $db->row("SELECT w.`id`, w.`item`, w.`left_n`, p.`cost` FROM `v4_wants` AS w INNER JOIN `v4_resident_prices` AS p ON p.`item` = w.`item` AND p.`ask` > 0 AND w.`price` >= p.`ask` AND p.`cost` <= ?
-        INNER JOIN `users` AS b ON b.`userid` = w.`userid` AND b.`user_level` <> 0 WHERE w.`state` = 'open' AND w.`ends` > ? AND w.`made` < ? ORDER BY w.`id` LIMIT 1", [(int)$u['money'], time(), time() - MCC_RESIDENT_WAIT]);
+        INNER JOIN `users` AS b ON b.`userid` = w.`userid` AND b.`user_level` <> 0 WHERE w.`state` = 'open' AND w.`ends` > ? AND w.`made` <= " . resident_first_pick('b.`userid`', 'b.`level`', $seen) . ' ORDER BY w.`id` LIMIT 1', [(int)$u['money'], time()]);
     if ($w === null) {
         return false;
     }

@@ -35,7 +35,7 @@ if ($is['lost']) {
     }
     echo '</ul>';
 } else {
-    echo '<p>Nothing. No money went, nobody who works for you left, and no house, block or famous weapon changed hands.</p>';
+    echo '<p>Nothing. No money went, nobody laid you out, nobody who works for you left, and no house, block or famous weapon changed hands.</p>';
 }
 echo "</section><section><h4>Still yours</h4><ul class='slip'>";
 foreach (array_slice($is['kept'], 0, 6) as [$name, $href, $n]) {
@@ -48,7 +48,8 @@ foreach (array_slice($easy, 0, 3) as $s) {
 }
 $boost = catchup_line($ir);
 echo '</ol>' . ($boost !== '' ? "<p class='quiet'>{$boost}</p>" : '') . "</section><section><h4>What changed</h4><ul class='changed'>";
-foreach (kin_changes($ir, (int)$a['left_at'], false) as [$icon, $html]) {
+$said = home_said($ir);
+foreach ([...($said === null ? [] : [['chat', $said['text']]]), ...kin_changes($ir, (int)$a['left_at'], false)] as [$icon, $html]) {
     echo '<li>' . ui_icon($icon, 20) . "<span>{$html}</span></li>";
 }
 echo '</ul></section></div>' . city_digest((int)$a['left_at'], $userid, 'What the city did');

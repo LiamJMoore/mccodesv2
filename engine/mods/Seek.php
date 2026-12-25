@@ -14,6 +14,7 @@ declare(strict_types=1);
  */
 const MCC_SEEK_PAGE = 25;
 const MCC_SEEK_MOST = 500;                 // people one search will list
+const MCC_SEEK_FEW = 6;                    // residents shown when a name is no player's
 const MCC_SEEK_GANGS = 40;                 // gangs one typed name may stand for
 const MCC_SEEK_SEEN = ['now' => [MCC_ONLINE_SECONDS, 'About now'], 'hour' => [3600, 'Last hour'], 'day' => [86400, 'Last day'], 'week' => [604800, 'Last week'], 'month' => [2592000, 'Last month']];
 const MCC_SEEK_STATE = ['free' => 'On the street', 'hospital' => 'In hospital', 'jail' => 'In jail'];
@@ -97,11 +98,16 @@ function seek_gangs(string $text): array
 
 /**
  * The numbers of everybody who fits, in order, one more than MCC_SEEK_MOST when there are more than that. $gangs from seek_gangs().
+ * Of both kinds, the players come first and are asked for first: residents only fill what room they leave.
  * Conditions are plain columns of `users`, so the key answers most of them; anything about another table comes last.
  */
 function seek_ids(array $q, int $me, array $gangs = [], ?int $now = null): array
 {
     global $db;
+    if (($q['folk'] ?? '') === 'all') {
+        $real = seek_ids(array_diff_key($q, ['folk' => 1]), $me, $gangs, $now);
+        return count($real) > MCC_SEEK_MOST ? $real : array_slice([...$real, ...seek_ids(['folk' => 'residents'] + $q, $me, $gangs, $now)], 0, MCC_SEEK_MOST + 1);
+    }
     $ask = function (array $q) use ($db, $me, $gangs, $now): array {
         [$sql, $with] = seek_sql($q, $me, $gangs, $now ?? time());
         return array_map('intval', array_column($db->all($sql, $with), 'userid'));
@@ -115,12 +121,12 @@ function seek_ids(array $q, int $me, array $gangs = [], ?int $now = null): array
     return resident_nearest($level, MCC_SEEK_MOST + 1, fn (int $a, int $b): array => max($a, $from) > min($b, $to) ? [] : $ask(array_replace($q, ['from' => max($a, $from), 'to' => min($b, $to)])));
 }
 
-/** That question as SQL: [sql, values]. */
+/** That question as SQL, of the one kind or the other: [sql, values]. */
 function seek_sql(array $q, int $me, array $gangs, int $now): array
 {
     $folk = $q['folk'] ?? '';
     // a resident who has left town is kept, in no city
-    $where = [match ($folk) { 'residents' => '`u`.`user_level` = 0 AND `u`.`location` > 0', 'all' => '`u`.`location` > 0', default => '`u`.`user_level` > 0' }];
+    $where = [$folk === 'residents' ? '`u`.`user_level` = 0 AND `u`.`location` > 0' : '`u`.`user_level` > 0'];
     $with = [];
     $add = function (string $sql, mixed ...$v) use (&$where, &$with): void {
         $where[] = $sql;

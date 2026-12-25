@@ -93,9 +93,9 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check("mailbox.php?action=compose" not in body and "Propose" not in body and "Send cash" not in body and "st-on" not in body, "and offers no letters, money or marriage, and nobody is online")
     check("Fights won" not in body and "Crimes" not in body.split("played by the computer")[0].split('class="page"')[-1] and f"achievements.php?u={who}" not in body, "nor a player's card of fights, crimes and medals, which are not kept for them")
     check(name.replace(" (resident)", "") in p.get("/residents.php")[2], "they are at home on the residents' page")
-    body = p.get("/userlist.php")[2]
-    check("(resident)" in body and ">4 players</a> and " in body and ">40 residents</a>. Residents are played by the computer" in body, "the list of everybody has them in it, counted apart from players", re.findall(r"<p class='lede'>.*?</p>", body))
-    only = p.get("/userlist.php?who=players")[2]
+    body = p.get("/userlist.php?who=all")[2]
+    check("(resident)" in body and "Players <small>4</small>" in body and "Residents <small>40</small>" in body and "Residents are played by the computer" in body, "the list of everybody has them in it, counted apart from players", re.findall(r"<nav class='tabs folk-tabs'.*?</nav>", body))
+    only = p.get("/userlist.php")[2]
     check("(resident)" not in only and "player1" in only and "player1" not in re.search(r"<ol class='people'.*?</ol>", p.get("/userlist.php?who=residents")[2], re.S)[0], "or only the one kind")
     sql(f"UPDATE v4_residents SET did_at = UNIX_TIMESTAMP(), doing = 'train', starts = HOUR(FROM_UNIXTIME(UNIX_TIMESTAMP())) WHERE userid = {who}")
     sql(f"UPDATE v4_residents SET did_at = UNIX_TIMESTAMP(), starts = MOD(userid, 24) WHERE userid <> {who}")      # some of them up from every hour of the day

@@ -80,16 +80,14 @@ function block_page(array $ir): void
         echo "<p class='none-yet'><b>Nobody is on it.</b> There is a Block button on every profile, and beside every letter and line of chat.</p>";
         return;
     }
-    echo '<h4>' . number_format(count($rows)) . (count($rows) === 1 ? ' name' : ' names') . " <small>There is room for {$most}." . ($member ? '' : " A member has room for " . MCC_BLOCK_MAX[1] . ', and for notes.') . "</small></h4><ul class='of-enemies'>";
-    foreach ($rows as $r) {
+    echo '<h4>' . number_format(count($rows)) . (count($rows) === 1 ? ' name' : ' names') . " <small>There is room for {$most}." . ($member ? '' : " A member has room for " . MCC_BLOCK_MAX[1] . ', and for notes.') . '</small></h4>' . real_list($rows, function (array $r) use ($member, $token): string {
         $id = (int)$r['userid'];
         $note = (string)$r['comment'];
         $words = $note === '' ? "<span class='none'>Write a note</span>" : e($note);
-        echo "<li><a class='pic' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, 52) . "</a><div class='who'><b><a href='viewuser.php?u={$id}'>" . plate_name($id, (string)$r['username']) . "</a></b><small>Level {$r['level']}, ID {$id}</small></div>"
+        return "<li class='" . (real_person($r) ? 'real' : 'npc') . "'><a class='pic' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, 52) . "</a><div class='who'><b><a href='viewuser.php?u={$id}'>" . plate_name($id, (string)$r['username']) . "</a></b><small>Level {$r['level']}, ID {$id}</small></div>"
             . ($member ? "<details class='note' id='note{$r['entry']}'><summary>{$words}</summary>" . play_form('blacklist.php', 'list_enemies', "<input type='text' name='comment' maxlength='255' value='" . e($note) . "' aria-label='What they did' /><button class='ghost'>Save</button>", ['do' => 'note', 'entry' => $r['entry']], '', $token) . '</details>' : "<p class='note'>" . e($note) . '</p>')
             . "<div class='acts'>" . play_form('blacklist.php', 'list_enemies', "<button class='ghost'>Unblock</button>", ['do' => 'remove', 'entry' => $r['entry']], '', $token) . '</div></li>';
-    }
-    echo '</ul>';
+    }, "<ul class='of-enemies'>");
 }
 
 /** A front door from the inside: the chain on, the letter box screwed shut, and light under it. */

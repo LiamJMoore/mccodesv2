@@ -3,12 +3,13 @@
 declare(strict_types=1);
 /**
  * LMCodes: every gang in the city and how its door stands (engine/mods/Crewlist.php has the rules, CrewlistView.php the drawing).
- *   gangcentral.php                the doors: ?taking=1 &fit=1 &size= &sort= &p=
+ *   gangcentral.php                the doors: ?who=players|residents &taking=1 &fit=1 &size= &sort= &p=
  *   gangcentral.php?view=letters   for somebody with no gang: applications, invitations, and their name on the list of people looking
  *   gangcentral.php?view=desk      for somebody who takes people in: the card, and that list
  */
 global $db, $ir, $userid, $h;
 require_once('globals.php');
+const CREW_FRONTS = 4;                    // residents' gangs shown in full; the rest are a line each
 $said = '';
 $do = in_str('do', 10, '', $_GET);
 $view = in_choice('view', ['letters', 'desk'], '', $_GET);
@@ -74,27 +75,43 @@ if ($view === 'desk') {
     exit;
 }
 
-$f = ['taking' => in_int('taking', 0, $_GET) === 1, 'fit' => in_int('fit', 0, $_GET) === 1, 'size' => in_choice('size', array_keys(MCC_CREW_SIZES), '', $_GET), 'sort' => in_choice('sort', array_keys(MCC_CREW_SORTS), 'respect', $_GET)];
-[$rows, $all, $page] = crew_gangs($f, $me['level'], in_int('p', 1, $_GET));
-$keep = array_filter(['taking' => (int)$f['taking'], 'fit' => (int)$f['fit'], 'size' => $f['size'], 'sort' => $f['sort'] === 'respect' ? '' : $f['sort']]);
-$filtered = $f['taking'] || $f['fit'] || $f['size'] !== '';
-if ($letters !== null && array_filter($rows, fn (array $g): bool => crew_door($g) === 'open')) {
-    $me['left'] = array_column($db->all('SELECT `gang`, `at` FROM `v4_gang_left` WHERE `userid` = ?', [$userid]), 'at', 'gang');
+$who = folk_asked('who', 'all');
+$or = $letters !== null ? 'near' : 'respect';
+$f = ['taking' => in_int('taking', 0, $_GET) === 1, 'fit' => in_int('fit', 0, $_GET) === 1, 'size' => in_choice('size', array_keys(MCC_CREW_SIZES), '', $_GET), 'sort' => in_choice('sort', array_keys(MCC_CREW_SORTS), $or, $_GET)];
+[$rows, $all, $page, $many] = crew_gangs($f + ['npc' => $who === 'residents', 'real' => $who === 'players', 'me' => $letters !== null ? $userid : 0], $me['level'], in_int('p', 1, $_GET));
+$keep = array_filter(['taking' => (int)$f['taking'], 'fit' => (int)$f['fit'], 'size' => $f['size'], 'sort' => $f['sort'] === $or ? '' : $f['sort']]);
+$sifted = $keep !== [];
+if ($letters !== null) {
+    $me['left'] = array_filter(array_column($rows, 'left_at', 'gangID'));
     $me['walked'] = $letters['walked'];
 }
-people_prime(array_column($rows, 'gangPRESIDENT'));
-$known = crew_known($rows);
+// the players' gangs in full, and the residents' that would have this reader; the others are a line each, unless they were asked for
+$real = array_filter($rows, fn (array $g): bool => $g['charter'] === null);
+$fronts = $npc = array_diff_key($rows, $real);
+$lines = [];
+if ($who === 'all' && !$sifted) {
+    $fronts = array_slice(array_filter($npc, fn (array $g): bool => (int)$g['gangID'] === $mine || $letters !== null && crew_closed($g, $me['level']) === ''), 0, CREW_FRONTS, true);
+    $lines = array_diff_key($npc, $fronts);
+}
+people_prime(array_column($real + $fronts, 'gangPRESIDENT'));
+$known = crew_known($real + $fronts);
 echo '<p class="lede">' . ($letters !== null ? ($letters['bids'] ? "<a href='gangcentral.php?view=letters'>Somebody wants you</a>. Read their letter before you knock on anything." : 'Nobody lasts long alone. Read what is on the door, then knock.') : 'Who else is in town, and how their doors stand.') . '</p>';
 $box = fn (string $k, string $name): string => "<label class='chip'><input type='checkbox' name='{$k}' value='1'" . ($f[$k] ? ' checked' : '') . " /><span>{$name}</span></label>";
-echo "<form class='crew-find' action='gangcentral.php' method='get'>" . $box('taking', 'Taking people now') . $box('fit', 'I qualify') . "<div><label for='cf-size'>Size</label><select id='cf-size' name='size'><option value=''>Any size</option>" . crew_options(MCC_CREW_SIZES, $f['size']) . "</select></div><div><label for='cf-sort'>First</label><select id='cf-sort' name='sort'>" . crew_options(MCC_CREW_SORTS, $f['sort']) . "</select></div><button class='ghost'>Show</button></form>" . crew_defs();
+$to = fn (array $more): string => 'gangcentral.php' . (($q = http_build_query($more)) !== '' ? '?' . $q : '');
+echo folk_tabs($who, fn (string $k): string => e($to($keep + ($k === 'all' ? [] : ['who' => $k]))), $many) . "<details class='crew-sift'" . ($sifted ? ' open' : '') . "><summary>Narrow it down</summary><form class='crew-find' action='gangcentral.php' method='get'>" . ($who === 'all' ? '' : "<input type='hidden' name='who' value='{$who}' />") . $box('taking', 'Taking people now') . $box('fit', 'I qualify') . "<div><label for='cf-size'>Size</label><select id='cf-size' name='size'><option value=''>Any size</option>" . crew_options(MCC_CREW_SIZES, $f['size']) . "</select></div><div><label for='cf-sort'>First</label><select id='cf-sort' name='sort'>" . crew_options(MCC_CREW_SORTS, $f['sort']) . "</select></div><button class='ghost'>Show</button></form></details>" . crew_defs();
 if (!$rows) {
-    echo $filtered ? "<p class='crew-nil'><b>No door like that.</b> <a href='gangcentral.php'>Show them all</a>" . ($letters !== null ? ", or <a href='gangcentral.php?view=letters'>put your own name up</a> and let them come to you.</p>" : '.</p>')
-        : "<p class='crew-nil'><b>The street is empty.</b> No gang has a door in this city yet. The first one gets its pick of the corners.</p>";
+    echo $sifted ? "<p class='crew-nil'><b>No door like that.</b> <a href='gangcentral.php'>Show them all</a>" . ($letters !== null ? ", or <a href='gangcentral.php?view=letters'>put your own name up</a> and let them come to you.</p>" : '.</p>')
+        : ($who === 'players' && $many['residents'] > 0 ? "<p class='crew-nil'><b>No player has a gang yet.</b> The first one gets its pick of the corners.</p>" : "<p class='crew-nil'><b>The street is empty.</b> No gang has a door in this city yet. The first one gets its pick of the corners.</p>");
 }
-echo "<div class='street'>";
-foreach ($rows as $g) {
-    $id = (int)$g['gangID'];
-    echo crew_front($g, $known[$id], crew_action($g, $me, http_build_query($keep + ($page > 1 ? ['p' => $page] : []))), $id === $mine ? " <span class='tag gold'>Yours</span>" : '');
+$keep += $who === 'all' ? [] : ['who' => $who];
+$front = fn (array $g): string => crew_front($g, $known[(int)$g['gangID']], crew_action($g, $me, http_build_query($keep + ($page > 1 ? ['p' => $page] : []))), (int)$g['gangID'] === $mine ? " <span class='tag gold'>Yours</span>" : '');
+$both = $real && $npc;
+if ($real) {
+    echo ($both ? "<h4 class='crew-by'>Run by players</h4>" : '') . "<div class='street'>" . implode('', array_map($front, $real)) . ($npc || $letters === null ? '' : crew_lot((int)$ir['money'])) . '</div>';
 }
-echo ($letters !== null ? crew_lot((int)$ir['money']) : '') . '</div>' . talk_pager($page, max(1, (int)ceil($all / MCC_CREW_PAGE)), fn (int $n): string => 'gangcentral.php?' . http_build_query($keep + ['p' => $n])) . '</div>';
+if ($npc) {
+    echo ($both || $who === 'all' ? "<h4 class='crew-by'>Run by residents</h4>" . ($letters !== null ? "<p class='quiet crew-why'>Played by the computer. One of them gets up when a player wants a chair.</p>" : '') : '') . ($fronts ? "<div class='street'>" . implode('', array_map($front, $fronts)) . ($lines || $letters === null ? '' : crew_lot((int)$ir['money'])) . '</div>' : '')
+        . ($lines ? ($fronts ? "<h4 class='crew-by'>The other residents&rsquo; gangs</h4>" : '') . crew_lines($lines, $me['level'], $letters !== null) : '');
+}
+echo ($letters !== null && ($npc ? $lines || !$fronts : !$real) ? "<div class='street'>" . crew_lot((int)$ir['money']) . '</div>' : '') . talk_pager($page, max(1, (int)ceil($all / MCC_CREW_PAGE)), fn (int $n): string => $to($keep + ['p' => $n])) . '</div>';
 $h->endpage();

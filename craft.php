@@ -39,15 +39,16 @@ $wait = array_filter($recipes, fn (array $r): bool => $r['stand']['can'] < 1 && 
 $locked = array_filter($recipes, fn (array $r): bool => $r['stand']['locked']);
 uasort($wait, fn (array $x, array $y): int => $y['stand']['near'] <=> $x['stand']['near'] ?: (int)$x['min_level'] <=> (int)$y['min_level']);
 
-/** One recipe: the parts, a hand to put them together, and what comes out. */
-$bench = function (array $r) use ($have, $sold, $token, $cash): string {
+/** One recipe: the parts, a hand to put them together, and what comes out. The first so many parts have their picture, about ten recipes' worth; further down there is an outline (css/page/craft.css). */
+$drawn = 0;
+$bench = function (array $r) use (&$drawn, $have, $sold, $token, $cash): string {
     $st = $r['stand'];
     $parts = '';
     $where = [];
     foreach ($r['parts'] as $p) {
         $held = $have[(int)$p['item']] ?? 0;
         $ok = $held >= (int)$p['qty'];
-        $parts .= '<li' . ($ok ? '' : " class='gone'") . "><a href='iteminfo.php?ID={$p['item']}'>" . item_art($p, 64) . '<span>' . e((string)$p['itmname']) . '</span></a><b>' . ($ok ? "{$p['qty']} of {$p['qty']}" : "{$held} of {$p['qty']}") . '<small>' . ($ok ? ($held > (int)$p['qty'] ? 'you have ' . number_format($held) : 'ready') : 'missing') . '</small></b></li>';
+        $parts .= '<li' . ($ok ? '' : " class='gone'") . "><a href='iteminfo.php?ID={$p['item']}'>" . (++$drawn <= 30 ? item_art($p, 64) : '') . '<span>' . e((string)$p['itmname']) . '</span></a><b>' . ($ok ? "{$p['qty']} of {$p['qty']}" : "{$held} of {$p['qty']}") . '<small>' . ($ok ? ($held > (int)$p['qty'] ? 'you have ' . number_format($held) : 'ready') : 'missing') . '</small></b></li>';
         if (!$ok) {
             $at = $sold[(int)$p['item']] ?? null;
             $where[] = '<b>' . number_format($st['short'][(int)$p['item']]) . ' &times; ' . e((string)$p['itmname']) . '</b>, ' . ($at === null ? (($heap = tip_heap_of((string)$p['itmname'])) === null ? 'not sold in any shop' : "dug out of <a href='tip.php'>the Tip</a> (" . MCC_TIP_HEAPS[$heap][0] . ')') : ($at['here'] ? "sold here at <a href='shops.php?shop={$at['shop']}'>" . e($at['name']) . '</a>' : 'sold at ' . e($at['name']) . " in <a href='monorail.php'>" . e($at['city']) . '</a>'));

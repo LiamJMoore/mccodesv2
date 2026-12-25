@@ -87,7 +87,7 @@ function stall_add(int $userid, int $inv_id, int $qty, int $price): ?string
         if ($item === 0 || !item_take_row($userid, $inv_id, $qty)) {
             return false;
         }
-        $db->exec('INSERT INTO `v3_stall_stock` (`userid`, `item`, `qty`, `price`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE `qty` = `qty` + VALUES(`qty`), `price` = VALUES(`price`)', [$userid, $item, $qty, $price]);
+        $db->exec('INSERT INTO `v3_stall_stock` (`userid`, `item`, `qty`, `price`, `since`) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE `qty` = `qty` + VALUES(`qty`), `price` = VALUES(`price`)', [$userid, $item, $qty, $price, time()]);
         $why = null;
         return true;
     });

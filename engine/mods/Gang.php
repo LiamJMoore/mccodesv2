@@ -209,14 +209,14 @@ function gang_get(int $gang): ?array
         LEFT JOIN `v4_gang_works` AS `k` ON `k`.`gang` = `g`.`gangID` LEFT JOIN `v4_gang_goals` AS `o` ON `o`.`gang` = `g`.`gangID` AND `o`.`week` = ? LEFT JOIN `v4_gang_chair` AS `c` ON `c`.`gang` = `g`.`gangID` AND `c`.`live` = 1 WHERE `g`.`gangID` = ?', [turf_week(), $gang]) : null;
 }
 
-/** Everybody in the gang. 'rank' is the number of the rank they hold, with its rank_name, can, rank_money and rank_crystals; null for most. */
+/** Everybody in the gang, players before residents. 'rank' is the number of the rank they hold, with its rank_name, can, rank_money and rank_crystals; null for most. */
 function gang_members(int $gang): array
 {
     global $db;
-    return $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`daysingang`, `u`.`laston`, `u`.`hospital`, `u`.`jail`, `c`.`cityname`, `r`.`id` AS `rank`, `r`.`name` AS `rank_name`, `r`.`can`, `r`.`money` AS `rank_money`, `r`.`crystals` AS `rank_crystals`, `x`.`made`, COALESCE(`s`.`last_id`, 0) AS `chat_seen`
+    return $db->all('SELECT `u`.`userid`, `u`.`username`, `u`.`user_level`, `u`.`level`, `u`.`daysingang`, `u`.`laston`, `u`.`hospital`, `u`.`jail`, `c`.`cityname`, `r`.`id` AS `rank`, `r`.`name` AS `rank_name`, `r`.`can`, `r`.`money` AS `rank_money`, `r`.`crystals` AS `rank_crystals`, `x`.`made`, COALESCE(`s`.`last_id`, 0) AS `chat_seen`
                      FROM `users` AS `u` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location` LEFT JOIN `v4_gang_posts` AS `p` ON `p`.`userid` = `u`.`userid` AND `p`.`gang` = `u`.`gang` LEFT JOIN `v4_gang_ranks` AS `r` ON `r`.`id` = `p`.`rank` AND `r`.`gang` = `u`.`gang`
                      LEFT JOIN `v4_gang_made` AS `x` ON `x`.`gang` = `u`.`gang` AND `x`.`userid` = `u`.`userid` AND `x`.`state` = \'made\' LEFT JOIN `v4_chat_seen` AS `s` ON `s`.`userid` = `u`.`userid` AND `s`.`room` = CONCAT(\'g\', `u`.`gang`)
-                     WHERE `u`.`gang` = ? ORDER BY `u`.`daysingang` DESC, `u`.`level` DESC, `u`.`userid`', [$gang]);
+                     WHERE `u`.`gang` = ? ORDER BY ' . real_first_sql('u') . ', `u`.`daysingang` DESC, `u`.`level` DESC, `u`.`userid`', [$gang]);
 }
 
 function gang_applications(int $gang): array
@@ -328,7 +328,7 @@ function gang_pay(int $gang, int $by, int $to, int $money, int $crystals): array
         $sum = gang_sum($money, $crystals);
         gang_log_once($gang, gang_player_link($to, $people[$to]['username']) . " was given {$sum} from the vault by " . gang_player_link($by, $people[$by]['username']) . '.');
         if ($to !== $by) {
-            event_add($to, 'You were given ' . $sum . ' from your gang.');
+            event_add($to, 'You were given ' . $sum . ' from your gang by ' . gang_player_link($by, $people[$by]['username']) . '.');
         }
         return ['name' => $people[$to]['username'], 'sum' => $sum];
     }, [$to]);
@@ -352,7 +352,7 @@ function gang_pay_all(int $gang, int $by, int $each): array
             gang_check_room((int)$p['money'], $each, $p['username']);
             wallet_give($id, 'money', $each);
             if ($id !== $by) {
-                event_add($id, 'You were given ' . money_formatter($each) . ' from your gang.');
+                event_add($id, 'You were given ' . money_formatter($each) . ' from your gang by ' . gang_player_link($by, $people[$by]['username']) . '.');
             }
         }
         return ['count' => count($paid), 'total' => $total];
@@ -407,7 +407,7 @@ function gang_answer_application(int $gang, int $by, int $app, bool $accept, str
         $db->exec('UPDATE `users` SET `gang` = ?, `daysingang` = 0 WHERE `userid` = ?', [$gang, $who]);
         crew_answered($app, 'yes');
         crew_settled($who);        // they have a gang now; other gangs need not answer
-        event_add($who, "Your application to join {$g['gangNAME']} was accepted. <a href='yourgang.php'>Go in</a>.");
+        event_add($who, "Your application to join {$g['gangNAME']} was accepted by {$by_link}. <a href='yourgang.php'>Go in</a>.");
         gang_log($gang, "{$by_link} let {$who_link} in.");
         house_joined($gang, $who);
         return ['name' => $people[$who]['username']];

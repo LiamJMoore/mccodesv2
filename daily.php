@@ -15,9 +15,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($paid === null) {
             $said = play_outcome('info', 'Already collected', 'You have already claimed today&#39;s reward. Come back tomorrow.');
         } else {
-            $sum = money_formatter($paid['money']) . ($paid['crystals'] ? " and {$paid['crystals']} gold" : '');
             $spare = isset($paid['spare']) ? daily_spare_line($paid['spare']) : '';
-            event_add($userid, trim("You claimed your day {$paid['day']} daily reward: {$sum}. {$spare}"));
+            if ($spare !== '') {                            // the reward itself is on the page and in the statement; a spare day used or earned is worth keeping
+                event_add($userid, "You claimed your day {$paid['day']} daily reward. {$spare}");
+            }
             $said = play_outcome($paid['crystals'] ? 'jackpot' : 'win', "Day {$paid['day']} claimed", $spare !== '' ? $spare : ($paid['crystals'] ? 'A heavier envelope than usual.' : 'The clerk did not see who left it.'), ['money' => $paid['money'], 'crystals' => $paid['crystals']]);
         }
     }

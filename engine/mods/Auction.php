@@ -140,14 +140,14 @@ function auction_settle(?int $now = null): int
     return $closed;
 }
 
-/** Auctions still running, soonest to close first. 'bids' is how many bids each has had, 'yours' how many of them were $viewer's. */
+/** Auctions still running, players' before residents' and then soonest to close first. 'bids' is how many bids each has had, 'yours' how many of them were $viewer's. */
 function auction_open(int $limit = 60, int $viewer = 0): array
 {
     global $db;
-    return $db->all("SELECT `a`.*, " . MCC_ITEM_ART_COLS . ", `s`.`username` AS `sname`, `b`.`username` AS `bname`, (SELECT COUNT(*) FROM `v4_auction_bids` AS `n` WHERE `n`.`auction` = `a`.`id`) AS `bids`,
+    return $db->all("SELECT `a`.*, " . MCC_ITEM_ART_COLS . ", `s`.`username` AS `sname`, `s`.`user_level`, `b`.`username` AS `bname`, (SELECT COUNT(*) FROM `v4_auction_bids` AS `n` WHERE `n`.`auction` = `a`.`id`) AS `bids`,
                      (SELECT COUNT(*) FROM `v4_auction_bids` AS `y` WHERE `y`.`auction` = `a`.`id` AND `y`.`bidder` = " . $viewer . ") AS `yours` FROM `v3_auctions` AS `a` LEFT JOIN `items` AS `i` ON `i`.`itmid` = `a`.`item`
                      LEFT JOIN `users` AS `s` ON `s`.`userid` = `a`.`seller` LEFT JOIN `users` AS `b` ON `b`.`userid` = `a`.`bidder`
-                     WHERE `a`.`status` = 'open' ORDER BY `a`.`ends` LIMIT " . max(1, min($limit, 200)));
+                     WHERE `a`.`status` = 'open' ORDER BY `s`.`user_level` = 0, `a`.`ends`, `a`.`id` LIMIT " . max(1, min($limit, 200)));
 }
 
 /** The house's cut of this seller's sales, in thousandths: the standard cut, less their merit upgrade. */
@@ -163,12 +163,12 @@ function auction_bids(int $auction_id, int $limit = 7): array
     return $db->all('SELECT `b`.`bidder`, `u`.`username`, `b`.`amount`, `b`.`at` FROM `v4_auction_bids` AS `b` LEFT JOIN `users` AS `u` ON `u`.`userid` = `b`.`bidder` WHERE `b`.`auction` = ? ORDER BY `b`.`id` DESC LIMIT ' . max(1, min($limit, 50)), [$auction_id]);
 }
 
-/** What the hammer came down on lately. */
+/** What the hammer came down on lately: first what a player sold or bought, among the last two hundred. */
 function auction_sold(int $limit = 8): array
 {
     global $db;
-    return $db->all('SELECT `a`.`id`, `a`.`qty`, `a`.`bid`, `a`.`bidder`, `a`.`ends`, ' . MCC_ITEM_ART_COLS . ", `u`.`username` AS `bname` FROM `v3_auctions` AS `a` INNER JOIN `items` AS `i` ON `i`.`itmid` = `a`.`item` LEFT JOIN `users` AS `u` ON `u`.`userid` = `a`.`bidder`
-                     WHERE `a`.`status` = 'sold' ORDER BY `a`.`ends` DESC LIMIT " . max(1, min($limit, 50)));
+    return $db->all('SELECT `a`.`id`, `a`.`qty`, `a`.`bid`, `a`.`bidder`, `a`.`ends`, ' . MCC_ITEM_ART_COLS . ", `u`.`username` AS `bname` FROM (SELECT * FROM `v3_auctions` WHERE `status` = 'sold' ORDER BY `ends` DESC LIMIT 200) AS `a` INNER JOIN `items` AS `i` ON `i`.`itmid` = `a`.`item` LEFT JOIN `users` AS `u` ON `u`.`userid` = `a`.`bidder`
+                     LEFT JOIN `users` AS `s` ON `s`.`userid` = `a`.`seller` ORDER BY COALESCE(`s`.`user_level`, 0) = 0 AND COALESCE(`u`.`user_level`, 0) = 0, `a`.`ends` DESC LIMIT " . max(1, min($limit, 50)));
 }
 
 /** What the page would look different for: a short word that changes when a lot opens, closes or takes a bid. */

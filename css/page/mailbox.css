@@ -1,5 +1,5 @@
 @charset "ISO-8859-1";
-@import url("../people.css?1");
+@import url("../people.css?2");
 /* The mailbox: the pile of letters at the left, the open one at the right. On a phone, one or the other. */
 .mail{display:grid;grid-template-columns:310px minmax(0,1fr);gap:0;border-top:1px solid var(--line)}
 .mail-list{padding:16px 18px 0 0;border-right:1px solid var(--line);min-width:0}
@@ -52,8 +52,8 @@
 .mail-found li:hover,.mail-found [aria-selected=true]{background:#2E2E33;outline:1px solid var(--acc)}
 .mail-found img{border-radius:4px}.mail-found small{margin-left:auto}
 .mail-people{list-style:none;display:flex;gap:6px;margin:0 0 8px;padding:0;overflow-x:auto}
-.mail-people a{display:grid;justify-items:center;gap:4px;width:76px;padding:8px 4px;border-radius:var(--r2);font-size:13.5px;color:var(--ink)}
-.mail-people a:hover{background:var(--card2)}.mail-people span{max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mail-people a{display:grid;justify-items:center;gap:4px;width:98px;box-sizing:border-box;padding:8px 2px;border-radius:var(--r2);font-size:13px;color:var(--ink)}
+.mail-people a:hover{background:var(--card2)}.mail-people span{max-width:94px;text-align:center;line-height:1.25;overflow-wrap:break-word;hyphens:auto}
 .mail-two{display:flex;flex-wrap:wrap;gap:10px}
 @media (max-width:1100px) and (min-width:901px){.mail{grid-template-columns:260px minmax(0,1fr)}}
 @media (max-width:900px){

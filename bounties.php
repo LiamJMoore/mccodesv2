@@ -42,8 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             : play_outcome('lose', 'Too late', 'That bounty cannot be withdrawn: it has been collected or withdrawn already.');
     }
 }
-$cash = my_money((int)$userid)['money'];
-$new = fair_new_until($ir, 0, time()) > 0 && fair_row((int)$userid)['broke'] === 0;      // whoever still has that to lose is told so
+$cash = $_SERVER['REQUEST_METHOD'] === 'POST' ? my_money((int)$userid)['money'] : (int)$ir['money'];
 $list = bounty_hitlist();
 if (count($list) >= 50 && !in_array((int)$userid, array_map('intval', array_column($list, 'target')), true)) {
     $list = array_merge($list, bounty_hitlist(1, (int)$userid));      // however small it is, they can do something about their own
@@ -52,14 +51,20 @@ hunt_cities((int)$ir['level'], (int)$ir['location']);       // the names of the 
 $here = (int)$ir['location'];
 $notes = fair_many(array_map(fn (array $r): array => ['price' => (int)$r['total']], array_column($list, null, 'target')));      // who is new, resting or daring: engine/mods/Fair.php
 $open = bounty_open(array_column($list, 'target'));
-$free = fn (array $r): bool => ($notes[(int)$r['target']]['say'] ?? '') === '' && (int)$r['hospital'] === 0 && (int)$r['jail'] === 0 && (int)$r['location'] === $here;
+// what the board does not say of them: whose gang they are in, and whether they are in any city at all
+$stand = array_column($db->all('SELECT `u`.`userid`, `u`.`gang`, ' . seek_away_sql('u', time()) . ' AS `away`, COALESCE(`f`.`broke`, 0) AS `broke` FROM `users` AS `u` LEFT JOIN `v4_fair` AS `f` ON `f`.`userid` = `u`.`userid` WHERE `u`.`userid` IN ('
+    . implode(', ', [(int)$userid, ...array_map('intval', array_column($list, 'target'))]) . ')'), null, 'userid');
+$new = fair_new_until($ir, 0, time()) > 0 && (int)$stand[$userid]['broke'] === 0;      // whoever still has that to lose is told so
+$ours = fn (array $r): bool => (int)$ir['gang'] > 0 && (int)$stand[$r['target']]['gang'] === (int)$ir['gang'];
+$away = fn (array $r): bool => (int)$stand[$r['target']]['away'] === 1;
+$free = fn (array $r): bool => !$ours($r) && !$away($r) && (int)$r['hp'] >= 5 && ($notes[(int)$r['target']]['say'] ?? '') === '' && (int)$r['hospital'] === 0 && (int)$r['jail'] === 0 && (int)$r['location'] === $here;
 $me = null;
 foreach ($list as $r) {
     $me = (int)$r['target'] === (int)$userid ? $r : $me;
 }
 $pays = resident_price_most((int)$userid, (int)$ir['level'], array_merge(...array_values($open)));      // engine/mods/ResidentCrime.php
-// those you could go and find now come first; within that, those a player wants found, and the biggest
-usort($list, fn (array $a, array $b): int => $free($b) <=> $free($a) ?: (int)$b['wanted'] <=> (int)$a['wanted'] ?: (int)$b['total'] <=> (int)$a['total']);
+// what players have put up comes first, on players and then on residents, and what residents pay for has a board of its own; on each, those you could go and find now, and the biggest
+usort($list, fn (array $a, array $b): int => (int)$b['wanted'] <=> (int)$a['wanted'] ?: ((int)$b['wanted'] ? real_person($b) <=> real_person($a) : 0) ?: $free($b) <=> $free($a) ?: (int)$b['total'] <=> (int)$a['total']);
 perks_of(0, array_column($list, 'target'));
 // a licensed hunter can ask about anybody up there: engine/mods/Tracks.php
 $hr = hunter_row((int)$userid);
@@ -96,16 +101,21 @@ if ($me !== null) {
 if (!$list) {
     echo "<div class='board none'><p>Nobody has a price on their head. Yet.</p></div>";
 } else {
-    echo "<ul class='board'>";
-    foreach ($list as $i => $r) {
+    $far = max((int)$ir['level'] + 5, intdiv((int)$ir['level'] * 3, 2));         // from here on up nobody is told to try
+    $on = null;
+    foreach ($list as $r) {
         $id = (int)$r['target'];
+        if ($on !== (int)$r['wanted']) {
+            echo ($on === null ? '' : '</ul>') . '<h4>' . ((int)$r['wanted'] ? 'Put up by players' : 'Put up by residents') . "</h4><ul class='board'>";
+            $on = (int)$r['wanted'];
+        }
         $about = $notes[$id] ?? ['dare' => 0, 'say' => ''];
         $top = $open[$id][0] ?? null;
         $poor = $id !== (int)$userid && array_filter($open[$id] ?? [], fn (array $b): bool => (int)$b['amount'] > $pays && resident_named($b['username']));
-        $where = $about['dare'] > 0 && (int)$r['hospital'] === 0 && (int)$r['jail'] === 0 ? 'In ' . e(city_name((int)$r['location'])) : ((int)$r['hospital'] > 0 ? 'In hospital' : ((int)$r['jail'] > 0 ? 'In jail' : ((int)$r['location'] === $here ? 'In your city' : 'Another city')));
-        echo "<li style='--tilt:" . (crc32((string)$id) % 5 - 2) * .6 . "deg'><div class='poster'>" . art_face_img($id, 120) . "<b><a href='viewuser.php?u={$id}'>" . plate_or($id, perk_name($id, (string)$r['username'])) . '</a></b><strong>' . money_formatter((int)$r['total']) . "</strong><small>Level {$r['level']}" . ((int)$r['bounties'] > 1 ? ", {$r['bounties']} bounties" : '') . "<br />{$where}</small>" . ($top !== null && $top['reason'] !== '' ? '<q>' . bounty_quote($top) . '</q>' : '') 
+        $where = $about['dare'] > 0 && !$away($r) && (int)$r['hospital'] === 0 && (int)$r['jail'] === 0 ? 'In ' . e(city_name((int)$r['location'])) : ((int)$r['hospital'] > 0 ? 'In hospital' : ((int)$r['jail'] > 0 ? 'In jail' : ($away($r) ? 'Out of town' : ((int)$r['location'] === $here ? 'In your city' : 'Another city'))));
+        echo "<li style='--tilt:" . (crc32((string)$id) % 5 - 2) * .6 . "deg'" . (real_person($r) ? " class='real'" : '') . "><div class='poster'>" . art_face_img($id, 120) . "<b><a href='viewuser.php?u={$id}'>" . plate_or($id, perk_name($id, (string)$r['username'])) . '</a></b><strong>' . money_formatter((int)$r['total']) . "</strong><small>Level {$r['level']}" . ((int)$r['bounties'] > 1 ? ", {$r['bounties']} bounties" : '') . "<br />{$where}</small>" . ($top !== null && ($top['reason'] !== '' || ((int)$top['anonymous'] !== 1 && $top['username'] !== null)) ? '<q>' . bounty_quote($top) . '</q>' : '') 
             . ($poor ? "<span class='lost'>More than residents will pay you today</span>" : '') . ((int)$r['seen_off'] > 0 ? "<span class='lost'>" . ((int)$r['seen_off'] === 1 ? 'One came and lost' : "{$r['seen_off']} came and lost") . '</span>' : '') . ($about['dare'] > 0 ? "<span class='dared'>Come and get it</span>" : '') . '</div>'
-            . ($id === (int)$userid ? "<span class='act'>You</span>" : ($free($r) ? "<a class='btn' href='attack.php?ID={$id}'>Attack</a>" : "<span class='act'>" . ($about['say'] !== '' ? $about['say'] : 'Out of reach') . '</span>'))
+            . ($id === (int)$userid ? "<span class='act'>You</span>" : ($free($r) ? "<a class='btn" . ($poor || (int)$r['level'] >= $far ? ' ghost' : '') . "' href='attack.php?ID={$id}'>Attack</a>" : "<span class='act'>" . ($ours($r) ? 'In your gang' : ($about['say'] !== '' ? $about['say'] : 'Out of reach')) . '</span>'))
             . (!$hunter || $id === (int)$userid || (int)$r['level'] < MCC_HUNT_TRAIL_LEVEL ? '' : (isset($asked[$id]) ? "<p class='seen'>" . ($asked[$id] ? 'Seen in ' . e(implode(', ', array_map('city_name', $asked[$id]))) : 'Not seen by anybody') . '</p>'
                 : play_form('bounties.php', 'bounty_ask', "<button class='ghost'>Ask around, " . money_formatter(hunt_trail_price((int)$ir['level'])) . '</button>', ['do' => 'ask', 'id' => $id], '', $ask))) . '</li>';
     }
@@ -139,8 +149,15 @@ if ($owed) {
     }
     echo '</ul>';
 }
-$mine = $db->all("SELECT `b`.`id`, `b`.`target`, `b`.`amount`, `b`.`placed`, `b`.`reason`, `b`.`reason_n`, `b`.`seen_off`, `b`.`ends`, `u`.`username` FROM `v3_bounties` AS `b` LEFT JOIN `users` AS `u` ON `u`.`userid` = `b`.`target`
-                  WHERE `b`.`placer` = ? AND `b`.`status` = 'open' ORDER BY `b`.`id` DESC", [$userid]);
+if (count($list) < 50) {                    // the board has everybody on it, so theirs have been read already
+    $names = array_column($list, 'username', 'target');
+    $mine = array_filter(array_merge(...array_values($open)), fn (array $b): bool => (int)$b['placer'] === (int)$userid);
+    $mine = array_map(fn (array $b): array => ['username' => $names[(int)$b['target']]] + $b, $mine);
+    usort($mine, fn (array $a, array $b): int => (int)$b['id'] <=> (int)$a['id']);
+} else {
+    $mine = $db->all("SELECT `b`.`id`, `b`.`target`, `b`.`amount`, `b`.`placed`, `b`.`reason`, `b`.`reason_n`, `b`.`seen_off`, `b`.`ends`, `u`.`username` FROM `v3_bounties` AS `b` LEFT JOIN `users` AS `u` ON `u`.`userid` = `b`.`target`
+                      WHERE `b`.`placer` = ? AND `b`.`status` = 'open' ORDER BY `b`.`id` DESC", [$userid]);
+}
 if ($mine) {
     $token = request_csrf_code('bounty_withdraw');
     echo "<h4>Your open bounties</h4><ul class='slip'>";

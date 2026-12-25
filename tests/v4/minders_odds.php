@@ -8,6 +8,7 @@ declare(strict_types=1);
  *     php tests/v4/minders_odds.php 8000     more fights for each line
  */
 function bonus_provide(callable $f): void {}
+function beside(string $name, string $columns, string $joins, callable $keep): void {}
 function fight_listen(callable $f): void {}
 $dir = dirname(__DIR__, 2) . '/engine/';
 foreach (['Fight', 'Minders'] as $mod) {

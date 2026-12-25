@@ -41,11 +41,11 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     ids = [r[0] for r in sql("SELECT userid FROM v4_residents WHERE state = 1 ORDER BY userid")]
     check(len(ids) == 20, "twenty residents", len(ids))
     sql("UPDATE users SET level = 10, location = 1, jail = 90, jail_reason = 'Fare irregularities' WHERE user_level = 0")
-    sql("UPDATE users SET level = 4, energy = 100, maxenergy = 100, crimexp = 0, jail = 0 WHERE userid = 2")
+    sql("UPDATE users SET level = 4, energy = 100, maxenergy = 100, crimexp = 0, jail = 0, money = 20000 WHERE userid = 2")
 
     # somebody who has never done a crime
     body = p.get("/jail.php")[2]
-    check(body.count("Fare irregularities") == 20 and "(resident)" in body, "residents are in the cells, with their mark and the charge")
+    check(body.count("Fare irregularities") == 12 and "And 8 more residents" in body and "(resident)" in body, "residents are in the cells, with their mark and the charge")
     check("jailbust.php" not in body and "never done a crime" in body and "jailbail.php" in body, "whoever has no chance is offered no bust, and told why")
     check("inside.php?t=gate" not in body, "nothing can be sent in to them, so nobody is asked to")
     body = p.get(f"/jailbust.php?ID={ids[0]}", {"verf": token(p)})[2]
@@ -89,7 +89,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     for target, placer, amount in ((ids[0], ids[1], 1000), (ids[2], ids[3], 9000), (ids[4], 3, 500)):
         sql(f"INSERT INTO v3_bounties (target, placer, amount, placed, status, reason, reason_n, ends) VALUES ({target}, {placer}, {amount}, {now}, 'open', 'beat', 2, {now} + 9999)")
     body = p.get("/bounties.php")[2]
-    board = re.search(r"<ul class='board'>.*?</ul>", body, re.S).group(0)
+    board = "".join(re.findall(r"<ul class='board'>.*?</ul>", body, re.S))
     names = re.findall(r"viewuser\.php\?u=(\d+)", board)
     check(names == [ids[4], ids[2], ids[0]], "on the board, what a player wants comes first", names)
     check(board.count("More than residents will pay you today") == 1 and "They put me in hospital twice." in board, "and a price that would not be paid says so before anybody walks there")

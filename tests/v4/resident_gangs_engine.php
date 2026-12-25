@@ -124,7 +124,8 @@ $quiet();
 $now($choir);
 $round();
 check((int)$user(3)['gang'] === 0 && ($waits(3) === 0), 'somebody below their level is not taken');
-$db->exec('UPDATE `users` SET `level` = 10 WHERE `userid` = 3');
+// ten, or what the city they meet in asks for: that has to let the player in as well
+$db->exec('UPDATE `users` SET `level` = GREATEST(10, (SELECT `cityminlevel` FROM `cities` WHERE `cityid` = ?)) WHERE `userid` = 3', [(int)$of('choir')['city']]);
 $db->exec('DELETE FROM `v4_resident_bonds` WHERE `userid` = 3');
 $no = $words['choir'][5];
 check($no > 0 && resident_gang_likes($choir, 3) === 0, 'the choir wants to know people first', $no);

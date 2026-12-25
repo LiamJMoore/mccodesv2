@@ -6,6 +6,7 @@
 .parts{list-style:none;display:flex;flex-wrap:wrap;gap:16px 10px;align-content:center;margin:0;padding:22px 26px;background-color:#2B2118;background-image:radial-gradient(#1B140E 2px,transparent 2.5px);background-size:20px 20px}
 .parts li{width:104px;text-align:center;line-height:1.25}
 .parts a{display:grid;justify-items:center;gap:6px;color:#EFE4D2;text-decoration:none;font-size:14px}.parts a:hover span{text-decoration:underline}
+.parts a>span:first-child::before{content:"";display:block;width:62px;height:62px;margin:0 auto 6px;border:1px solid #6B533C;border-radius:8px}
 .parts b{display:block;margin-top:3px;font-size:14px;font-variant-numeric:tabular-nums}.parts small{display:block;font-weight:500;color:#B9A78E}
 .parts .gone .item-art{opacity:.28;outline:2px dashed #C9B79C;outline-offset:-2px;border-radius:8px}.parts .gone b{color:#F9A7A1}.parts .gone small{color:#F9A7A1}
 .makes{display:flex;gap:20px;align-items:center;padding:20px 26px}.makes>div{min-width:0}

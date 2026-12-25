@@ -3,10 +3,8 @@
 .held{padding:12px 14px;border-radius:var(--r2);background:#291514}
 .paper{padding:16px 18px;border-radius:var(--r2);background:#E9E2CF;color:#1B1812;overflow-wrap:anywhere}
 .paper a{color:#6B3D00!important;text-decoration:underline}
-.back td{font-variant-numeric:tabular-nums}.back tbody th{text-align:left;font-weight:600}
-.back .all th,.back .all td{color:var(--ink);font-weight:700}
+.back p{overflow-wrap:anywhere}.digest h4{margin-top:0}
 @media (max-width:820px){.back{grid-template-columns:minmax(0,1fr);gap:12px}}
-.back .table{width:100%}
 
 .first{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;margin:18px 0 12px;padding:16px 0;border-block:1px solid var(--line);text-align:left}
 .first>.ic{color:var(--acc)}.first h4{margin:0;font-size:26px}.first p{margin:2px 0 0;color:#CFCABD}

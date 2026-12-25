@@ -36,7 +36,7 @@ def near(sess):
     """The list on the page: [(number, the line, attack or city)], and the whole of it."""
     part = re.search(r"<section class='tg-near'.*?</section>", sess.get("/targets.php")[2], re.S)
     part = part.group(0) if part else ""
-    return [(int(re.search(r"viewuser\.php\?u=(\d+)", li).group(1)), re.search(r"<b class='t-\w+'>(.*?)\.</b>", li).group(1), "attack.php?ID=" in li) for li in re.findall(r"<li>.*?</li>", part, re.S)], part
+    return [(int(re.search(r"viewuser\.php\?u=(\d+)", li).group(1)), re.search(r"<b class='t-\w+'>(.*?)\.</b>", li).group(1), "attack.php?ID=" in li) for li in re.findall(r"<li\b.*?</li>", part, re.S)], part
 
 
 def like(level):
@@ -75,7 +75,8 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
         low, high = (1, 3) if level == 1 else (level * 4 // 5, level * 5 // 4)
         check(3 <= len(rows) <= 6 and len({r[0] for r in rows}) == len(rows) and all(low <= x <= high for x in lv), f"level {level}: {len(rows)} of them, from {min(lv or [0])} to {max(lv or [0])}", (rows, lv))
         real = [r for r in rows if r[1] not in ("This should be short work", "You will probably lose")]
-        check(len(real) == len(rows) or len(rows) == 3, f"level {level}: {len(real)} real fights, and foregone ones only to make up three", rows)
+        sure = [r for r in rows[:2] if level < 10 and r[1] == "This should be short work"]        # a newcomer's list begins with two they should win: tests/v4/real_fights.py
+        check(len(real) + len(sure) == len(rows) or len(rows) == 3, f"level {level}: {len(real)} real fights, and foregone ones only to make up three", rows)
         if not any(r[2] for r in rows):             # by chance they all live elsewhere: bring them here, and look again
             sql(f"UPDATE users SET location = 1 WHERE userid IN ({ids})")
             rows, part = near(p)

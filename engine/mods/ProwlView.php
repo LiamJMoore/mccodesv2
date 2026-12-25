@@ -15,7 +15,7 @@ function prowl_from_road(array $h, int $now): string
 }
 
 /** The street, four doors to a spot, and beside each spot what it costs to stand there. */
-function prowl_street_html(array $street, array $notes, array $recent, int $city, int $now, bool $legs, callable $form): string
+function prowl_street_html(array $street, array $notes, array $recent, int $city, int $now, bool $legs, callable $form, bool $young = false): string
 {
     $out = '';
     $bobby = prowl_beat_in($city, $now, prowl_wary($recent, $notes)) === 0;
@@ -35,7 +35,7 @@ function prowl_street_html(array $street, array $notes, array $recent, int $city
             $under = $h['event'] === 'let' ? 'To let' : ($n['last'] > $now - MCC_PROWL_AGAIN ? 'You were here' : ($seen + $facts > 0 ? 'In your notes' : 'Not known'));
             $out .= "<a class='pw-h" . ($seen + $facts > 0 ? ' kn' : '') . "' href='prowl.php?d=" . ($d + 1) . "' aria-label='No. " . ($d + 1) . ', ' . e($h['title'] . ': ' . prowl_from_road($h, $now) . '. ' . $under) . "'>" . prowl_front_art($h, $now, $more) . "<b>{$h['no']}</b><small>{$under}</small></a>";
         }
-        $out .= "</div><div class='pw-spot'><h4>{$name}</h4><p>Nos. " . ($spot * 4 + 1) . ' to ' . ($spot * 4 + 4) . '. ' . ($legs ? 'Stand here for:' : 'You have stood about enough today.') . '</p>';
+        $out .= "</div><div class='pw-spot'><h4>{$name}</h4><p>Nos. " . ($spot * 4 + 1) . ' to ' . ($spot * 4 + 4) . '. ' . ($legs ? 'Stand here for:' : ($young ? '' : 'You have stood about enough today.')) . '</p>';
         if ($legs) {
             $qs = '';
             foreach ([1, 2, 3, 0] as $q) {

@@ -5,7 +5,7 @@ declare(strict_types=1);
  * Company: a newcomer belongs to somebody within a day, and somebody who has been away is met at the door.
  *
  * A new player is left alone until they have done a few things. Then they are told, once, that there is company to be had:
- * gangs with room (welcome.php), a mentor (mentors.php) and the chat. Nothing asks twice, and everything can be put away.
+ * welcome.php has somebody to meet, a gang, a post and a fight, each by name (FirstFaces.php), and mentors.php the mentors. Nothing asks twice, and everything can be put away.
  *
  * Mentors are players who offered. A newcomer picks one, or takes the one the page suggests, and either can end it with one
  * button. For the newcomer's first 30 days both are paid a little as the newcomer reaches real milestones; nothing is
@@ -78,30 +78,33 @@ function kin_progress(int $userid, string $stat, int $added, int $total): void
     }
     $told[$userid] = true;
     if (prompt_put_away($userid, 'welcome')) {
-        event_add($userid, "You know your way around now. The city is easier with company: <a href='welcome.php'>gangs with room, somebody to ask, and the chat</a>.");
+        event_add($userid, "You know your way around now. The city is easier with company: <a href='welcome.php'>somebody to meet, a gang, a post and a fight</a>.");
     }
 }
 
 /**
  * Up to $limit gangs a newcomer could join: [['id', 'name', 'pitch', 'where' (all three safe HTML), 'members', 'active' (seen this week)], ...].
- * gangs_recruiting() (the gang headquarters) knows who is really looking; without it, gangs with room, the liveliest first.
+ * Players' gangs first, whether or not they have pinned up a card, and then the residents' that would take this level in a city that lets it in. Not one that $me (the reader, if nobody is
+ * named) has to wait to ask again. gangs_recruiting() (the gang headquarters) knows who is really looking; without it, gangs with room, the liveliest first.
  */
-function kin_gangs(int $limit = 3, int $level = 1): array
+function kin_gangs(int $limit = 3, int $level = 1, ?int $me = null): array
 {
     global $db;
+    $me ??= (int)($GLOBALS['ir']['userid'] ?? 0);
     $out = [];
     if (function_exists('gangs_recruiting')) {
-        $all = gangs_recruiting(30);                                 // more than are shown: some may want a higher level than the reader has
-        $high = $all ? array_map('intval', array_column($db->all('SELECT `gang` FROM `v4_gang` WHERE `want_level` > ? AND `gang` IN (' . implode(', ', array_column($all, 'id')) . ')', [$level]), 'gang')) : [];
-        foreach (array_slice(array_filter($all, fn (array $g): bool => !in_array($g['id'], $high, true)), 0, $limit) as $g) {                    // plain text, as its officers typed it
+        foreach (gangs_recruiting(max(1, $limit), $level, $me) as $g) {             // plain text, as its officers typed it
             $out[] = ['id' => (int)$g['id'], 'name' => text_show((string)$g['name']), 'pitch' => text_show((string)$g['pitch']), 'members' => (int)$g['members'], 'active' => (int)$g['active'],
                 'where' => 'Number ' . number_format((int)$g['place']) . ' of the gangs' . (isset($g['division']) ? ', ' . text_show((string)$g['division']) : '')];
         }
-        if (count($out) < $limit) {                                  // the residents' gangs make up the number, but not one that would only say no for want of a good turn
-            foreach (crew_gangs(['fit' => 1, 'npc' => 1], $level)[0] as $g) {
+        if (count($out) < $limit) {                                  // the residents' gangs make up the number, but not one that would only say no for want of a good turn. The ones in good standing first
+            [$may, $params] = crew_may_ask_sql('`x`.`gang`', $me);
+            $n = '(SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `x`.`gang`)';
+            foreach ($db->all("SELECT `x`.`gang`, `x`.`charter`, `g`.`gangNAME`, `c`.`cityname`, {$n} AS `members` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `x`.`city`
+                    WHERE COALESCE(`c`.`cityminlevel`, 1) <= ? AND ({$n} < `g`.`gangCAPACITY` OR " . resident_gang_spare_sql() . " > 0) AND {$may} ORDER BY `g`.`gangRESPECT` DESC, `x`.`gang`", [$level, ...$params]) as $g) {
                 $c = resident_charter((string)$g['charter']);
-                if ($c !== null && $c[5] <= 0 && count($out) < $limit) {
-                    $out[] = ['id' => (int)$g['gangID'], 'name' => gang_show($g['gangNAME']), 'pitch' => e($c[3]), 'members' => (int)$g['members'], 'active' => null, 'where' => 'Run by residents' . ($g['home'] !== null ? ', in ' . gang_show($g['home']) : '')];
+                if ($c !== null && $c[4] <= $level && $c[5] <= 0 && count($out) < $limit) {
+                    $out[] = ['id' => (int)$g['gang'], 'name' => gang_show($g['gangNAME']), 'pitch' => e($c[3]), 'members' => (int)$g['members'], 'active' => null, 'where' => 'Run by residents' . ($g['cityname'] !== null ? ', in ' . gang_show($g['cityname']) : '')];
                 }
             }
         }
@@ -180,12 +183,11 @@ function mentor_offer(array $ir, string $words, int $places, bool $open): ?strin
 
 /**
  * Mentors this newcomer could have, the most recently seen first: active, with a free place, neither ignoring the other, and
- * not the newcomer under another hat. One query. $only looks at one mentor.
+ * not the newcomer under another hat. One query, and another when there is anybody. $only looks at one mentor.
  */
 function mentors_for(int $userid, int $limit = 3, int $only = 0): array
 {
     global $db;
-    $me = $db->row('SELECT `lastip`, `lastip_login`, `lastip_signup`, `email` FROM `users` WHERE `userid` = ?', [$userid]);
     $rows = $db->all('SELECT `m`.`userid`, `m`.`words`, `m`.`places`, `u`.`username`, `u`.`level`, `u`.`laston`, `u`.`hospital`, `u`.`jail`, `u`.`gang`, `u`.`lastip`, `u`.`lastip_login`, `u`.`lastip_signup`, `u`.`email`, `g`.`gangPREF`,
             (SELECT COUNT(*) FROM `v4_mentoring` AS `x` WHERE `x`.`mentor` = `m`.`userid` AND `x`.`live` IS NOT NULL AND `x`.`until` > ?) AS `has`,
             (SELECT COUNT(DISTINCT `s`.`newcomer`) FROM `v4_mentor_steps` AS `s` WHERE `s`.`mentor` = `m`.`userid`) AS `helped`
@@ -193,6 +195,7 @@ function mentors_for(int $userid, int $limit = 3, int $only = 0): array
         WHERE `m`.`open` = 1 AND `m`.`barred` = 0 AND `u`.`fedjail` = 0 AND `u`.`mailban` = 0 AND `u`.`laston` > ? AND `m`.`userid` <> ?' . ($only > 0 ? ' AND `m`.`userid` = ?' : '') . '
           AND NOT EXISTS (SELECT 1 FROM `blacklist` AS `b` WHERE (`b`.`bl_ADDER` = `m`.`userid` AND `b`.`bl_ADDED` = ?) OR (`b`.`bl_ADDER` = ? AND `b`.`bl_ADDED` = `m`.`userid`))
         HAVING `has` < `m`.`places` ORDER BY `u`.`laston` DESC LIMIT 40', [time(), time() - MCC_MENTOR_SEEN, $userid, ...($only > 0 ? [$only] : []), $userid, $userid]);
+    $me = $rows ? $db->row('SELECT `lastip`, `lastip_login`, `lastip_signup`, `email` FROM `users` WHERE `userid` = ?', [$userid]) : null;
     $mine = $me === null ? [] : kin_marks($me);
     $out = [];
     foreach ($rows as $r) {
@@ -405,7 +408,7 @@ function kin_span(int $seconds): string
     return "{$n} {$word}" . ($n === 1 ? '' : 's');
 }
 
-/** What changed since a moment, as [[icon, HTML], ...]: good news and plain facts. $wire: with a count of what was on the Wire, where the news itself is not beside it. Five queries. */
+/** What changed since a moment, as [[icon, HTML], ...]: good news and plain facts. $wire: with a count of the letters, who is new and what was on the Wire, where city_digest() and the letters themselves are not beside it. Five queries at most. */
 function kin_changes(array $ir, int $since, bool $wire = true): array
 {
     global $db;
@@ -419,7 +422,7 @@ function kin_changes(array $ir, int $since, bool $wire = true): array
     if ((int)$r['streak'] > 0) {
         $out[] = ['gift', 'Your daily reward carries on from day ' . (int)$r['streak'] . '. Being away did not break it.'];
     }
-    if ((int)$ir['new_mail'] > 0) {
+    if ($wire && (int)$ir['new_mail'] > 0) {
         $out[] = ['mail', "<a href='mailbox.php'>" . $n((int)$ir['new_mail'], 'letter', 'letters') . '</a> came for you.'];
     }
     if ((int)$r['earned'] > 0) {
@@ -428,7 +431,7 @@ function kin_changes(array $ir, int $since, bool $wire = true): array
     if ($r['gang'] !== null) {
         $out[] = ['users', "Your place in <a href='yourgang.php'>" . gang_show($r['gang']) . '</a> was kept. There ' . ((int)$r['members'] === 1 ? 'is one of you' : 'are ' . number_format((int)$r['members']) . ' of you') . ' now.'];
     }
-    if ((int)$r['joined'] > 0) {
+    if ($wire && (int)$r['joined'] > 0) {
         $out[] = ['user', $n((int)$r['joined'], 'new face has', 'new faces have') . ' got off the train.'];
     }
     $news = $wire ? array_column($db->all('SELECT `w`.`kind`, COUNT(*) AS `n` FROM `v4_wire` AS `w` LEFT JOIN `users` AS `u` ON `u`.`userid` = `w`.`userid` WHERE `w`.`at` > ? AND ' . MCC_WIRE_PLAYERS . ' GROUP BY `w`.`kind`', [$since]), 'n', 'kind') : [];
@@ -459,8 +462,7 @@ function kin_away(int $userid): ?array
 }
 
 /**
- * One card for the home page, or '': welcome back, or the way to company for a newcomer who has had a look around, or what
- * the year has on. One query, and none of it shows again once put away.
+ * One card for the home page, or '': welcome back, or what the year has on. A newcomer's way to company is a card of its own, faces_home() (FirstFaces.php). One query, and none of it shows again once put away.
  */
 function kin_home(array $ir): string
 {
@@ -468,18 +470,13 @@ function kin_home(array $ir): string
     $id = (int)$ir['userid'];
     $open = array_keys(year_open()) ?: ['-'];
     $r = $db->row('SELECT (SELECT GROUP_CONCAT(`prompt`) FROM `v4_prompts` WHERE `userid` = ?) AS `put`, `a`.`left_at`, `a`.`back_at`, `a`.`closed`,
-                          EXISTS (SELECT 1 FROM `v4_mentoring` WHERE `live` = ?) AS `mentor`,
                           (SELECT MAX(`year`) FROM `v4_keepsakes` WHERE `userid` = ? AND `kind` = \'anniversary\') AS `watch`,
                           (SELECT GROUP_CONCAT(CONCAT_WS(\':\', `event`, `a`, `b`, `taken`, `acts`, `acted`)) FROM `v4_year` WHERE `userid` = ? AND `event` IN (' . implode(',', array_fill(0, count($open), '?')) . ')) AS `year`
-                   FROM (SELECT 1) AS `one` LEFT JOIN `v4_away` AS `a` ON `a`.`userid` = ?', [$id, $id, $id, $id, ...$open, $id]);
+                   FROM (SELECT 1) AS `one` LEFT JOIN `v4_away` AS `a` ON `a`.`userid` = ?', [$id, $id, $id, ...$open, $id]);
     $put = explode(',', (string)$r['put']);
     if ($r['back_at'] !== null && (int)$r['closed'] === 0 && (int)$r['back_at'] > time() - MCC_KIN_BACK_SHOWN && !in_array('away-off', $put, true)) {
         return "<section class='kin-card'>" . ui_icon('home', 30) . '<div><h4>Good to see you</h4><p>You were away ' . kin_span((int)$r['back_at'] - (int)$r['left_at'])
             . ". What needs you, what it cost you and what is still yours are all on one page.</p><p class='kin-do'><a class='btn ghost' href='back.php'>How you stand</a>" . '</p></div>' . prompt_close('back', 'Close') . '</section>';
-    }
-    if (kin_is_new($ir) && in_array('welcome', $put, true) && !in_array('welcome-off', $put, true) && ((int)$ir['gang'] === 0 || !(int)$r['mentor'])) {
-        return "<section class='kin-card'>" . ui_icon('users', 30) . '<div><h4>It is easier with company</h4><p>' . ((int)$ir['gang'] === 0 ? 'A few gangs have room' : 'You have a gang') . ((int)$r['mentor'] ? '.' : ', and there are old hands who said they would answer questions.')
-            . "</p><p class='kin-do'><a class='btn ghost' href='welcome.php'>Meet them</a></p></div>" . prompt_close('welcome-off') . '</section>';
     }
     if (in_array('year-off', $put, true)) {
         return '';

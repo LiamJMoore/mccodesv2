@@ -1,6 +1,6 @@
 @charset "ISO-8859-1";
 /* Fame: a theatre front, a ladder of reputations, and the rest of the bill. */
-@import url("../people.css?1");
+@import url("../people.css?2");
 .house{margin:0 -26px 26px;padding:0 26px;background:#2A1114;border-top:14px solid #E9DDBF;border-bottom:8px solid #150A0B;position:relative}
 .house::before{content:"";position:absolute;left:0;right:0;top:-10px;height:6px;background:repeating-linear-gradient(90deg,#8C6A1C 0 7px,transparent 7px 24px)}
 .stars{list-style:none;display:grid;grid-template-columns:1fr 1.2fr 1fr;align-items:end;gap:0 10px;max-width:700px;margin:0 auto;padding:24px 0 0}

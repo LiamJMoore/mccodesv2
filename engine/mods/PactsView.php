@@ -82,9 +82,15 @@ function pact_map(array $seats, array $lines, int $mine): string
     $o = "<figure class='table-map'><div class='felt'><svg viewBox='0 0 100 100' preserveAspectRatio='none' aria-hidden='true'><ellipse class='cloth' cx='50' cy='48' rx='30' ry='26'/>{$svg}</svg>";
     foreach ($seats as $id => $g) {
         $name = gang_plain($g['gangNAME']);
-        $o .= "<a class='seat" . ($id === $mine ? ' mine' : '') . "' style='left:{$at[$id][0]}%;top:{$at[$id][1]}%' href='pacts.php?gang={$id}#book'>" . gang_crest($id, $name, gang_plain((string)$g['gangPREF']), 40) . '<span>' . e($name) . '</span></a>';
+        $o .= "<a class='seat" . ($id === $mine ? ' mine' : (resident_named($name) ? '' : ' real')) . "' style='left:{$at[$id][0]}%;top:{$at[$id][1]}%' href='pacts.php?gang={$id}#book'>" . gang_crest($id, $name, gang_plain((string)$g['gangPREF']), 40) . '<span>' . e($name) . '</span></a>';
     }
     return $o . "</div><figcaption><span class='k-pact'>Treaty</span><span class='k-war'>War</span><span class='k-broken'>Broken lately</span>" . (array_filter($lines, fn (array $l): bool => $l[2] === 'quiet') ? "<span class='k-quiet'>Quiet, and known to you</span>" : '') . "</figcaption>" . ($words ? "<ul class='sr-only'>" . implode('', $words) . '</ul>' : '') . '</figure>';
+}
+
+/** The residents' gangs that are not at the table, in a line. $gangs: rows. */
+function pact_others(array $gangs): string
+{
+    return !$gangs ? '' : "<p class='pact-others'>Not at the table, and run by residents: " . implode(', ', array_map(fn (array $g): string => "<a href='pacts.php?gang={$g['gangID']}#book'>" . e(resident_plain(gang_plain($g['gangNAME']))) . '</a>', $gangs)) . '.</p>';
 }
 
 /** The form a treaty is drafted on. $rivals: gangs to offer it to; $vault is what a quarter is taken of. */

@@ -187,5 +187,5 @@ function friends_picture(array $r, bool $member, callable $form): string
     } elseif ($note !== '') {
         $out .= "<p class='note'>" . e($note) . '</p>';
     }
-    return $out . "<div class='acts'><a href='mailbox.php?action=compose&amp;ID={$id}'>Write</a>" . ($r['agreed'] || $r['user_level'] === 0 ? '' : $form('add', "<button class='off'>Ask</button>", ['who' => $id])) . $form('remove', "<button class='off'>Remove</button>", ['entry' => $r['entry']]) . '</div></li>';
+    return $out . "<div class='acts'>" . ($r['user_level'] === 0 ? '' : "<a href='mailbox.php?action=compose&amp;ID={$id}'>Write</a>") . ($r['agreed'] || $r['user_level'] === 0 ? '' : $form('add', "<button class='off'>Ask</button>", ['who' => $id])) . $form('remove', "<button class='off'>Remove</button>", ['entry' => $r['entry']]) . '</div></li>';
 }

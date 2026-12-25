@@ -465,8 +465,16 @@ function kit_about(int $item, int $city): array
             $out['makes'][(int)$r['id']] = $r;
         }
     }
-    $out['sale'] = $db->row("SELECT (SELECT MIN(`imPRICE`) FROM `itemmarket` WHERE `imITEM` = ? AND `imCURRENCY` = 'money') AS `money`, (SELECT MIN(`imPRICE`) FROM `itemmarket` WHERE `imITEM` = ? AND `imCURRENCY` = 'crystals') AS `gold`,
-        (SELECT COALESCE(SUM(`imQTY`), 0) FROM `itemmarket` WHERE `imITEM` = ?) AS `listed`, (SELECT COALESCE(SUM(`inv_qty`), 0) FROM `inventory` WHERE `inv_itemid` = ?) AS `held`", [$item, $item, $item, $item]);
+    // everything of it for sale, wherever it stands, the cheapest first and lots after it: what players ask, and apart from that what residents do
+    $out['sale'] = ['held' => 0, 'listed' => 0, 'players' => [], 'residents' => []];
+    foreach ($db->all('SELECT h.`held`, s.* FROM (SELECT COALESCE(SUM(`inv_qty`), 0) AS `held` FROM `inventory` WHERE `inv_itemid` = ?) AS h LEFT JOIN (SELECT im.*, u.`username`, u.`user_level` FROM ' . market_everywhere('', $item) . " AS im
+            INNER JOIN `users` AS u ON u.`userid` = im.`imADDER`) AS s ON 1 = 1 ORDER BY s.`at` = 'a', s.`imPRICE`, s.`imID` LIMIT 500", [$item]) as $r) {
+        $out['sale']['held'] = (int)$r['held'];
+        if ($r['at'] !== null) {
+            $out['sale']['listed'] += (int)$r['imQTY'];
+            $out['sale'][real_person($r) ? 'players' : 'residents'][] = $r;
+        }
+    }
     $out['cities'] = array_column($db->all('SELECT `cityid`, `cityname` FROM `cities` ORDER BY `cityid`'), 'cityname', 'cityid');
     return $out;
 }

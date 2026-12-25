@@ -150,12 +150,19 @@ function resident_house(array $people, string $name): string
     return $out . '</ul></div>';
 }
 
-/** One line for another page about what residents are doing there: 'market', 'auction', 'stocks', 'train', 'street', 'race'. One query; '' when there is nobody. */
+/** One line for another page about what residents are doing there: 'market', 'auction', 'stocks', 'train', 'street', 'race'. '' when there is nobody.
+ * Where people deal with each other it names the players who have been about instead, and one resident only when none has. */
 function resident_strip(string $what, int $city = 0): string
 {
     global $db;
+    $deal = in_array($what, ['market', 'auction', 'stocks'], true);
+    if ($deal && ($folk = players_lately((int)($GLOBALS['userid'] ?? 0), 3, 86400)) !== []) {
+        $names = array_map(fn (array $r): string => "<a href='viewuser.php?u={$r['userid']}'>" . e((string)$r['username']) . '</a>', $folk);
+        $last = array_pop($names);
+        return "<p class='quiet rs-strip'>" . ($names ? implode(', ', $names) . ' and ' : '') . $last . (count($folk) === 1 ? ' has' : ' have') . ' been about today.</p>';
+    }
     // from whoever was here last backwards, until there are three: not through everybody who was
-    $rows = $db->all('SELECT STRAIGHT_JOIN `u`.`userid`, `u`.`username` FROM `v4_residents` AS `r` FORCE INDEX (`busy`) INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `r`.`doing` = ? AND `r`.`did_at` > ?' . ($city > 0 ? ' AND `u`.`location` = ? AND NOT ' . seek_unseen_sql('u', time()) : '') . ' ORDER BY `r`.`did_at` DESC LIMIT 3', [$what, time() - MCC_RESIDENT_LATELY, ...($city > 0 ? [$city] : [])]);
+    $rows = $db->all('SELECT STRAIGHT_JOIN `u`.`userid`, `u`.`username` FROM `v4_residents` AS `r` FORCE INDEX (`busy`) INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `r`.`doing` = ? AND `r`.`did_at` > ?' . ($city > 0 ? ' AND `u`.`location` = ? AND NOT ' . seek_unseen_sql('u', time()) : '') . ' ORDER BY `r`.`did_at` DESC LIMIT ' . ($deal ? 1 : 3), [$what, time() - MCC_RESIDENT_LATELY, ...($city > 0 ? [$city] : [])]);
     if (!$rows) {
         return '';
     }

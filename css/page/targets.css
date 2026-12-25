@@ -1,5 +1,5 @@
 @charset "ISO-8859-1";
-@import url("contactlist.css?3");
+@import url("contactlist.css?4");
 /* A contact sheet: strips of film. A red pencil has been round the ones within reach, and through the ones who are laid up. */
 .strip{margin:0 0 26px}.strip header{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 14px;margin:0 0 8px}.page .strip header h4{margin:0;font-size:28px}.strip header p{margin:0;color:var(--mute)}
 .strip ul{--hole:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='14'%3E%3Crect x='7' y='2' width='12' height='9' rx='2' fill='%23DAD3C1'/%3E%3C/svg%3E");
@@ -14,6 +14,7 @@
 .s-laid .frame::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 170 146' fill='none' stroke='%23E5382C' stroke-linecap='round'%3E%3Cpath d='M28 22C66 58 104 92 146 126M142 18C108 54 66 92 26 130' stroke-width='5' opacity='.85'/%3E%3C/svg%3E")}
 .strip .who{flex:1;padding:9px 11px 0;overflow-wrap:anywhere}.strip .who b{font:900 21px/1.1 var(--disp)}
 .strip .acts{flex-wrap:wrap;gap:0 4px;padding:6px 11px 0}.strip .acts .btn{flex:1 1 100%;min-height:44px;box-sizing:border-box}.strip .acts .off,.strip .acts a.off{display:inline-flex;align-items:center;min-height:44px;padding-inline:4px 10px;font-size:14px}
-/* residents worth the walk: how it would go comes first */
-.tg-near b{color:var(--ink)}.tg-near .t-good{color:#8FE0B5}.tg-near .t-bad{color:#F9A7A1}
+/* players near your level, and residents worth the walk: how it would go comes first */
+#near .t-even{color:var(--ink)}#near .t-good{color:#8FE0B5}#near .t-bad{color:#F9A7A1}
+.page #near h4{margin-top:0}#near section{margin:0 0 24px}.tg-bare{margin:0 0 20px;padding:12px 16px;border-radius:var(--r2);background:var(--card2)}.tg-none{margin:0 0 20px}
 @media (max-width:760px){.strip ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-inline:-4px;padding-inline:8px}.frame{height:132px}.strip .frame .face{width:132px;height:132px}.s-now .frame::after,.s-laid .frame::after{background-size:142px 124px}.strip .who,.strip .acts{padding-inline:8px}}

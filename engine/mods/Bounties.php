@@ -312,19 +312,13 @@ function bounty_open(array $targets): array
     return $out;
 }
 
-/** On a profile: what is on their head, and why. One query. */
-function bounty_note(int $target): string
-{
-    global $db;
-    $b = $db->row("SELECT `b`.`reason`, `b`.`reason_n`, `b`.`anonymous`, `u`.`username`, (SELECT SUM(`x`.`amount`) FROM `v3_bounties` AS `x` WHERE `x`.`target` = ? AND `x`.`status` = 'open') AS `total`
-        FROM `v3_bounties` AS `b` LEFT JOIN `users` AS `u` ON `u`.`userid` = `b`.`placer` WHERE `b`.`target` = ? AND `b`.`status` = 'open' ORDER BY `b`.`amount` DESC, `b`.`id` LIMIT 1", [$target, $target]);
-    return $b === null ? '' : "<p class='pf-fair'>" . ui_icon('crosshair', 18) . "<span><a href='bounties.php'>" . money_formatter((int)$b['total']) . ' on their head</a>. ' . bounty_quote($b) . '</span></p>';
-}
-
 /** The words on a poster with who said them, as HTML. $b: reason, reason_n, anonymous, username (of whoever placed it). */
 function bounty_quote(array $b): string
 {
     $say = e($b['reason'] === 'beat' && (int)$b['anonymous'] !== 1 && resident_named($b['username']) ? sprintf(MCC_BOUNTY_BEATEN[crc32((string)$b['username']) % count(MCC_BOUNTY_BEATEN)], bounty_times((int)$b['reason_n'])) : bounty_says((string)$b['reason'], (int)$b['reason_n'], (int)$b['anonymous'] === 1));
+    if ($b['reason'] === '' && (int)$b['anonymous'] !== 1 && $b['username'] !== null) {
+        return 'From ' . e((string)$b['username']) . '.';               // no reason, but no secret either
+    }
     return $b['reason'] === '' ? $say : "&#8220;{$say}&#8221;" . ((int)$b['anonymous'] === 1 ? '' : ' ' . e((string)$b['username']));
 }
 
@@ -340,7 +334,7 @@ function bounty_hitlist(int $limit = 50, int $only = 0): array
 {
     global $db;
     return $db->all(
-        "SELECT `b`.`target`, SUM(`b`.`amount`) AS `total`, MAX(`p`.`userid` IS NULL) AS `wanted`, COUNT(*) AS `bounties`, MAX(`b`.`seen_off`) AS `seen_off`, `u`.`username`, `u`.`level`, `u`.`hospital`, `u`.`jail`, `u`.`location`, `u`.`hp`
+        "SELECT `b`.`target`, SUM(`b`.`amount`) AS `total`, MAX(`p`.`userid` IS NULL) AS `wanted`, COUNT(*) AS `bounties`, MAX(`b`.`seen_off`) AS `seen_off`, `u`.`username`, `u`.`level`, `u`.`hospital`, `u`.`jail`, `u`.`location`, `u`.`hp`, `u`.`user_level`
          FROM `v3_bounties` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`target` LEFT JOIN `v4_residents` AS `p` ON `p`.`userid` = `b`.`placer`
          WHERE `b`.`status` = 'open'" . ($only > 0 ? " AND `b`.`target` = {$only}" : '') . " GROUP BY `b`.`target` ORDER BY `wanted` DESC, `total` DESC, `b`.`target` LIMIT " . max(1, min($limit, 200)));
 }

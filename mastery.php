@@ -127,7 +127,7 @@ $desk = function (string $key) use ($db, $ir, $userid, $book, $form): string {
             if ($me['trip'] || $me['there']) {
                 return "<p class='quiet'>It comes to a city address. Be in one.</p>";
             }
-            $cities = travel_cities();
+            $cities = travel_cities(false);
             $out = '';
             foreach (array_slice(array_filter(trade_routes(trade_market($userid, $at), $me, $cities, (int)$ir['location'], $me['vehicle'] !== null ? 'own' : 'rail', $at), fn ($r) => $r['why'] === null && $r['profit'] > 0), 0, 3) as $r) {
                 $load = implode(', ', array_map(fn ($g) => strtolower(MCC_TRADE_GOODS[$g][0]), array_keys($r['out']['load'])));

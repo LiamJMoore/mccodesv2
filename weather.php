@@ -41,7 +41,7 @@ if (isset($_POST['do']) || $owed || $due) {
 }
 
 $eye = weather_eye($id);
-$cities = travel_cities();
+$cities = travel_cities(false);
 $seen = in_int('c', in_int('city', $here, $_POST), $_GET);
 $seen = isset($cities[$seen]) ? $seen : $here;
 $ahead = in_int('h', 0, $_GET);

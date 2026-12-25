@@ -135,7 +135,8 @@ function hall_state(bool $fresh = false): array
 function hall_whereabouts(int $userid): int
 {
     global $db, $ir;
-    static $asked = 0, $known = [];
+    static $asked = 0;
+    $known = &$GLOBALS['mcc_hall_known'];
     if (isset($ir['userid']) && (int)$ir['userid'] === $userid) {
         return (int)$ir['location'];
     }
@@ -149,6 +150,11 @@ function hall_whereabouts(int $userid): int
     }
     return $known[$userid];
 }
+
+beside('place', '`u`.`location`', '', function (int $id, array $r): void {
+    $GLOBALS['mcc_hall_known'][$id] ??= (int)$r['location'];
+    once("weather_city_{$id}", fn (): int => (int)$r['location']);          // Weather.php asks the same
+});
 
 /** What City Hall adds to one player's $kind: the policy where they stand, the city's cut, and its public works. */
 function hall_bonus(int $userid, string $kind): int

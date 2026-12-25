@@ -46,13 +46,16 @@ echo $said . "<div class='home'>
   <div><h2>{$lead['title']}</h2><p>{$lead['text']}</p></div>
   " . ($lead['form'] ?? "<a class='btn big' href='{$lead['href']}'>{$lead['do']}</a>") . "
 </section>";
-echo $start['begin'] ? guide_bars($ir) : ready_html($todo);
-$shown = 0;
+$tried = $start['begin'] && $start['st']['steps']['crime']['done'];     // they have had their first look round: from here the way to other people stands where the bars were explained
+$card = $start['begin'] ? faces_home($ir, $tried) : '';
+echo $start['begin'] ? ($tried ? '' : guide_bars($ir)) . $card . faces_here($ir) : ready_html($todo) . faces_new($ir);
+$shown = $card === '' ? 0 : 1;
 $later = '';                                          // at the start, everything but the list and the story waits in a fold further down
 $told = $start['begin'] && ($start['st']['steps']['story']['done'] ?? false);
-foreach (['guide_home' => [$ir], 'blackout_home' => [$ir], 'crisis_home' => [$ir], 'story_home' => [$ir], 'saga_home' => [$ir], 'living_home' => [$ir], 'operator_home' => [$ir], 'kin_home' => [$ir], 'happening_html' => [], 'wanted_home' => []] as $fn => $with) {
-    if ($fn === 'blackout_home' && !$start['begin']) {
-        continue;                           // it is on the list above
+$slots = ['guide_home' => [$ir], 'faces_home' => [$ir, false], 'blackout_home' => [$ir], 'crisis_home' => [$ir], 'story_home' => [$ir], 'saga_home' => [$ir], 'living_home' => [$ir], 'operator_home' => [$ir], 'kin_home' => [$ir], 'happening_html' => [], 'wanted_home' => []];
+foreach ((home_facts($ir)['back'] ? ['kin_home' => [$ir]] : []) + $slots as $fn => $with) {          // somebody who has been away is told how they stand before anything else
+    if ($fn === ($start['begin'] ? 'faces_home' : 'blackout_home')) {
+        continue;                           // it is above
     }
     if ($shown === 3) {
         break;                              // three things to look at are plenty; what is left does not even ask the database
@@ -88,14 +91,14 @@ $today .= '</i><b>' . ($daily['claimed'] ? 'Claimed' : 'Not claimed') . "</b></a
 <a class='streak' href='season.php'><span>Season pass, tier {$season['tier']}</span><i class='bar'><i style='--v:" . (int)floor($season['into'] / MCC_SEASON_POINTS_PER_TIER * 100) . "%'></i></i><b>" . number_format($season['xp']) . " points</b></a>
 </section>\n";
 echo "<div class='home-cols'>" . ($start['begin'] ? '' : $today) . "<div><section class='feed'><header><h3>What happened to you</h3><a href='events.php'>All events</a></header>";
-$feed = home_events($userid, 5);
+$feed = home_events($userid, 5, $ir);
 foreach ($feed as $ev) {
     echo '<div' . ((int)$ev['unread'] ? " class='new'" : '') . '><small>' . ((int)$ev['unread'] ? 'New, ' : '') . notify_ago((int)$ev['time']) . "</small><p>{$ev['text']}</p></div>";
 }
 echo ($feed ? '' : "<p class='quiet'>Nothing yet. Give it time.</p>") . '</section>';
 $wire = $slot('wire_home', [6]);
 $tale = $start['begin'] ? '' : $slot('tale_card', []);
-echo ($tale !== '' ? "<div class='home-slot'>{$tale}</div>" : '') . ($start['begin'] ? '</div><div>' : '') . ($wire !== '' ? "<div class='home-slot'>{$wire}</div>" : '') . '</div></div>';
+echo ($start['begin'] ? '</div><div>' : '') . ($wire !== '' ? "<div class='home-slot'>{$wire}</div>" : '') . ($tale !== '' ? "<div class='home-slot'>{$tale}</div>" : '') . '</div></div>';       // what players did before the story, which is mostly about residents
 if ($start['begin']) {
     echo "<details class='later' id='later'><summary>The rest of your desk <small>Missions, your rank, who runs the city, a notepad. It opens out when the list is done.</small></summary><div class='home'>{$later}{$today}";
 }
@@ -110,11 +113,11 @@ echo "<section class='you'><header><h3>How you measure up</h3><p>" . e(profile_r
   <div><dt>Net worth</dt><dd>" . money_formatter(home_net_worth($ir)) . "</dd></div>
   <div><dt>In the bank</dt><dd>" . ((int)$ir['bankmoney'] >= 0 ? money_formatter((int)$ir['bankmoney']) : "<a href='bank.php'>No account</a>") . "</dd></div>
   <div><dt>Battle stats, all five</dt><dd>" . number_format(array_sum($values)) . "</dd></div>
-  <div><dt>Overall rank</dt><dd>#" . number_format($ranks['total']) . "</dd></div>
+  <div><dt>Rank among players</dt><dd>" . number_format($ranks['total']) . ' of ' . number_format($ranks['of']) . "</dd></div>
 </dl>
 <table class='stats'><tr><th>Stat</th><th>Yours</th><th>For your level</th><th>Rank</th></tr>";
 foreach ($stats as $label => $col) {
-    echo "<tr><th scope='row'>{$label}</th><td>" . number_format($values[$label]) . "</td><td>" . stat_line($is = stat_stands($col, $values[$label], $level)) . "<small>{$is['word']}</small></td><td>#" . number_format($ranks[$col]) . '</td></tr>';
+    echo "<tr><th scope='row'>{$label}</th><td>" . number_format($values[$label]) . "</td><td>" . stat_line($is = stat_stands($col, $values[$label], $level)) . "<small>{$is['word']}</small></td><td>" . number_format($ranks[$col]) . '</td></tr>';
 }
 echo "</table><p><a href='edge.php'>Everything working in your favour</a>, and where it comes from. The <a href='gym.php#does'>gym</a> says what each stat does for you, and school is where IQ comes from.</p></section>
 

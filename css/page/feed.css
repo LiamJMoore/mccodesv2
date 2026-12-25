@@ -34,6 +34,8 @@
 .ew-post{display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:14px;padding:18px 0 8px;scroll-margin-top:80px}
 .ew-main>.ew-post{border-bottom:1px solid var(--line)}
 .ew-face{display:block;border-radius:50%;object-fit:cover;background:var(--card2)}
+/* a person among the city's own voices: a gold ring round the face, as on the lists (css/people.css) */
+.ew-post.real>.ew-face,.ew-meet .real .ew-face{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--acc)}
 .ew-face.g-shop,.ew-face.g-power,.ew-face.g-machine{border-radius:10px}
 .ew-post header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0}
 .ew-who{min-width:0;line-height:1.35}

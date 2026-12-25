@@ -351,7 +351,7 @@ function push_player(array $p, int $now): bool
             $set['last_event'] = max($set['last_event'] ?? 0, (int)$r['evID']);
             $kind = swift_kind((string)$r['evTEXT']);
             if (in_array($kind, $kinds, true)) {
-                $news[] = ['kind' => $kind, 'text' => notify_plain((string)$r['evTEXT'], 140), 'url' => 'events.php'];
+                $news[] = ['kind' => $kind, 'text' => notify_plain((string)$r['evTEXT'], 140), 'url' => 'events.php', 'rank' => event_rank((string)$r['evTEXT'], $id)];
             }
         }
         // who wrote, never what: a phone lies face up on a table
@@ -381,7 +381,7 @@ function push_player(array $p, int $now): bool
         array_push($clocks, ...$later);
         $order = array_flip(array_keys(swift_kinds()));
         $news  = array_values($news);
-        usort($news, fn (array $a, array $b): int => $order[$a['kind']] <=> $order[$b['kind']]);
+        usort($news, fn (array $a, array $b): int => [$order[$a['kind']], $a['rank'] ?? 1] <=> [$order[$b['kind']], $b['rank'] ?? 1]);         // of two alike, a player's before a resident's
     }
     $clocks = array_values($clocks);
     $set   += ['clocks' => (string)json_encode($clocks), 'clock_at' => $clocks ? min(array_column($clocks, 'at')) : 0];
