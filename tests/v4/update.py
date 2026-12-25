@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import signal
+import socket
 import stat
 import subprocess
 import sys
@@ -125,6 +126,90 @@ def whole():
 
 def left_lying():
     return glob.glob(home + "/.lmcodes*") + glob.glob(site + "/.lmcodes*") + glob.glob(site + "/engine/gate-state.*[0-9n]")
+
+
+def afresh():
+    """A host that starts PHP again for every request, each with an empty memory, and does not let it write beside the game."""
+    print("A host that starts PHP afresh for every page")
+    small = os.path.join(top, "small")
+    os.makedirs(small + "/engine")
+    shutil.copytree(os.path.join(ROOT, "lib"), small + "/lib")
+    shutil.copy(os.path.join(ROOT, "engine", "Gate.php"), small + "/engine")
+    write("", small, "engine", "gate.lock")
+    write("<?php\nrequire 'engine/Gate.php';\ngate_pass();\necho 'in';\n", small, "page.php")
+    os.chmod(top, 0o711)
+    os.chmod(small + "/engine", 0o555)
+    root = os.geteuid() == 0
+
+    def say(word, ago, n):
+        for f in glob.glob(small + "/engine/gate-*"):
+            os.chmod(small + "/engine", 0o755)
+            os.remove(f)
+        os.chmod(small + "/engine", 0o755)
+        write("<?php exit;\n", small, "engine", f"gate-mark.{n}.php")
+        os.utime(small + f"/engine/gate-mark.{n}.php", (1, 1))
+        write(f"<?php exit; ?>\n{word} {time.time() - ago:.4f} {n}\npage.php\n", small, "engine", "gate-state.php")
+        os.chmod(small + "/engine", 0o555)
+
+    def start(*more):
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        p = subprocess.Popen((["setpriv", "--reuid=65534", "--regid=65534", "--clear-groups"] if root else []) + ["php", "-d", "opcache.enable=1", "-d", "opcache.enable_cli=1", *more, "-S", f"127.0.0.1:{port}", "-t", small],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(200):
+            try:
+                socket.create_connection(("127.0.0.1", port), 1).close()
+                break
+            except OSError:
+                time.sleep(0.02)
+        return p, port
+
+    def ask(port):
+        with socket.create_connection(("127.0.0.1", port), 10) as s:
+            s.sendall(b"GET /page.php HTTP/1.0\r\nHost: x\r\n\r\n")
+            got = b""
+            while x := s.recv(65536):
+                got += x
+        return int(got.split()[1])
+
+    def one_each(times, *more):
+        out = []
+        for _ in range(times):
+            p, port = start(*more)
+            try:
+                out.append(ask(port))
+            finally:
+                p.kill()
+                p.wait()
+        return out
+    say("fresh", 10, 1)
+    out = one_each(5)
+    check(out == [200] * 5, "ten seconds after an update each of them is let in", out)
+    out = one_each(3, "-d", "disable_functions=opcache_get_status")
+    check(out == [200] * 3, "also where the host does not say how old a memory is", out)
+    time.sleep(1.1)
+    say("shut", 60, 2)
+    out = one_each(3)
+    check(out == [200] * 3, "and after an update that was killed", out)
+    say("fresh", 0, 3)
+    out = []
+    while len(out) < 30 and out[-1:] != [200]:
+        out += one_each(1)
+    check(out[-1] == 200 and len(out) < 15, "in the first second a browser is not sent round so often that it gives up", out)
+    p, port = start()
+    try:
+        ask(port)
+        time.sleep(1.1)
+        say("fresh", 0, 4)
+        out = [ask(port), ask(port)]
+        say("shut", 60, 5)
+        os.utime(small + "/page.php")
+        out += [ask(port), ask(port)]
+    finally:
+        p.kill()
+        p.wait()
+    check(out == [307, 200, 307, 200], "one that was there before forgets the old files first, once for each update", out)
 
 
 top = tempfile.mkdtemp()
@@ -270,6 +355,8 @@ try:
     commit("eight")
     update()
     check(left_lying() == [] and whole() == "whole 6", "and then goes", left_lying())
+
+    afresh()
 
     print("Without the script: files put up by hand, and pages that find the database behind")
     write("<?php\nreturn ['SELECT SLEEP(1)', 'UPDATE users SET t_half = t_half + 1000', 'SELECT SLEEP(1)', 'UPDATE users SET t_half = t_half + 1000'];\n", site, "engine", "schema", "905.php")

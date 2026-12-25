@@ -26,6 +26,7 @@ declare(strict_types=1);
  */
 const MCC_GATE_CLOSING = 30;               // seconds
 const MCC_GATE_WAIT = 2.0;                 // seconds a page waits before it says so: each one waiting is one of the few a small host allows at once
+const MCC_GATE_PAUSE = 300000;             // microseconds before a page is asked for again
 const MCC_GATE_STALE = 4.0;                // seconds after which PHP has looked at its files again by itself, where it cannot be told, or longer if the host has set it so...
 const MCC_GATE_STALE_MOST = 120.0;         // ...up to this
 
@@ -69,7 +70,10 @@ function gate_pass(float $wait = MCC_GATE_WAIT): void
             if ($word === 'open' && $at < $now - gate_stale()) {
                 $new = false;                                // long ago
             }
-            $knows = $new ? gate_php_knows($n, $files) : true;
+            $knows = $new ? gate_php_knows($word, $at, $n, $files) : true;
+            if ($knows === null && $word === 'fresh' && $came > $at + gate_stale() && (int)ini_get('opcache.validate_timestamps') === 1) {
+                $knows = true;                               // it has looked at its files again by itself since
+            }
             if ($new && $knows === null) {                   // it has only just been told
                 if ($word !== 'open') {
                     gate_tell_others($n, $files);
@@ -99,7 +103,7 @@ function gate_pass(float $wait = MCC_GATE_WAIT): void
 }
 
 /** Whether this PHP has forgotten the old files: true, null when it did so just now, or false when it cannot be told, and will look by itself in a while. */
-function gate_php_knows(string $n, array $files): ?bool
+function gate_php_knows(string $word, float $at, string $n, array $files): ?bool
 {
     if (!extension_loaded('Zend OPcache') || (int)ini_get('opcache.enable') !== 1) {
         return true;                                         // it keeps none
@@ -113,6 +117,13 @@ function gate_php_knows(string $n, array $files): ?bool
     if (@opcache_is_script_cached($mark)) {
         return true;
     }
+    // a memory that is younger than the files has never held the old ones. Some hosts start PHP afresh for every request, so each has a new one. While it is
+    // shut the files are still being moved, so what counts then is when the last of them was
+    $since = max([$at, ...($word === 'shut' ? array_map(fn (string $f): float => (float)@filectime(dirname(__DIR__) . '/' . $f), $files) : [])]);
+    $status = function_exists('opcache_get_status') ? @opcache_get_status(false) : false;
+    if ((int)($status['opcache_statistics']['start_time'] ?? 0) > $since) {
+        return true;
+    }
     foreach ($files as $f) {
         @opcache_invalidate(dirname(__DIR__) . '/' . $f, true);
     }
@@ -120,7 +131,7 @@ function gate_php_knows(string $n, array $files): ?bool
     return @opcache_is_script_cached($mark) ? null : false;  // false: its memory is full
 }
 
-/** From now on a page that began before this moment is asked for again. Where PHP may not write here the word stays as it is, which does no harm. */
+/** From now on a page that began before this moment is asked for again. Where PHP may not write here the word stays as it is, and each PHP is told by the first page that asks it. */
 function gate_tell_others(string $n, array $files): void
 {
     $part = __DIR__ . '/gate-state.' . getmypid();
@@ -129,13 +140,14 @@ function gate_tell_others(string $n, array $files): void
     }
 }
 
-/** Ask for the same page again, form and all. */
+/** Ask for the same page again, form and all, but not at once: a browser that is sent round some twenty times gives up. */
 function gate_again(): never
 {
     $uri = (string)($_SERVER['REQUEST_URI'] ?? '');
     if (headers_sent() || !preg_match('~^/(?![/\\\\])[^\s\'"<>]*$~', $uri)) {
         gate_shut();
     }
+    usleep(MCC_GATE_PAUSE);
     header('Cache-Control: no-store');
     header('Location: ' . $uri, true, 307);
     exit;
