@@ -133,7 +133,9 @@ function marriage_move_in(int $userid): ?string
 {
     global $db;
     $why = 'You are not married.';
-    $ok = $db->attempt(function () use ($db, $userid, &$why) {
+    $with = (int)(marriage_spouse($userid)['spouse'] ?? $userid);
+    $ok = $db->attempt(function () use ($db, $userid, $with, &$why) {
+        players_lock($userid, $with);              // both of them before the marriage, as whoever buys or sells a house has it
         $me = $db->row('SELECT `s`.`spouse`, `s`.`own_will`, `u`.`maxwill` FROM `v3_spouses` AS `s` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE `s`.`userid` = ? FOR UPDATE', [$userid]);
         if ($me === null) {
             return false;

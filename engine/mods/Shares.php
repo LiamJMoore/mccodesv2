@@ -161,8 +161,7 @@ function shares_collect(int $userid): int
     $sum = 0;
     $db->attempt(function () use ($db, $userid, &$sum) {
         $sum = array_sum(array_map('intval', array_column($db->all('SELECT `due` FROM `v3_stock_holdings` WHERE `userid` = ? ORDER BY `stock` FOR UPDATE', [$userid]), 'due')));
-        if ($sum < 1 || (int)$db->value('SELECT `money` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid], 0) + $sum > MCC_STOCK_PURSE) {
-            $sum = 0;                                  // a pocket that full takes no more: it waits here until there is room
+        if ($sum < 1) {
             return false;
         }
         $db->exec('UPDATE `v3_stock_holdings` SET `got` = `got` + `due`, `due` = 0 WHERE `userid` = ? AND `due` > 0', [$userid]);

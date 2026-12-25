@@ -265,9 +265,6 @@ function staff_carry_warn(int $id, string $name, string $reason): ?string
 function staff_carry_gift(string $wallet, int $id, string $name, int $amount, string $reason): ?string
 {
     global $db;
-    if ((int)$db->value("SELECT `{$wallet}` FROM `users` WHERE `userid` = ?", [$id]) + $amount > 2147483647) {
-        return 'They cannot hold that much.';
-    }
     if (!staff_once("gift:{$id}:{$wallet}:{$amount}", 20)) {
         return 'That player was given exactly this a moment ago. Wait 20 seconds if you mean to do it twice.';
     }

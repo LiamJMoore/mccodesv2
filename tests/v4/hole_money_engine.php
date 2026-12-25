@@ -34,6 +34,10 @@ if (($argv[1] ?? '') === 'hold') {
     exit;
 }
 if (($argv[1] ?? '') === 'call') {
+    if ($argv[2] === 'estate_buy') {                                          // the agent's page has it to itself
+        $page = file_get_contents('estate.php');
+        eval(substr($page, $from = strpos($page, 'const MCC_SHED_WILL'), strpos($page, '$guest = marriage_is_guest') - $from));
+    }
     echo json_encode($argv[2](...json_decode($argv[3], true)), JSON_INVALID_UTF8_SUBSTITUTE);
     exit;
 }
@@ -52,7 +56,7 @@ $give = function (int $u, int $money, int $bank = 0) use ($db): void {
 };
 
 // ---- the columns
-$columns = ['users.money' => 0, 'users.crystals' => 0, 'users.bankmoney' => 0, 'users.cybermoney' => -1, 'gangs.gangMONEY' => 0, 'gangs.gangCRYSTALS' => 0, 'v4_gang_book.crystals' => 0, 'cashxferlogs.cxAMOUNT' => 0, 'bankxferlogs.cxAMOUNT' => 0,
+$columns = ['users.money' => 0, 'users.crystals' => 0, 'users.bankmoney' => 0, 'users.cybermoney' => -1, 'gangs.gangMONEY' => 0, 'gangs.gangCRYSTALS' => 0, 'v4_gang_book.crystals' => 0, 'crystalmarket.cmQTY' => 0, 'cashxferlogs.cxAMOUNT' => 0, 'bankxferlogs.cxAMOUNT' => 0,
     'crystalxferlogs.cxAMOUNT' => 0, 'itembuylogs.ibTOTALPRICE' => 0, 'itemselllogs.isTOTALPRICE' => 0, 'imbuylogs.imbPRICE' => 0, 'attacklogs.stole' => 0];
 $look = function () use ($db, $columns): array {
     $out = [];
@@ -124,6 +128,188 @@ $give(2, FULL + 2000);
 $give(3, 10);
 $db->transaction(fn () => gang_close($db->row('SELECT * FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$gang])));
 check($has(2) === FULL + 2000 + 1500001 && $has(3) === 10 + 1500000 && $has(2, 'crystals') === FULL + 2006, 'a gang that closes shares out all it had', [$has(2) - FULL, $has(3)]);
+
+// ---- whoever has more than the old columns held takes part in everything, and gets what is theirs
+const RICH = 5000000000;
+$one = fn (string $q, array $v = []): int => (int)$db->value($q, $v, 0);
+$give(2, RICH);
+$db->exec('DELETE FROM `crystalmarket`');
+crystals_list(2, 3000000000, 5);
+crystals_list(2, 1500000000, 5);
+$up = $one('SELECT `cmQTY` FROM `crystalmarket` WHERE `cmADDER` = 2');
+$left = $has(2, 'crystals');
+crystals_unlist(2, $one('SELECT `cmID` FROM `crystalmarket` WHERE `cmADDER` = 2'));
+check($up === 4500000000 && $left === 500000000 && $has(2, 'crystals') === RICH, 'gold on the market is all there, and all of it can be taken back', [$up, $left, $has(2, 'crystals')]);
+$ir = $db->row('SELECT * FROM `users` WHERE `userid` = 3');
+$db->insert('crystalmarket', ['cmQTY' => $wide ? RICH : 1, 'cmADDER' => 2, 'cmPRICE' => MCC_PRICE_MOST]);
+try {
+    $said = crystals_buy(3, $one('SELECT `cmID` FROM `crystalmarket`'), RICH);
+} catch (Throwable $e) {
+    $said = $e->getMessage();
+}
+check(str_contains($said, 'No deal') && $has(2, 'crystals') === RICH, 'and more of it than anybody could pay for is refused in words', $said);
+$db->exec('DELETE FROM `crystalmarket`');
+
+foreach (['v4_gang_orders', 'v4_gang_order_in', 'v4_gang_ops', 'v4_op_crew', 'gangevents', 'v4_gang_ranks', 'v4_gang_posts'] as $t) {
+    $db->exec("DELETE FROM `{$t}`");
+}
+$db->exec("DELETE FROM `gangs` WHERE `gangNAME` = 'The Ledger'");
+$gang = $db->insert('gangs', ['gangNAME' => 'The Ledger', 'gangDESC' => '', 'gangPREF' => 'TL', 'gangSUFF' => '', 'gangMONEY' => 3000000000, 'gangCRYSTALS' => 3000000000, 'gangPRESIDENT' => 2, 'gangVICEPRES' => 2, 'gangCAPACITY' => 5]);
+$db->exec('UPDATE `users` SET `gang` = ?, `level` = 20 WHERE `userid` IN (2, 3)', [$gang]);
+$vault = fn (): int => $one('SELECT `gangMONEY` FROM `gangs` WHERE `gangID` = ?', [$gang]);
+$both = function () use ($give): void {
+    $give(2, RICH);
+    $give(3, 1000000);
+};
+$order = function (int $until) use ($db, $gang): int {
+    $id = $db->insert('v4_gang_orders', ['gang' => $gang, 'by' => 2, 'stat' => 'crimes', 'target' => 5, 'money' => 250000, 'places' => 2, 'made' => 1, 'until' => $until]);
+    foreach ([2, 3] as $u) {
+        $db->insert('v4_gang_order_in', ['order' => $id, 'gang' => $gang, 'userid' => $u]);
+        $db->run("REPLACE INTO `v3_progress` (`userid`, `stat`, `amount`) VALUES (?, 'crimes', 9)", [$u]);
+    }
+    return $id;
+};
+$both();
+$was = $vault();
+order_due($gang, $order(1));
+check($has(2) === RICH + 250000 && $has(3) === 1250000 && $vault() === $was, 'an order that is over pays everybody who carried it out', [$has(2) - RICH, $has(3), $vault() - $was]);
+$both();
+$id = $order(2000000000);
+orders_left($gang, 2);
+$r = order_done($gang, 3, $id);
+check($has(2) === RICH + 250000 && $r['ok'] && $has(3) === 1250000, 'so does leaving the gang, and saying that it is done', [$has(2) - RICH, $r]);
+$both();
+$id = $order(2000000000);
+$r = order_done($gang, 2, $id);
+check($r['ok'] && $has(2) === RICH + 250000, 'whatever is in the pocket of whoever says so', $r);
+
+$plan = syn_plan((string)array_key_first(MCC_SYN_PLANS));
+$both();
+$id = $db->insert('v4_gang_ops', ['gang' => $gang, 'plan' => $plan['key'], 'name' => $plan['name'], 'state' => 'night', 'cut' => 40, 'by' => 2, 'made' => 1, 'at' => 1, 'trouble' => 1, 'log' => '[]']);
+foreach ([2, 3] as $seat => $u) {
+    $db->insert('v4_op_crew', ['op' => $id, 'seat' => $seat, 'userid' => $u, 'since' => 1, 'turns' => 1]);
+}
+$op = $db->row('SELECT * FROM `v4_gang_ops` WHERE `id` = ?', [$id]);
+$end = $db->transaction(fn () => syn_finish($db->row('SELECT * FROM `gangs` WHERE `gangID` = ?', [$gang]), $op, $plan, syn_crew($op, $plan)));
+check($end === 'rough' && $has(3) > 1000000 && $has(2) - RICH === $has(3) - 1000000, 'the crew of an operation have the same share, rich or not', [$end, $has(2) - RICH, $has(3) - 1000000]);
+$was = $vault();
+$did = $db->transaction(fn () => table_fx($gang, 'v+10', ['day' => 100000], ['books_mood' => 0]));
+check($did['money'] > 0 && $vault() === $was + $did['money'], 'and a full vault still earns', $did);
+
+$both();
+$was = $vault();
+$r = [gang_pay($gang, 2, 2, 1000, 7), gang_pay_all($gang, 2, 1000), gang_donate($gang, 2, 5000, 9)];
+check(array_column($r, 'ok') === [true, true, true] && $has(2) === RICH + 1000 + 1000 - 5000 && $has(3) === 1001000 && $has(2, 'crystals') === RICH + 7 - 9 && $vault() === $was - 3000 + 5000, 'the vault pays them, and takes from them', $r);
+$r = [gang_donate($gang, 2, 3000000000, 0), gang_pay($gang, 2, 3, 2500000000, 0)];
+check(array_column($r, 'ok') === [false, false] && $has(2) === RICH - 3000 && $has(3) === 1001000, 'but no more at one time than ever', $r);
+
+$db->exec('DELETE FROM `v3_stock_holdings`');
+$db->exec('UPDATE `v3_stocks` SET `price` = 1000');
+$stock = $one('SELECT MIN(`id`) FROM `v3_stocks`');
+$db->insert('v3_stock_holdings', ['userid' => 2, 'stock' => $stock, 'shares' => 3000010, 'cost' => 3000010, 'due' => 5000]);
+$both();
+$r = stock_sell(2, $stock, 10);
+check(is_array($r) && $has(2) === RICH + 10000 - stock_fee(10000), 'shares are sold', $r);
+$give(2, RICH);
+$r = stock_sell(2, $stock, 3000000);
+check(is_array($r) && $has(2) === RICH + 3000000000 - stock_fee(3000000000), 'three thousand million of them too, for all they are worth', $r);
+$give(2, RICH);
+check(shares_collect(2) === 5000 && $has(2) === RICH + 5000 && $one('SELECT SUM(`due`) FROM `v3_stock_holdings`') === 0, 'and dividends are paid', $has(2) - RICH);
+
+$db->exec('DELETE FROM `v4_deal_lines`');
+$db->exec('DELETE FROM `v4_deals`');
+$both();
+$gold = $set['sendcrys_on'] ?? null;
+$set['sendcrys_on'] = 1;
+$deal = (int)deal_open(2, (string)$db->value('SELECT `username` FROM `users` WHERE `userid` = 3'));
+$r = [deal_put(2, $deal, 2, 'crystals', 0, 3), deal_put(3, $deal, 3, 'money', 0, 500), deal_put(2, $deal, 2, 'money', 0, 2147483648)];
+$ver = $one('SELECT `ver` FROM `v4_deals`');
+$r = [...$r, deal_yes(2, $deal, $ver), deal_yes(3, $deal, $ver), $db->value('SELECT `state` FROM `v4_deals`')];
+check($r === [null, null, 'That is more than changes hands at one table.', null, null, 'done'] && $has(2) === RICH + 500 && $has(3, 'crystals') === 1000003, 'a deal goes through, up to the most there is for one', $r);
+$set['sendcrys_on'] = $gold;
+
+$db->exec('DELETE FROM `v4_wants`');
+$want = fn (int $who, int $ends): int => $db->insert('v4_wants', ['userid' => $who, 'item' => $item, 'price' => 700, 'asked' => 3, 'left_n' => 3, 'made' => 1, 'ends' => $ends]);
+$both();
+$want(2, 5);
+$n = want_settle();
+check($n === 1 && $has(2) === RICH + 2100 && $db->value('SELECT `state` FROM `v4_wants`') === 'ended', 'a buying order that is over gives back what it held', [$n, $has(2) - RICH]);
+$give(2, RICH);
+want_off(2, $want(2, 2000000000));
+check($has(2) === RICH + 2100, 'and one that is called off', $has(2) - RICH);
+$give(2, RICH);
+$want(2, 2000000000);
+$n = want_drop(2);
+check($n === 1 && $has(2) === RICH + 2100, 'and one that is taken down', [$n, $has(2) - RICH]);
+$give(2, RICH);
+item_add(2, $item, 1);
+$db->exec("UPDATE `users` SET `lastip` = CONCAT('10.9.', `userid`, '.1'), `lastip_login` = CONCAT('10.9.', `userid`, '.1'), `lastip_signup` = CONCAT('10.9.', `userid`, '.1'), `jail` = 0 WHERE `userid` IN (2, 3)");
+$said = want_fill(2, $want(3, 2000000000), 1);
+check($has(2) === RICH + 700, 'and somebody rich can sell into one', strip_tags($said));
+$give(2, RICH);
+$db->exec('DELETE FROM `v4_wants`');
+$r = [];
+foreach (['money', 'crystals'] as $w) {
+    $r[] = staff_carry_gift($w, 2, 'x', 1000, 'a check');
+}
+check($r === [null, null] && $has(2) === RICH + 1000 && $has(2, 'crystals') === RICH + 1000, 'staff can give them something', $r);
+
+// ---- every door that takes a sum somebody typed: the whole of it arrives, or it is refused. This connection does not cut a number down, it stops
+$db->exec("SET SESSION sql_mode = CONCAT(@@SESSION.sql_mode, ',STRICT_TRANS_TABLES')");
+$GLOBALS['mcc_db_throw'] = true;
+const MUCH = 4500000000;                                                     // more than a column of either kind of INT holds
+$couple(0);
+$db->exec('UPDATE `users` SET `level` = 95, `jail` = 0 WHERE `userid` IN (2, 3)');
+$row = fn (): int => $one('SELECT MAX(`inv_id`) FROM `inventory` WHERE `inv_userid` = 2 AND `inv_itemid` = ?', [$item]);
+$ir = $db->row('SELECT * FROM `users` WHERE `userid` = 2');
+$held = fn (string $q): callable => fn (): int => $one($q);
+$doors = [                                                                    // what is done, and where the sum should be afterwards; null for one that has to refuse
+    'gold market' => [fn () => crystals_list(2, MUCH, 5), $held('SELECT SUM(`cmQTY`) FROM `crystalmarket`')],
+    'item market' => [fn () => market_list(2, $row(), 1, MUCH, 'money'), null],
+    'market stall' => [fn () => stall_add(2, $row(), 1, MUCH), null],
+    'auction' => [fn () => auction_list(2, $row(), 1, MUCH, MCC_AUCTION_HOURS[0]), null],
+    'bid' => [fn () => auction_bid(2, $db->insert('v3_auctions', ['seller' => 4, 'item' => $item, 'qty' => 1, 'start_bid' => 5, 'ends' => time() + 3600, 'status' => 'open', 'created' => time()]), MUCH), $held('SELECT MAX(`bid`) FROM `v3_auctions`')],
+    'buying order' => [fn () => want_place(2, $item, 1, MUCH, 3), null],
+    'bounty' => [fn () => bounty_place(2, 5, MUCH), null],
+    'joint account' => [fn () => marriage_deposit(2, MUCH), $held('SELECT `balance` FROM `v3_joint`')],
+    'investment' => [fn () => invest_open(2, MUCH, 30, 95), null],
+    'loan' => [fn () => loan_take(2, MUCH, 95), null],
+    'city fund' => [fn () => hall_give(2, 1, MUCH), $held('SELECT MAX(`amount`) FROM `v4_hall_gifts`')],
+    'gang vault' => [fn () => gang_donate($gang, 2, MUCH, MUCH), null],
+    'limit of a rank' => [fn () => gang_set_rank($gang, 2, 0, 'Purser', ['vault'], MUCH, MUCH), null],
+    'reward of an order' => [fn () => order_set($gang, 2, 0, 'crimes', 5, MUCH, 1, MCC_ORDER_DAYS[0], 0), null],
+    'terms for loans' => [fn () => lending_set($gang, 2, ['open' => 1, 'each' => MUCH, 'total' => MUCH, 'days' => 7, 'rate' => 5, 'late' => 5, 'wait' => 0]), null],
+    'price in a share order' => [fn () => shares_order(2, $stock, 'buy', 5, MUCH, 'money', 95), null],
+    'stake at Crosstown' => [fn () => crosstown_offer($ir, 3, MUCH), null],
+    'stake at dice' => [fn () => backroom_duel_offer(2, 95, MUCH, 3), null],
+    'side of a deal' => [fn () => deal_put(2, (int)deal_open(2, (string)$db->value('SELECT `username` FROM `users` WHERE `userid` = 3')), 2, 'money', 0, MUCH), null],
+    'a line of the ledger' => [fn () => wallet_send(2, 3, 'money', MUCH), $held('SELECT MAX(`delta`) FROM `v3_ledger`')],
+];
+$bad_doors = [];
+foreach (['v3_auctions', 'v4_hall_gifts', 'v3_ledger', 'crystalmarket'] as $t) {
+    $db->exec("DELETE FROM `{$t}`");
+}
+foreach ($doors as $name => [$do, $where]) {
+    $db->exec('DELETE FROM `inventory` WHERE `inv_userid` = 2');
+    item_add(2, $item, 2);
+    $give(2, RICH);
+    try {
+        $said = $do();
+    } catch (Throwable $e) {
+        $said = $e->getMessage();
+    }
+    $paid = max(RICH - $has(2), RICH - $has(2, 'crystals'));
+    if ($paid !== ($where === null ? 0 : MUCH) || ($where !== null && $where() !== MUCH) || str_contains(json_encode($said, JSON_INVALID_UTF8_SUBSTITUTE), 'Out of range')) {
+        $bad_doors[$name] = [$said, $paid, $where === null ? null : $where()];
+    }
+}
+check($bad_doors === [], 'nowhere is a big sum cut to what a column holds', $bad_doors);
+$GLOBALS['mcc_db_throw'] = false;
+foreach (['v3_auctions', 'v3_spouses', 'v3_joint', 'v4_deals', 'v4_deal_lines', 'crystalmarket', 'v4_gang_orders', 'v4_gang_order_in', 'v4_gang_ops', 'v4_op_crew', 'v3_stock_holdings'] as $t) {
+    $db->exec("DELETE FROM `{$t}`");
+}
+$db->exec('DELETE FROM `gangs` WHERE `gangID` = ?', [$gang]);
+$db->exec('UPDATE `users` SET `gang` = 0 WHERE `gang` = ?', [$gang]);
 
 // ---- a claim to a legend that nobody is left to answer
 foreach (['v4_arms_claims', 'v4_arms_trails'] as $t) {

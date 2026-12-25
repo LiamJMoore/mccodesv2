@@ -18,12 +18,12 @@ const MCC_INT_MAX = 2147483647;
 
 /**
  * The parts of a gang that can be edited: action => [title, needs a reason, fields]. A field is the name on the form
- * => [column, label, kind]. Kinds: 'name', 'short' (5 letters), 'long', 'int', 'capacity' (1 or more), 'member', 'crime'.
+ * => [column, label, kind]. Kinds: 'name', 'short' (5 letters), 'long', 'int', 'purse', 'capacity' (1 or more), 'member', 'crime'.
  */
 const MCC_GANG_EDITS = [
     'gedit_name' => ['Name and description', false, ['gangNAME' => ['gangNAME', 'Name', 'name'], 'gangDESC' => ['gangDESC', 'Description', 'long']]],
     'gedit_prefix' => ['Tag', false, ['gangPREF' => ['gangPREF', 'Tag, up to 5 letters', 'short']]],
-    'gedit_finances' => ['Vault and respect', true, ['money' => ['gangMONEY', 'Money', 'int'], 'crystals' => ['gangCRYSTALS', 'Gold', 'int'], 'respect' => ['gangRESPECT', 'Respect', 'int']]],
+    'gedit_finances' => ['Vault and respect', true, ['money' => ['gangMONEY', 'Money', 'purse'], 'crystals' => ['gangCRYSTALS', 'Gold', 'purse'], 'respect' => ['gangRESPECT', 'Respect', 'int']]],
     'gedit_staff' => ['Leaders', true, ['president' => ['gangPRESIDENT', 'President', 'member'], 'vicepres' => ['gangVICEPRES', 'Vice-president', 'member']]],
     'gedit_capacity' => ['Capacity', true, ['capacity' => ['gangCAPACITY', 'Members it can hold', 'capacity']]],
     'gedit_crime' => ['Organised crime', true, ['crime' => ['gangCRIME', 'Crime being planned', 'crime'], 'chours' => ['gangCHOURS', 'Hours left', 'int']]],
@@ -101,12 +101,9 @@ function admin_gang_credit(): void
             $said = staff_error($why);
         } else {
             $said = $db->transaction(function () use ($db, $id, $money, $crystals, $reason): string {
-                $g = $db->row('SELECT `gangNAME`, `gangMONEY`, `gangCRYSTALS` FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$id]);
+                $g = $db->row('SELECT `gangNAME` FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$id]);
                 if ($g === null) {
                     return staff_error('There is no such gang.');
-                }
-                if ($g['gangMONEY'] + $money > MCC_INT_MAX || $g['gangCRYSTALS'] + $crystals > MCC_INT_MAX) {
-                    return staff_error('Their vault cannot hold that much.');
                 }
                 if (!staff_once("gangcredit:{$id}:{$money}:{$crystals}", MCC_GANG_CREDIT_AGAIN)) {
                     return staff_error('That gang was given exactly this a moment ago. Wait ' . MCC_GANG_CREDIT_AGAIN . ' seconds if you mean to do it twice.');
@@ -216,6 +213,7 @@ function gang_value(string $kind, string $typed, int $gang): string|int|null
     global $db;
     $n = ctype_digit($typed) && strlen($typed) < 11 && (int)$typed <= MCC_INT_MAX ? (int)$typed : null;
     return match ($kind) {
+        'purse' => ctype_digit($typed) && strlen($typed) < 17 && (int)$typed <= 10 ** 15 ? (int)$typed : null,          // as much as a player's purse can be set to
         'name' => strlen($typed) <= 60 && preg_match(MCC_NAME_RULE, $typed) ? $typed : null,
         'short' => strlen($typed) <= 5 && ($text = trim(strip_tags($typed))) !== '' ? $text : null,
         'long' => strlen($typed) <= 20000 && ($text = trim(strip_tags($typed))) !== '' ? $text : null,
@@ -304,7 +302,7 @@ function admin_gang_edit(string $action): void
         $hidden["was_{$name}"] = $value;
         $form .= match ($kind) {
             'long' => staff_field($label, $name, $value, 'textarea'),
-            'int', 'capacity' => staff_field($label, $name, $value, 'number'),
+            'int', 'purse', 'capacity' => staff_field($label, $name, $value, 'number'),
             'member' => staff_select($label, $name, ($col === 'gangVICEPRES' || $value === '0' ? [0 => 'Nobody'] : []) + $members + ($value !== '0' && !isset($members[$value]) ? [$value => "Not a member [{$value}]"] : []), $value),
             'crime' => staff_select($label, $name, [0 => 'None'] + array_column($db->all('SELECT `ocID`, `ocNAME` FROM `orgcrimes` ORDER BY `ocID`'), 'ocNAME', 'ocID'), $value),
             default => staff_field($label, $name, $value),

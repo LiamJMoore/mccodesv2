@@ -38,11 +38,11 @@ function estate_buy(int $userid, int $house): string
     }
     $price = (int) $np['hPRICE'];
     // paid for and moved into in one statement, which refuses if the money is not there or the house changed meanwhile
-    if (!$db->attempt(function () use ($db, $userid, $np, $price, $live, &$full, &$why): bool {
+    if (!$db->attempt(function () use ($db, $userid, $house, $np, $price, $live, &$full, &$why): bool {
         players_lock($userid);
-        if (($why = deed_not_own($userid)) !== null)
+        if (($why = deed_not_own($userid) ?? deed_gone($house, (int) $np['hWILL'], $price)) !== null)
         {
-            return false;                          // a lease was signed, or they moved in with their spouse, since the page looked
+            return false;                          // a lease was signed, they moved in with their spouse, or the house was torn down, since the page looked
         }
         if ($db->exec('UPDATE `users` SET `money` = `money` - ?, `will` = 0, `maxwill` = ? WHERE `userid` = ? AND `money` >= ? AND `maxwill` = ?', [$price, (int) $np['hWILL'], $userid, $price, $live]) !== 1)
         {

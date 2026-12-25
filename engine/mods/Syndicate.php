@@ -640,14 +640,12 @@ function syn_finish(array $g, array $op, array $plan, array $crew, int $by = 0):
     }
     $out = 0;
     $link = "<a href='yourgang.php?action=crimes&amp;op={$id}'>How it went</a>";
-    $now = $db->all('SELECT `userid`, `money` FROM `users` WHERE `userid` IN (' . implode(', ', array_fill(0, max(1, count(syn_members($crew))), '?')) . ')', syn_members($crew) ?: [0]);
-    $now = array_column($now, 'money', 'userid');
     foreach ($crew as $c) {
         $uid = $c['userid'];
         $was = ['seat' => $c['seat'], 'userid' => $uid, 'who' => $c['who'], 'role' => $c['role'], 'fit' => $c['fit'], 'turns' => $c['turns'], 'votes' => $c['votes'], 'pay' => 0, 'exp' => 0, 'jail' => 0];
         if ($uid > 0) {
             $there = $c['turns'] + $c['votes'] > 0;
-            $was['pay'] = $there ? min($share, max(0, MCC_GANG_MAX - (int)($now[$uid] ?? 0))) : 0;
+            $was['pay'] = $there ? $share : 0;
             $was['exp'] = $there ? (int)bonus_apply((int)round((int)$c['level'] ** 2 * 3 * $plan['hours'] / 24 * MCC_SYN_ENDS[$end][1] / 100), $uid, 'exp_gain') : 0;
             $was['jail'] = in_array($uid, $caught, true) ? arrest_minutes($plan['jail'], $uid) : 0;
             $GLOBALS['mcc_ledger_page'] = 'operation';

@@ -206,7 +206,7 @@ def parted():
     c = [Call("marriage_divorce", 2)]
     held("v3_spouses.*FOR UPDATE", *c)
     c.append(Call("marriage_move_in", 2))
-    held("v3_spouses.*FOR UPDATE", *c, n=2)
+    held("FOR UPDATE", *c, n=2)
     h.go()
     out = [x.said() for x in c]
     check(num("SELECT COUNT(*) FROM v3_spouses") == 0 and sql("SELECT maxwill FROM users WHERE userid IN (2, 3) ORDER BY userid") == [["100"], ["5000"]], "nobody takes the other's house along out of a marriage", (out, sql("SELECT userid, maxwill FROM users WHERE userid IN (2, 3)")))
@@ -215,6 +215,17 @@ def parted():
     sql("UPDATE users SET maxwill = 5000 WHERE userid = 3")
     out = Call("marriage_divorce", 2).said()
     check(out is None and sql("SELECT maxwill, money FROM users WHERE userid IN (2, 3) ORDER BY userid") == [["1000", "95000"], ["5000", "1000"]] and num("SELECT COUNT(*) FROM v3_spouses") == 0, "and a guest who files goes home", (out, sql("SELECT userid, maxwill, money FROM users WHERE userid IN (2, 3)")))
+    # they are locked in the order everybody else locks them: nobody waits for a player with a marriage in hand
+    reset()
+    sql("INSERT INTO v3_spouses (userid, spouse, since) VALUES (2, 3, 1), (3, 2, 1)")
+    sql("UPDATE users SET maxwill = 5000 WHERE userid = 3")
+    h = Hold("BEGIN", "SELECT userid FROM users WHERE userid = 3 FOR UPDATE")
+    c = Call("marriage_move_in", 2)
+    held("users.*FOR UPDATE", c)
+    free = sql("SELECT userid FROM v3_spouses WHERE userid IN (2, 3) ORDER BY userid FOR UPDATE SKIP LOCKED")
+    h.go()
+    out = c.said()
+    check(free == [["2"], ["3"]] and out is None and num("SELECT maxwill FROM users WHERE userid = 2") == 5000 and num("SELECT own_will FROM v3_spouses WHERE userid = 2") == 100, "whoever moves in waits for both of them before the marriage is touched", (free, out))
 
 
 def bounty():

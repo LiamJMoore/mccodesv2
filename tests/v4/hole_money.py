@@ -293,6 +293,40 @@ def torn_down(admin):
     sql(f"INSERT INTO houses (hWILL, hPRICE, hNAME) VALUES (1000, {PRICES[1000]}, 'Lock House')")
 
 
+def too_late(admin):
+    """staff take a house off the map, or give it another price, while somebody signs for it"""
+    rent = PRICES[1000] * 120 // 10000
+    asks = {"bought to own": lambda: Call("deed_buy", 2, 1000), "bought with a mortgage": lambda: Call("mortgage_buy", 2, 1000), "rented from the city": lambda: Call("deed_rent", 2, 0, 1000, rent, 7, False),
+            "bought at the agent's": lambda: Call("estate_buy", 2, num("SELECT hID FROM houses WHERE hWILL = 1000"))}
+    for torn in (True, False):
+        reset()
+        sql("UPDATE users SET money = 50000000 WHERE userid = 2")
+        house = num("SELECT hID FROM houses WHERE hWILL = 1000")
+        path = f"/staff_houses.php?action=delhouse&ID={house}"
+        t = token(admin, path)
+        h = Hold(*LOCK)
+        if torn:
+            p = Post(admin, path, {"verf": t})
+            held(1, "users", p)                         # it is the first in the queue
+        c = [ask() for ask in asks.values()]
+        held(len(c) + torn, "FOR UPDATE", *c)
+        if not torn:
+            sql("UPDATE houses SET hPRICE = hPRICE + 1000 WHERE hWILL = 1000")
+        h.go()
+        said = {what: str(x.said()) for what, x in zip(asks, c)}
+        if torn:
+            p.said()
+        for what, out in said.items():
+            check(("no such house" if torn else "price has just changed") in out, f"a house that {'is torn down' if torn else 'gets another price'} is not {what}", out)
+        check(money() == 50000000 and num("SELECT COUNT(*) FROM v4_deeds") == 0 and num("SELECT COUNT(*) FROM v4_mortgages") == 0 and owns(2) == [100], "and nobody pays for it", (money(), sql("SELECT owner, will FROM v4_deeds"), owns(2)))
+        sql("DELETE FROM houses WHERE hWILL = 1000")
+        sql(f"INSERT INTO houses (hWILL, hPRICE, hNAME) VALUES (1000, {PRICES[1000]}, 'Lock House')")
+    reset()
+    sql("UPDATE users SET money = 5000000 WHERE userid = 2")
+    out = [Call("deed_buy", 2, 1000).said(), money(), owns(2)]
+    check(out == [None, 5000000 - PRICES[1000], [100, 1000]], "and one that is there is bought as ever", out)
+
+
 def lots():
     """ten auctions and no more"""
     reset()
@@ -346,6 +380,20 @@ def rich(srv, admin):
     form = re.search(r"<form[^>]*editusersub.*?</form>", page, re.S).group(0)
     admin.get("/staff_users.php?action=editusersub", {"userid": "3", "money": "4000000000", "was_money": str(money(3)), "verf": re.search(r"name='verf' value='([^']+)'", form).group(1)})
     check(money(3) == 4000000000, "and staff can put such a purse right by hand", money(3))
+    sql("UPDATE users SET crystals = 4000000000 WHERE userid = 3")
+    (_, _, page), _ = admin.form("/staff_users.php?action=creditsub", {"user": "player2", "money": "1000", "crystals": "7"}, token_from="/staff_users.php?action=creditform")
+    check(money(3) == 4000001000 and num("SELECT crystals FROM users WHERE userid = 3") == 4000000007, "or give them something", (money(3), re.sub(r"<[^>]+>", " ", page)[-600:]))
+    # and a gang's vault
+    sql("DELETE FROM gangs WHERE gangNAME = 'The Deep'")
+    sql("INSERT INTO gangs (gangNAME, gangDESC, gangAMENT, gangMONEY, gangCRYSTALS, gangPRESIDENT) VALUES ('The Deep', '', '', 5000000000, 5000000000, 3)")
+    gang = num("SELECT MAX(gangID) FROM gangs")
+    vault = lambda: sql(f"SELECT gangMONEY, gangCRYSTALS FROM gangs WHERE gangID = {gang}")[0]
+    admin.form(f"/staff_gangs.php?action=gcredit&gang={gang}", {"gang": str(gang), "money": "1000", "crystals": "7", "reason": "a check"}, token_from=f"/staff_gangs.php?action=gcredit&gang={gang}")
+    check(vault() == ["5000001000", "5000000007"], "staff can put something in a full vault", vault())
+    path = f"/staff_gangs.php?action=gedit_finances&gang={gang}"
+    admin.form(path, {"money": "4000000000", "was_money": vault()[0], "crystals": "3000000000", "was_crystals": vault()[1], "reason": "a check"}, token_from=path)
+    check(vault() == ["4000000000", "3000000000"], "and set what is in it", vault())
+    sql(f"DELETE FROM gangs WHERE gangID = {gang}")
 
 
 with Server(int(os.environ.get("MCC_TEST_PORT", "8990"))) as SRV:
@@ -358,6 +406,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", "8990"))) as SRV:
     deeds()
     agent(SRV)
     torn_down(boss)
+    too_late(boss)
     lots()
     r = subprocess.run(ENGINE, cwd=ROOT, capture_output=True, text=True, errors="replace")
     print(r.stdout.strip())

@@ -161,7 +161,6 @@ function order_done(int $gang, int $me, int $id): array
         if ($have < (int)$o['target']) {
             gang_refuse('Not yet: ' . number_format(max(0, $have)) . ' of ' . number_format((int)$o['target']) . '.');
         }
-        gang_check_room((int)$people[$me]['money'], (int)$o['money'], 'You');
         order_pay($gang, $o, $me, $people[$me]['username']);
         if ((int)$o['paid'] >= (int)$o['places'] || $db->value('SELECT 1 FROM `v4_gang_order_in` AS `i` INNER JOIN `users` AS `u` ON `u`.`userid` = `i`.`userid` AND `u`.`gang` = ? WHERE `i`.`order` = ? AND `i`.`done` = 0 LIMIT 1', [$gang, $id]) === null) {
             order_end($gang, $o);
@@ -180,7 +179,7 @@ function order_settle(int $gang, int $id, ?callable $may): array
     global $db;
     $ids = array_map('intval', array_column($db->all('SELECT `userid` FROM `v4_gang_order_in` WHERE `order` = ? AND `done` = 0', [$id]), 'userid'));
     return $db->transaction(function () use ($db, $gang, $id, $may, $ids): array {
-        $people = gang_lock('SELECT `userid`, `username`, `gang`, `money` FROM `users` WHERE `userid` IN (%s) ORDER BY `userid` FOR UPDATE', 'userid', $ids ?: [0]);
+        $people = gang_lock('SELECT `userid`, `username`, `gang` FROM `users` WHERE `userid` IN (%s) ORDER BY `userid` FOR UPDATE', 'userid', $ids ?: [0]);
         $g = $db->row('SELECT * FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$gang]);
         $o = $db->row('SELECT * FROM `v4_gang_orders` WHERE `id` = ? AND `gang` = ? AND `live` = 1 FOR UPDATE', [$id, $gang]);
         if ($g === null || $o === null) {
@@ -192,7 +191,7 @@ function order_settle(int $gang, int $id, ?callable $may): array
         $paid = [];
         foreach ($db->all('SELECT `i`.`userid`, `i`.`base`, COALESCE(`p`.`amount`, 0) AS `now` FROM `v4_gang_order_in` AS `i` LEFT JOIN `v3_progress` AS `p` ON `p`.`userid` = `i`.`userid` AND `p`.`stat` = ? WHERE `i`.`order` = ? AND `i`.`done` = 0 ORDER BY `i`.`userid`', [$o['stat'], $id]) as $i) {
             $u = $people[(int)$i['userid']] ?? null;
-            if ($u !== null && (int)$u['gang'] === $gang && (int)$i['now'] - (int)$i['base'] >= (int)$o['target'] && (int)$o['paid'] < (int)$o['places'] && (int)$u['money'] + (int)$o['money'] <= MCC_GANG_MAX) {
+            if ($u !== null && (int)$u['gang'] === $gang && (int)$i['now'] - (int)$i['base'] >= (int)$o['target'] && (int)$o['paid'] < (int)$o['places']) {
                 order_pay($gang, $o, (int)$u['userid'], $u['username']);
                 $paid[] = (int)$u['userid'];
             }
@@ -209,14 +208,10 @@ function order_settle(int $gang, int $id, ?callable $may): array
 function orders_left(int $gang, int $who): void
 {
     global $db;
-    $u = $db->row('SELECT `username`, `money` FROM `users` WHERE `userid` = ?', [$who]);
+    $u = $db->row('SELECT `username` FROM `users` WHERE `userid` = ?', [$who]);
     foreach ($db->all('SELECT `o`.* FROM `v4_gang_orders` AS `o` INNER JOIN `v4_gang_order_in` AS `i` ON `i`.`order` = `o`.`id` AND `i`.`userid` = ? AND `i`.`done` = 0 INNER JOIN `v3_progress` AS `p` ON `p`.`userid` = `i`.`userid` AND `p`.`stat` = `o`.`stat`
             WHERE `o`.`gang` = ? AND `o`.`live` = 1 AND `o`.`paid` < `o`.`places` AND `p`.`amount` >= `i`.`base` + `o`.`target` ORDER BY `o`.`id`', [$who, $gang]) as $o) {
-        if ((int)$u['money'] + (int)$o['money'] > MCC_GANG_MAX) {
-            continue;
-        }
         order_pay($gang, $o, $who, $u['username']);
-        $u['money'] = (int)$u['money'] + (int)$o['money'];
         if ((int)$o['paid'] >= (int)$o['places']) {
             order_end($gang, $o);
         }
@@ -311,7 +306,6 @@ function slate_done(int $gang, int $me): array
             gang_refuse('It is not done yet.');
         }
         $pay = days_share(MCC_SLATE_PAY, (int)$people[$me]['level']);
-        gang_check_room((int)$g['gangMONEY'], $pay, 'The vault');
         $week = turf_week();
         $marks = $s['week'] === $week ? (int)$s['marks'] + 1 : 1;
         $db->exec('UPDATE `v4_gang_slate` SET `done` = 1, `week` = ?, `marks` = ? WHERE `userid` = ?', [$week, $marks, $me]);
