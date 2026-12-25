@@ -5,8 +5,8 @@ declare(strict_types=1);
 const MCC_TALE_PAGE = 12;                     // stories on a page of the list
 /** What the list can be narrowed to: [title, kinds]. */
 const MCC_TALE_SHELVES = [
-    'hall' => ['City Hall', ['night', 'elected', 'ousted', 'standing', 'law', 'hallrow']], 'gangs' => ['Gangs', ['coup', 'founded', 'folded', 'feud', 'settled', 'moved']], 'firms' => ['Business', ['opened', 'broke', 'takeover', 'boom', 'sacked']],
-    'people' => ['People', ['climb', 'retired', 'scandal', 'priced', 'any', 'profile']], 'columns' => ['The columns', ['gossip', 'leader']],
+    'hall' => ['City Hall', ['night', 'elected', 'ousted', 'standing', 'law', 'hallrow', 'r_hall']], 'gangs' => ['Gangs', ['coup', 'founded', 'folded', 'feud', 'settled', 'moved', 'r_gang']], 'firms' => ['Business', ['opened', 'broke', 'takeover', 'boom', 'sacked', 'r_firm']],
+    'people' => ['People', ['climb', 'retired', 'scandal', 'priced', 'any', 'r_city', 'profile']], 'columns' => ['The columns', ['gossip', 'leader']],
 ];
 
 /** A marked text as HTML: every person, gang and company a way to it, and a resident said to be one where they are first named. $links false for a headline that is a link itself. */

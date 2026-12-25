@@ -34,6 +34,7 @@ const MCC_TALE_KINDS = [
     'coup' => ['Gangland', 86, 'gang'], 'founded' => ['Gangland', 62, 'gang'], 'folded' => ['Gangland', 76, 'gang'], 'feud' => ['A feud', 66, 'gang'], 'settled' => ['A feud', 72, 'gang'], 'moved' => ['Gangland', 56, 'gang'],
     'opened' => ['Business', 46, 'firm'], 'broke' => ['Business', 78, 'firm'], 'takeover' => ['Business', 84, 'firm'], 'boom' => ['Business', 54, 'firm'], 'sacked' => ['Business', 48, 'firm'],
     'climb' => ['On the way up', 50, 'people'], 'retired' => ['Leaving', 64, 'people'], 'scandal' => ['Scandal', 58, 'people'], 'priced' => ['A price', 52, 'people'], 'any' => ['About town', 42, 'people'],
+    'r_hall' => ['City Hall', 56, 'hall'], 'r_gang' => ['Gangland', 58, 'gang'], 'r_firm' => ['Business', 54, 'firm'], 'r_city' => ['The city', 50, 'people'],
     'profile' => ['A profile', 60, 'people'], 'gossip' => ['The Lace Curtain', 40, 'desk'], 'leader' => ['Leading article', 40, 'desk'],
 ];
 /** What the paper writes for itself, and not from one row of a book. */
@@ -44,7 +45,7 @@ const MCC_TALE_DESK = ['profile', 'gossip', 'leader'];
 /** The texts for every kind of story: kind => ['h', 'a', 'b', 'c', 'w']. */
 function tale_words(): array
 {
-    return once('tale_words', fn (): array => array_merge(...array_map(tale_bank(...), ['hall', 'gangs', 'firms', 'people', 'night'])));
+    return once('tale_words', fn (): array => array_merge(...array_map(tale_bank(...), ['hall', 'gangs', 'firms', 'people', 'night', 'record'])));
 }
 
 /** One file of engine/power/. */
@@ -187,7 +188,7 @@ function tale_read(int $now): array
                        WHERE `n`.`big` IN (2, 3) AND `n`.`at` > ? AND `n`.`at` <= ? AND NOT EXISTS (SELECT 1 FROM `v4_tales` AS `s` WHERE `s`.`src` = \'n\' AND `s`.`ref` = `n`.`id`) ORDER BY `n`.`big` DESC, `n`.`at` DESC LIMIT 250', [$from, $now]) as $n) {
         $out[] = tale_from_book($n);
     }
-    array_push($out, ...tale_hall($now), ...(function_exists('tale_from_power') ? tale_from_power($from, $now) : []));
+    array_push($out, ...tale_hall($now), ...tale_from_power($from, $now));
     $out = array_filter($out);
     if (!$out) {
         return [];
@@ -196,6 +197,66 @@ function tale_read(int $now): array
     $hush = courier_hush();
     $out = array_filter($out, fn (array $s): bool => $s['w'] >= MCC_TALE_LEAST && !isset($hush[$s['who']]) && !isset($hush[$s['them']]) && !array_filter(tale_about($s), fn (string $k): bool => isset($rest[$k])));
     return tale_weigh(tale_firms_of(array_values($out)));
+}
+
+/**
+ * A line of the record of power (v4_power_log, with `who_name`, `other_name`, `gang_name`, `firm_name`) as a sentence with marks for whom it names, and no full stop at its end.
+ * A line that does not name whoever did it is put after their name. '' when it is about somebody and has room for neither.
+ */
+function tale_record(array $n): string
+{
+    $line = rtrim(courier_plain((string)$n['line']), '. ');
+    foreach ([['p', 'who', 'who_name'], ['p', 'other', 'other_name'], ['g', 'gang', 'gang_name'], ['f', 'firm', 'firm_name']] as [$k, $id, $name]) {
+        $say = (int)$n[$id] > 0 && $n[$name] !== null ? tale_name($k, (string)$n[$name]) : '';
+        if ($say !== '') {
+            $line = (string)preg_replace('/(?<![A-Za-z0-9_])' . preg_quote($say, '/') . '(?: \(resident\))?(?![A-Za-z0-9_])/', "[[{$k}:{$n[$id]}]]", $line);
+        }
+    }
+    if ((int)$n['who'] > 0 && $n['who_name'] !== null && preg_match('/^[a-z]/', $line)) {
+        $line = "[[p:{$n['who']}]] {$line}";
+    }
+    return ucfirst($line);
+}
+
+/** Rows of the record of power with the names that go with them. $where in SQL on `n`. One query. */
+function tale_records(string $where, array $args, string $end): array
+{
+    global $db;
+    return $db->all("SELECT `n`.*, `u`.`username` AS `who_name`, `v`.`username` AS `other_name`, `g`.`gangNAME` AS `gang_name`, `g`.`gangPRESIDENT` AS `gang_head`, `f`.`name` AS `firm_name`, `f`.`owner` AS `firm_owner`, `f`.`state` AS `firm_state`
+        FROM `v4_power_log` AS `n` LEFT JOIN `users` AS `u` ON `u`.`userid` = `n`.`who` AND `n`.`who` > 0 LEFT JOIN `users` AS `v` ON `v`.`userid` = `n`.`other` AND `n`.`other` > 0 LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `n`.`gang` AND `n`.`gang` > 0
+        LEFT JOIN `v4_firms` AS `f` ON `f`.`id` = `n`.`firm` AND `n`.`firm` > 0 WHERE {$where} {$end}", $args);
+}
+
+/**
+ * What the record of power has (ResidentSway.php). Anybody may write there, in a word of their own, so a word is believed only as far as the tables bear it out: a coup is told as one
+ * when whoever is said to have made it sits at the head of the gang now. Everything else is told with the record's own line, and nothing added to it. Who was elected and who was
+ * thrown out is read from the Hall's terms (tale_hall), and not here as well. One query.
+ */
+function tale_from_power(int $from, int $now): array
+{
+    $out = [];
+    $said = courier_hushed(courier_hush());
+    foreach (tale_records("`n`.`weight` >= 2 AND `n`.`at` > ? AND `n`.`at` <= ? AND NOT EXISTS (SELECT 1 FROM `v4_tales` AS `s` WHERE `s`.`src` = 'l' AND `s`.`ref` = `n`.`id`)", [$from, $now], 'ORDER BY `n`.`weight` DESC, `n`.`at` DESC LIMIT 100') as $n) {
+        [$who, $them, $gang, $firm, $city] = [(int)$n['who'], (int)$n['other'], (int)$n['gang'], (int)$n['firm'], (int)$n['city']];
+        $word = strtolower((string)$n['kind']);
+        if (($n['field'] === 'hall' && preg_match('/^(won|win|elect|oust|night|don$)/', $word)) || $said((string)$n['line']) || ($who > 0 && $n['who_name'] === null)) {
+            continue;
+        }
+        $runs = $gang > 0 && $who > 0 && (int)$n['gang_head'] === $who;
+        $owns = $firm > 0 && $who > 0 && (int)$n['firm_owner'] === $who && $n['firm_state'] !== 'closed';
+        $kind = match (true) {
+            $runs && $them > 0 && $them !== $who && (bool)preg_match('/^(coup|seiz|overthr|depos)/', $word) => 'coup',
+            $runs && (bool)preg_match('/^(found|made$|new$)/', $word) => 'founded',
+            $owns && $them > 0 && $them !== $who && (bool)preg_match('/^(takeover|bought)/', $word) => 'takeover',
+            $firm > 0 && $who > 0 && $n['firm_state'] === 'closed' && (bool)preg_match('/^(broke|bankrupt|closed)/', $word) => 'broke',
+            default => 'r_' . (isset(MCC_POWER_FIELDS[$n['field']]) ? $n['field'] : 'city'),
+        };
+        $line = tale_record($n);
+        $f = ['who' => $who > 0 ? "[[p:{$who}]]" : '', 'them' => $them > 0 && $n['other_name'] !== null ? "[[p:{$them}]]" : '', 'gang' => $n['gang_name'] !== null ? "[[g:{$gang}]]" : '', 'firm' => $n['firm_name'] !== null ? "[[f:{$firm}]]" : '', 'city' => $city > 0 ? city_name($city) : '', 'line' => $line];
+        $out[] = tale_item($kind, 'l', (int)$n['id'], (int)$n['at'], $f, ['who' => $who, 'them' => $n['other_name'] !== null ? $them : 0, 'gang' => $gang, 'firm' => $firm, 'city' => $city, 'more' => (int)$n['weight'] >= 3 ? 26 : 0,
+            'gangn' => $n['gang_name'] === null ? '' : tale_name('g', (string)$n['gang_name']), 'firmn' => $n['firm_name'] === null ? '' : tale_name('f', (string)$n['firm_name'])]);
+    }
+    return $out;
 }
 
 /** Whom a story is about, as "p12", "g3", "f9". */

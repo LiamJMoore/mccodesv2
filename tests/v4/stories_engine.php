@@ -41,7 +41,7 @@ $ids = array_map('intval', array_column($db->all('SELECT `userid` FROM `v4_resid
 check(count($ids) >= 40, 'forty residents to tell stories about', count($ids));
 $name = fn (int $i): string => (string)$db->value('SELECT `username` FROM `users` WHERE `userid` = ?', [$ids[$i]]);
 $clean = function () use ($db): void {
-    foreach (['v4_tales', 'v4_tale_used', 'v4_resident_news', 'v4_follow', 'v4_follow_me', 'v4_follow_log', 'v4_hall_terms'] as $t) {
+    foreach (['v4_tales', 'v4_tale_used', 'v4_resident_news', 'v4_follow', 'v4_follow_me', 'v4_follow_log', 'v4_hall_terms', 'v4_power_log'] as $t) {
         $db->exec("DELETE FROM `{$t}`");
     }
 };
@@ -50,7 +50,7 @@ $told = fn (): array => $db->all('SELECT * FROM `v4_tales` ORDER BY `id`');
 
 // ---- the words
 $need = ['elected' => 'who city', 'ousted' => 'who city', 'standing' => 'who city', 'law' => 'who city what', 'hallrow' => 'who city line', 'coup' => 'who gang', 'founded' => 'who gang', 'folded' => 'gang', 'feud' => 'who them line', 'settled' => 'who them line', 'moved' => 'who gang',
-    'opened' => 'who firm', 'broke' => 'who firm', 'takeover' => 'who firm', 'boom' => 'who firm', 'sacked' => 'who firm', 'climb' => 'who n', 'retired' => 'who n', 'scandal' => 'who line', 'priced' => 'who line', 'any' => 'who line'];
+    'opened' => 'who firm', 'broke' => 'who firm', 'takeover' => 'who firm', 'boom' => 'who firm', 'sacked' => 'who firm', 'climb' => 'who n', 'retired' => 'who n', 'scandal' => 'who line', 'priced' => 'who line', 'any' => 'who line', 'r_hall' => 'line', 'r_gang' => 'line', 'r_firm' => 'line', 'r_city' => 'line'];
 $bad = $thin = $seen = [];
 $lines = 0;
 foreach (tale_words() as $kind => $parts) {
@@ -176,6 +176,30 @@ check($night !== null && $night['kind'] === 'night' && substr_count((string)$nig
 $again = array_merge(...array_map(fn (int $i): array => tale_step($mon + $i * 1800), range(1, 6)));
 check(count(array_filter($told(), fn (array $s): bool => $s['kind'] === 'night')) === 1, 'once a week', array_column($told(), 'kind'));
 
+// ---- the record of power: believed as far as the tables bear it out
+$clean();
+$seat = fn (string $called, int $head): int => (int)$db->insert('gangs', ['gangNAME' => $called, 'gangDESC' => '', 'gangRESPECT' => 100, 'gangPRESIDENT' => $head, 'gangVICEPRES' => $head, 'gangCAPACITY' => 5]);
+[$true, $false] = [$seat('The Honest Coup', $ids[1]), $seat('The Idle Boast', $ids[4])];
+$note = function (string $field, string $kind, string $line, array $more) use ($db, $now): void {
+    power_note($field, $kind, $line, $more);
+    $db->exec('UPDATE `v4_power_log` SET `at` = ? ORDER BY `id` DESC LIMIT 1', [$now - 400]);
+};
+$note('gang', 'coup', "{$name(1)} took The Honest Coup from {$name(2)}.", ['weight' => 3, 'who' => $ids[1], 'other' => $ids[2], 'gang' => $true]);
+$note('gang', 'coup', "{$name(5)} shook the table at The Idle Boast.", ['weight' => 2, 'who' => $ids[5], 'other' => $ids[6], 'gang' => $false]);
+$note('hall', 'elected', "{$name(7)} won in Harrow Cross", ['weight' => 3, 'who' => $ids[7], 'city' => 1]);
+$note('firm', 'whatever', 'bought a new sign', ['weight' => 2, 'who' => $ids[8]]);
+$note('city', 'detail', "{$name(9)} did a small thing", ['weight' => 1, 'who' => $ids[9]]);
+$note('else', 'odd', 'The river froze', ['weight' => 2]);
+for ($i = 0; $i < 6; $i++) {
+    tale_step($now);
+}
+$all = $told();
+$by = array_column($all, null, 'kind');
+check(count($all) === 4 && (int)($by['coup']['who'] ?? 0) === $ids[1] && (int)$by['coup']['gang'] === $true, 'a coup is one when whoever made it sits in the chair', array_column($all, 'kind'));
+check(str_contains($by['r_gang']['body'] ?? '', "[[p:{$ids[5]}]] shook the table at [[g:{$false}]].") && !str_contains($by['r_gang']['body'], "[[p:{$ids[6]}]]"), 'and otherwise what the record says and no more', $by['r_gang'] ?? '');
+check(str_contains($by['r_firm']['body'] ?? '', "[[p:{$ids[8]}]] bought a new sign.") && str_contains($by['r_city']['body'] ?? '', 'The river froze.'), 'a line without a name gets one, where there is somebody', $by['r_firm'] ?? '');
+$db->exec('DELETE FROM `gangs` WHERE `gangID` IN (?, ?)', [$true, $false]);
+
 // ---- the desk
 $clean();
 $sun = strtotime('sunday this week 12:00', $now);
@@ -251,6 +275,17 @@ $l = array_column(follow_lines(3, 10), 'text');
 check(count($l) === 2 && str_contains($l[1], "[[p:{$ids[2]}]]") && str_contains($l[0], 'no more'), 'who sits at the head of it now, and that it is gone, once each', $l);
 $say = tale_html(follow_say(follow_lines(3, 1)[0]), follow_names(follow_lines(3, 1)));
 check(str_contains($say, 'The Test') && !str_contains($say, '&amp;amp;'), 'by the name it had', $say);
+// what the record and the residents' book both have is told once
+$t = $now + 60000;
+follow_on(6, 'p', $ids[12]);
+$db->exec('UPDATE `v4_follow` SET `since` = ? WHERE `userid` = 6', [$now]);
+$step($t);
+$news('gang', $ids[12], 'founded a gang: The Twice Told', 0, 3, 77, $t + 10);
+power_note('gang', 'made', "{$name(12)} founded The Twice Told", ['weight' => 2, 'who' => $ids[12]]);
+$db->exec('UPDATE `v4_power_log` SET `at` = ? ORDER BY `id` DESC LIMIT 1', [$t + 10]);
+$step($t + 60);
+$l = follow_lines(6, 10);
+check(count($l) === 1 && follow_say($l[0]) === "[[p:{$ids[12]}]] founded The Twice Told.", 'what two books have is told once', $l);
 follow_forget(2);
 check($one('SELECT COUNT(*) FROM `v4_follow` WHERE `userid` = 2') + $one('SELECT COUNT(*) FROM `v4_follow_me` WHERE `userid` = 2') === 0, 'an account that goes takes it along');
 

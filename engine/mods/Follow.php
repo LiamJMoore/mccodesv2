@@ -176,19 +176,37 @@ function follow_gather(array &$m, int $now): void
             }
         }
     }
+    // the record of power. What it has is left out of the residents' book below, or one coup would be told twice
+    $top = (int)$db->value('SELECT COALESCE(MAX(`id`), 0) FROM `v4_power_log`');
+    $from = max((int)($at['l'] ?? $top), $top - 8 * MCC_FOLLOW_READ);
+    $m['follow']['l'] = $to = min($top, $from + MCC_FOLLOW_READ);
+    $power = $to > $from ? tale_records('`n`.`id` > ? AND `n`.`id` <= ? AND `n`.`weight` >= 2', [$from, $to], 'ORDER BY `n`.`id`') : [];
     // of players, their own lines on the Wire, as the paper has them: not a court, not a deed of the night, and nobody else's name who is not to be named
     $top = (int)$db->value('SELECT COALESCE(MAX(`id`), 0) FROM `v4_wire`');
     $from = max((int)$at['w'], $top - 8 * MCC_FOLLOW_READ);
     $m['follow']['w'] = $to = min($top, $from + MCC_FOLLOW_READ);
     $wire = $to > $from ? $db->all("SELECT `id`, `userid`, `text`, `at` FROM `v4_wire` WHERE `id` > ? AND `id` <= ? AND `kind` <> 'arrival' AND `userid` > 0 ORDER BY `id`", [$from, $to]) : [];
-    $all = follow_known(array_merge([], array_map(fn (array $w): string => "p{$w['userid']}", $wire), ...$about));
+    $told = [];
+    $powers = array_map(fn (array $n): array => ["p{$n['who']}", "p{$n['other']}", "g{$n['gang']}", "f{$n['firm']}"], $power);
+    $all = follow_known(array_merge([], ...$powers, ...$about, ...[array_map(fn (array $w): string => "p{$w['userid']}", $wire)]));
+    $said = $power || $wire ? courier_hushed(courier_hush()) : null;
+    foreach ($power as $i => $n) {
+        $of = array_values(array_filter($powers[$i], fn (string $k): bool => isset($all[$k])));
+        $text = $of && !$said((string)$n['line']) ? tale_record($n) : '';
+        if ($text !== '' && strlen($text) <= 255) {
+            $lines[] = [$of, 'l', (int)$n['id'], (int)$n['at'], 0, $text];
+            foreach ($of as $k) {
+                $told[$k][] = (int)$n['at'];
+            }
+        }
+    }
     foreach ($rows as $i => $n) {
+        $about[$i] = array_filter($about[$i], fn (string $k): bool => !array_filter($told[$k] ?? [], fn (int $t): bool => abs($t - (int)$n['at']) < 300));
         $of = array_values(array_filter($about[$i], fn (string $k): bool => isset($all[$k])));
         $of ? $lines[] = [$of, 'n', (int)$n['id'], (int)$n['at'], (int)$n['a'], tale_line((string)$n['text'], (int)$n['b'], $n['them_name'])] : null;
     }
     $wire = array_filter($wire, fn (array $w): bool => ($all["p{$w['userid']}"] ?? false) === true);
     if ($wire) {
-        $said = courier_hushed(courier_hush());
         $deeds = array_column(DIRT_DEEDS, 6);
         foreach ($wire as $w) {
             $text = (string)$w['text'];
@@ -247,7 +265,9 @@ function follow_sweep(array &$m, int $now): void
             $db->exec('UPDATE `v4_follow` SET `was` = ?, `over` = ?, `name` = ? WHERE `kind` = ? AND `target` = ?', [$new, $on === 1 ? 0 : 1, $name, $kind, $id]);
         }
     }
-    follow_write($lines, $now);
+    // what a book has said about a gang or a company in the last hour is not said again by looking at it
+    $had = $lines ? array_column($db->all('SELECT DISTINCT CONCAT(`kind`, `target`) AS `k` FROM `v4_follow_log` WHERE (' . implode(' OR ', array_map(fn (array $l): string => "(`kind` = '{$l[0][0][0]}' AND `target` = " . (int)substr($l[0][0], 1) . ')', $lines)) . ") AND `at` > ? AND `src` <> 's'", [$now - 3600]), 'k') : [];
+    follow_write(array_filter($lines, fn (array $l): bool => !in_array($l[0][0], $had, true)), $now);
 }
 
 /* ---- telling ---- */
@@ -263,6 +283,9 @@ function follow_lines(int $me, int $most, int $after = 0, int $page = 1): array
 /** One of those lines as plain text with marks in it: who, and what. */
 function follow_say(array $l): string
 {
+    if ($l['src'] === 'l') {                                                     // the record of power has whole sentences
+        return $l['text'] . (preg_match('/[.!?]$/', (string)$l['text']) ? '' : '.');
+    }
     $who = (int)$l['who'] > 0 ? "[[p:{$l['who']}]]" : "[[{$l['kind']}:{$l['target']}]]";
     return "{$who} {$l['text']}" . (preg_match('/[.!?]$/', (string)$l['text']) ? '' : '.');
 }
