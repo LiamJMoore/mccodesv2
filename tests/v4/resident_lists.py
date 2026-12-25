@@ -124,6 +124,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
         got = ids(b.split("class='lede'")[1])
         check(f"1 player and {n} residents {where}." in lede(b) and got[0] == who and b.index(f"u={who}'") < b.index("<h4>Residents</h4>") and len(got) == 41, f"{page}: a player with three minutes to go stands before {n} residents with three hundred", (lede(b), len(got)))
         check(b.count("<ul class='ward'>" if "hosp" in page else "<ul class='cells'>") == 2 and f"the 40 with the longest to go" in b, "in lists of their own, and not a wall of them")
+        check("bed" in where or "Bail costs $" in lede(b) and "A bust costs" in lede(b), "with residents inside too, it says what bail and a bust cost" if "jail" in page else "and nobody is sold bail in a hospital", lede(b))
     sql("UPDATE users SET hospital = 4 WHERE userid = 2")
     b = page_of(p.get("/hospital.php")[2])
     check("Who else is in" in b and b.index("Who else is in") < b.index("<h4>Residents</h4>"), "from a bed of your own too")
