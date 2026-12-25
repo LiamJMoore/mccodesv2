@@ -346,5 +346,201 @@ check(corner_answer(3, $n, true) === null && $db->value('SELECT `state` FROM `v4
 $at('127.0.0.1', '127.0.0.1');
 $db->exec("DELETE FROM `v4_corner_bouts` WHERE `a_user` = 2");
 $db->exec("DELETE FROM `v4_corner_fighters` WHERE `userid` > 0");
+// ---- every chip that goes into a pot comes out of it
+$wrong = [];
+$n = 0;
+$cards = [[0, 13], [1, 14], [2, 15], [3, 16]];
+for ($i = 0; $i < 6 ** 4; $i++) {                              // four chairs, each with nothing, a little or a lot in, and still there or not
+    $s = tables_blank(250, 500);
+    for ($c = 0, $k = $i; $c < 4; $c++, $k = intdiv($k, 6)) {
+        $s['seats'][$c] = ['in' => 1, 'fold' => intdiv($k % 6, 3), 'put' => [0, 500, 20000][$k % 3]] + tables_chair('r', MCC_REG_EXTRA + $c, "Chair {$c}", 1000);
+    }
+    if (!tables_live($s)) {
+        continue;
+    }
+    $s = ['btn' => 0, 'board' => [30, 32, 34, 49, 51], 'street' => 3] + $s;
+    $pot = tables_pot($s);
+    tables_award($s, ['hole' => $cards], [5, 1000]);
+    $n++;
+    if (array_sum($s['end']['won']) + $s['rake'] !== $pot || array_sum(array_map(fn (?array $p): int => $p['chips'] ?? 0, $s['seats'])) !== 4000 + $pot - $s['rake']) {
+        $wrong[] = array_map(fn (array $p): string => ($p['fold'] ? 'folded ' : 'in ') . $p['put'], array_slice($s['seats'], 0, 4));
+    }
+}
+check($n === 1296 - 81 && !$wrong, 'whoever has put in what, and whoever is left, the whole pot is paid', [$n, count($wrong), $wrong[0] ?? null]);
+
+$tables = function () use ($db): void {
+    foreach (['tables', 'table_chairs', 'table_regulars', 'table_people', 'table_flow', 'table_hands', 'table_hand_of', 'table_markers', 'backroom_days', 'backroom_players', 'marks', 'heat'] as $t) {
+        $db->exec("DELETE FROM `v4_{$t}`");
+    }
+    $db->exec("UPDATE `users` SET `money` = 1000000, `level` = 20, `jail` = 0, `hospital` = 0, `lastip` = '127.0.0.1', `lastip_login` = '127.0.0.1' WHERE `userid` IN (2, 3, 4, 905)");
+};
+$db->insert('users', ['userid' => 905, 'username' => 'Clerk 905', 'login_name' => 'clerk905', 'email' => 'c905@example.test', 'user_level' => 1, 'gang' => 0] + $db->row('SELECT * FROM `users` WHERE `userid` = 4'));       // one more for the last chair
+$as = fn (int $u): array => $db->row('SELECT * FROM `users` WHERE `userid` = ?', [$u]);
+$due = function (int $id) use ($db): array {                   // the next thing at the table, now
+    $db->exec('UPDATE `v4_tables` SET `due` = ? WHERE `id` = ? AND `due` > 0', [tables_ms() - 1, $id]);
+    tables_tick($id);
+    return tables_get($id)['s'];
+};
+/** A table with these in its six chairs (a player's number, or 0 for one of the house), dealt: chair 3 is first to speak. */
+$deal = function (array $who) use ($db, $tables): int {
+    $tables();
+    $s = tables_blank(5, 10);
+    foreach ($who as $n => $u) {
+        $s['seats'][$n] = ['owes' => 0, 'since' => time() - 60 + $n, 'bought' => 1000] + ($u > 0 ? tables_seat_for($u, 1000) : tables_chair('r', MCC_REG_EXTRA + 1 + $n, "House player {$n}", 1000));
+    }
+    $s = ['btn' => 5, 'sbs' => 0, 'bbs' => 1] + $s;
+    $x = [];
+    tables_deal($s, $x, array_keys($who), range(0, 51));
+    $t = ['room' => 'k', 's' => $s, 'x' => $x];
+    tables_when($t, tables_ms());
+    $id = tables_open('k', 'open', $t['s'], '', $t['due']);
+    $db->exec('UPDATE `v4_tables` SET `secret` = ?, `people` = ? WHERE `id` = ?', [tables_pack($x), count(array_filter($who)), $id]);
+    foreach (array_filter($who) as $u) {
+        $db->insert('v4_table_chairs', ['userid' => $u, 'spot' => 'cash', 'table_id' => $id, 'day' => date('Y-m-d'), 'paid' => 1000, 'at' => time()]);
+    }
+    return $id;
+};
+$put = function (int $id, callable $do) use ($db): void {       // the table as it might have come to be
+    $t = tables_get($id);
+    $do($t['s'], $t['x']);
+    $db->exec('UPDATE `v4_tables` SET `state` = ?, `secret` = ? WHERE `id` = ?', [tables_pack($t['s']), tables_pack($t['x']), $id]);
+};
+
+// ---- the last player gets up in the middle of a hand, and another sits down before the regulars have finished it
+$id = $deal([0, 0, 0, 0, 2]);
+$first = tables_leave(2, $id);
+$was = tables_get($id)['s'];
+$sat = tables_sit($as(3), 'k', 1000);
+$now = tables_get($id)['s'];
+$chair = tables_chair_of($now, 3);
+check($first === null && ($sat['table'] ?? 0) === $id && $was['next'] === 'act' && [$now['next'], $now['hand'], $now['turn']] === [$was['next'], $was['hand'], $was['turn']]
+    && array_filter($now['seats'], fn (?array $p): bool => ($p['k'] ?? '') === 'r') == array_filter($was['seats'], fn (?array $p): bool => ($p['k'] ?? '') === 'r'), 'the regulars go on with the hand they are in', [$first, $sat, $was['next'], $now['next']]);
+for ($i = 0; $i < 90 && $now['end'] === null && $now['hand'] === $was['hand']; $i++) {
+    $now = $due($id);
+}
+check($now['end'] !== null && $now['hand'] === $was['hand'] && array_sum($now['end']['won']) + $now['rake'] === tables_pot($now) && $now['seats'][$chair]['chips'] === 1000, 'and somebody is paid for it, and whoever has just sat down is no worse off', [$now['hand'], $now['end'], $now['rake'], tables_pot($now)]);
+$now = $due($id);
+check($now['hand'] === $was['hand'] + 1 && ($now['seats'][$chair]['in'] ?? 0) === 1, 'they are dealt into the next one', [$now['hand'], $now['seats'][$chair]]);
+
+// ---- nobody is asked for money in a hand they have no cards in
+$out = [];
+foreach (['in' => 0, 'fold' => 1] as $k => $v) {
+    $id = $deal([0, 0, 0, 2, 3]);
+    $put($id, function (array &$s) use ($k, $v): void {
+        $s['seats'][3][$k] = $v;
+    });
+    $tn = tables_get($id)['s']['tn'];
+    $out[] = [tables_move(2, $id, $tn, 'raise', 500) !== null, tables_move(2, $id, $tn, 'call', 0) !== null, tables_get($id)['s']['seats'][3]['chips']];
+    $out[] = $due($id)['turn'] === 3;                          // and the table does not wait for them for ever
+}
+check($out === [[true, true, 1000], false, [true, true, 1000], false], 'a chair without cards cannot put anything into a pot', $out);
+
+// ---- what staff are shown of a hand is who was in it
+$id = $deal([0, 0, 0, 2, 3, 4]);
+$hole = tables_get($id)['x']['hole'][3];
+$out = [tables_move(2, $id, tables_get($id)['s']['tn'], 'fold', 0), tables_leave(2, $id), (int)$db->value('SELECT COUNT(*) FROM `v4_table_chairs` WHERE `userid` = 2')];
+$sat = tables_sit($as(905), 'k', 1000);
+$put($id, function (array &$s): void {                         // everybody but one lets it go
+    foreach ($s['seats'] as $n => $p) {
+        $s['seats'][$n]['fold'] = $n === 4 ? 0 : 1;
+    }
+    $s = ['next' => 'show', 'turn' => -1] + $s;
+});
+$due($id);
+$kept = tables_unpack((string)$db->value('SELECT `data` FROM `v4_table_hands` WHERE `table_id` = ?', [$id], '[]'));
+$who = array_column($kept['who'] ?? [], 2, 1);
+$name = (string)$as(2)['username'];
+check($out === [null, null, 0] && isset($sat['table']) && ($who[2] ?? null) === $hole && !isset($who[905]) && in_array([0, $name, 'fold', 0], $kept['log'] ?? [], true), 'somebody who folds with nothing in and gets up is still in the record of the hand, and nobody else in their place', [$out, $sat, $who, $kept['log'] ?? null]);
+check(array_column($db->all('SELECT `userid` FROM `v4_table_hand_of` ORDER BY `userid`'), 'userid') == [2, 3, 4], 'and it is found under all three names');
+
+// ---- the only player goes broke: there is nobody left to deal to
+$id = $deal([0, 0, 0, 2]);
+$put($id, function (array &$s): void {
+    foreach ([0, 1, 2, 3] as $n) {
+        $s['seats'][$n] = ['put' => $n === 1 || $n === 3 ? 1000 : 0, 'fold' => $n === 1 || $n === 3 ? 0 : 1, 'chips' => $n === 1 || $n === 3 ? 0 : 1000] + $s['seats'][$n];
+    }
+    $s = ['next' => 'show', 'turn' => -1, 'street' => 3, 'run' => 1, 'board' => [13, 26, 39, 40, 41]] + $s;
+});
+$put($id, function (array &$s, array &$x): void {
+    $x['hole'][1] = [0, 12];
+    $x['hole'][3] = [5, 20];
+});
+$due($id);
+$now = $due($id);
+check($now['hand'] === 1 && !array_filter($now['seats']) && $db->value('SELECT COUNT(*) FROM `v4_table_chairs`') == 0, 'when the last player has lost it all the regulars go home, and do not play a hand to an empty chair', [$now['hand'], $now['next']]);
+$tables();
+$db->exec('DELETE FROM `users` WHERE `userid` = 905');
+
+// ---- somebody who asked for a post, or was asked to take one, and then bought the place
+$post = array_key_first(MCC_FIRMS['press']['posts']);
+$staff = [];
+foreach (['asks', 'invited'] as $side) {
+    foreach (['firms', 'firm_asks', 'firm_staff', 'firm_offers', 'firm_owed', 'firm_deals'] as $t) {
+        $db->exec("DELETE FROM `v4_{$t}`");
+    }
+    $db->exec('UPDATE `users` SET `money` = 20000000, `level` = 50 WHERE `userid` IN (2, 3)');
+    $new = fn () => $db->insert('v4_firms', ['owner' => 2, 'class' => 1, 'kind' => 'press', 'name' => 'Small Ads', 'city' => 1, 'opened' => time() - 864000, 'till' => 100000, 'day' => firm_today() - 1, 'tended' => firm_today(), 'ask' => 5000, 'st' => json_encode(firm_state_new('press'))]);
+    $firm = $new();
+    $wage = 2000;
+    $asked = fn (): int => (int)$db->value('SELECT `id` FROM `v4_firm_asks` WHERE `firm` = ? AND `userid` = 3', [$firm], 0);
+    $side === 'asks' ? firm_ask(3, $firm, $post, $wage) : firm_invite(firm_get($firm), 2, (string)$as(3)['username'], $post, $wage);
+    $a = $asked();
+    firm_offer(3, $firm, 5000);
+    $f = firm_get($firm);
+    $sold = firm_offer_take($f, 2, (int)$db->value('SELECT `id` FROM `v4_firm_offers` WHERE `firm` = ?', [$firm], 0), 5000);
+    firm_save($f);
+    $left = $asked();
+    // and one that is still about, from a sale before today
+    $old = $left ?: $db->insert('v4_firm_asks', ['firm' => $firm, 'userid' => 3, 'post' => $post, 'wage' => $wage, 'side' => $side, 'at' => time()]);
+    $why = $side === 'asks' ? firm_take_on(firm_get($firm), 3, $old, $wage) : firm_accept(3, $old, $wage);
+    $staff[] = [$a > 0, is_array($sold), (int)firm_get($firm)['owner'], $left, is_string($why), (int)$db->value('SELECT COUNT(*) FROM `v4_firm_staff`')];
+}
+check($staff === [[true, true, 3, 0, true, 0], [true, true, 3, 0, true, 0]], 'nobody works for themselves in a company they have bought, whichever side had asked', $staff);
+foreach (['firms', 'firm_asks', 'firm_staff', 'firm_offers', 'firm_books', 'firm_log'] as $t) {
+    $db->exec("DELETE FROM `v4_{$t}`");
+}
+
+// ---- the big medals for fights wait for somebody to be somebody
+$medals = function (int $level, int $won) use ($db): void {
+    $db->exec('DELETE FROM `v3_progress` WHERE `userid` = 2');
+    $db->exec('DELETE FROM `v3_achievements` WHERE `userid` = 2');
+    $db->exec('UPDATE `users` SET `level` = ?, `money` = 0 WHERE `userid` = 2', [$level]);
+    progress_add(2, 'fights_won', $won);
+};
+$has = fn (string $k): bool => $db->value('SELECT 1 FROM `v3_achievements` WHERE `userid` = 2 AND `ach` = ?', [$k]) !== null;
+$cash = fn (): int => (int)$db->value('SELECT `money` FROM `users` WHERE `userid` = 2');
+$medals(5, 250);
+check($has('fights_25') && !$has('fights_250') && $cash() === 10500, 'two hundred and fifty fights at level 5 are worth the small medals', $cash());
+$db->exec('UPDATE `users` SET `level` = 10 WHERE `userid` = 2');
+progress_max(2, 'level', 10);
+progress_add(2, 'fights_won', 1);
+$paid = (int)$db->value("SELECT COUNT(*) FROM `v3_achievements` WHERE `userid` = 2 AND `ach` = 'fights_250'");
+check($paid === 1 && $cash() === 10500 + 100000 + 2500 + 10000, 'and the big one is theirs at level 10, once', $cash());
+$medals(24, 2500);
+$out = [$has('fights_250'), $has('fights_2500')];
+progress_max(2, 'level', 25);
+$out[] = $has('fights_2500');
+check($out === [true, false, true], 'the greatest of them waits for level 25', $out);
+check(str_contains(achievement_goal(MCC_ACHIEVEMENTS['fights_250']), 'and reach level 10') && str_contains(achievement_goal(MCC_ACHIEVEMENTS['fights_2500']), 'and reach level 25') && !str_contains(achievement_goal(MCC_ACHIEVEMENTS['fights_25']), 'level'), 'and the wall says so');
+$db->exec('DELETE FROM `v3_progress` WHERE `userid` = 2');
+$db->exec('DELETE FROM `v3_achievements` WHERE `userid` = 2');
+
+// ---- the clock of the races with nothing on the card
+$was = $db->value("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'engine_track_due'");
+$at = time();
+track_publish($at);
+$db->exec("UPDATE `v4_track_meetings` SET `state` = 'off'");
+$db->exec("UPDATE `v4_track_races` SET `state` = 'off'");
+$db->exec("UPDATE `settings` SET `conf_value` = '1' WHERE `conf_name` = 'engine_track_due'");
+try {
+    $ran = track_tick($at);
+} catch (Throwable $e) {
+    $ran = $e->getMessage();
+}
+check($ran === true && (int)$db->value("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'engine_track_due'") === max($at + 1, (int)strtotime('tomorrow', $at)), 'with no meeting ahead the races look again tomorrow', $ran);
+foreach (['v4_track_meetings', 'v4_track_races'] as $t) {
+    $db->exec("DELETE FROM `{$t}`");
+}
+$db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_track_due'", [(string)$was]);
 echo $bad === 0 ? "The engine holds.\n" : "{$bad} FAILED.\n";
 exit($bad === 0 ? 0 : 1);
