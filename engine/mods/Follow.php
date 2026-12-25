@@ -239,14 +239,21 @@ function follow_gather(array &$m, int $now, Closure $said): int
     $end = $top('v4_power_log', (int)$at['l']);
     $from = max((int)$at['l'], $end - 16 * MCC_FOLLOW_READ);
     $m['follow']['l'] = $to = min($end, $from + MCC_FOLLOW_READ);
-    $power = $to > $from ? tale_records('`n`.`id` > ? AND `n`.`id` <= ? AND `n`.`weight` >= 2', [$from, $to], 'ORDER BY `n`.`id`') : [];
+    $power = $to > $from ? tale_records('`n`.`id` > ? AND `n`.`id` <= ? AND ' . MCC_TALE_NEWS, [$from, $to], 'ORDER BY `n`.`id`') : [];
     // of players, their own lines on the Wire, as the paper has them: not a court, not a deed of the night, and nobody else's name who is not to be named
     $end = $top('v4_wire', (int)$at['w']);
     $from = max((int)$at['w'], $end - 16 * MCC_FOLLOW_READ);
     $m['follow']['w'] = $to = min($end, $from + MCC_FOLLOW_READ);
     $wire = $to > $from ? $db->all("SELECT `id`, `userid`, `text`, `at` FROM `v4_wire` WHERE `id` > ? AND `id` <= ? AND `kind` <> 'arrival' AND `userid` > 0 ORDER BY `id`", [$from, $to]) : [];
+    // history is copied from the record into the book, for the Wire (ResidentPower.php): it is told from the record
+    $old = array_filter($rows, fn (array $n): bool => (int)$n['big'] >= 3) ? array_column($db->all('SELECT `line` FROM `v4_power_log` WHERE `at` > ? AND `weight` >= 3 ORDER BY `at` DESC LIMIT 500', [min(array_column($rows, 'at')) - MCC_RESIDENT_NEWS_OLD - 60]), 'line') : [];
+    foreach ($rows as $i => $n) {
+        if ((int)$n['big'] >= 3 && array_filter($old, fn (string $l): bool => str_ends_with($l, (string)$n['text']))) {
+            unset($rows[$i]);
+        }
+    }
     $told = [];
-    $keys = fn (array $n): array => ["p{$n['who']}", "p{$n['other']}", "g{$n['gang']}", "f{$n['firm']}"];
+    $keys = fn (array $n): array => ["p{$n['who']}", "p{$n['other']}", "g{$n['gang']}", "g{$n['against']}", "f{$n['firm']}"];
     $all = follow_known(array_merge([], ...array_map($keys, $power), ...$about, ...[array_map(fn (array $w): string => "p{$w['userid']}", $wire)]));
     usort($power, fn (array $a, array $b): int => [$b['weight'], $a['id']] <=> [$a['weight'], $b['id']]);
     $once = [];
@@ -254,7 +261,7 @@ function follow_gather(array &$m, int $now, Closure $said): int
         // one thing may be written down for both sides of it: the heavier of the two is told
         $two = [(int)$n['who'], (int)$n['other']];
         sort($two);
-        $what = follow_topic("{$n['kind']} {$n['line']}");
+        $what = $n['field'] === 'hall' ? 'hall' : follow_topic("{$n['kind']} {$n['line']}");
         $key = implode('/', [$n['field'], $n['gang'], $n['firm'], ...$two, $what ?: $n['kind']]);
         foreach ((int)$n['gang'] > 0 || (int)$n['firm'] > 0 ? ($once[$key] ?? []) : [] as $t) {
             if (abs($t - (int)$n['at']) <= 5) {
@@ -274,7 +281,7 @@ function follow_gather(array &$m, int $now, Closure $said): int
     }
     foreach ($rows as $i => $n) {
         // the same thing said of the same one, and nothing else that happened to them about then
-        $what = follow_topic((string)$n['text']);
+        $what = $n['kind'] === 'hall' ? 'hall' : follow_topic((string)$n['text']);
         $about[$i] = array_filter($about[$i], fn (string $k): bool => $what === '' || !array_filter($told["{$what}/{$k}"] ?? [], fn (int $t): bool => abs($t - (int)$n['at']) < 300));
         $of = array_values(array_filter($about[$i], fn (string $k): bool => isset($all[$k])));
         $of ? $lines[] = [$of, 'n', (int)$n['id'], (int)$n['at'], (int)$n['a'], tale_line((string)$n['text'], (int)$n['b'], $n['them_name']), (int)$n['big'] >= 3] : null;
@@ -284,6 +291,9 @@ function follow_gather(array &$m, int $now, Closure $said): int
         $deeds = array_column(DIRT_DEEDS, 6);
         foreach ($wire as $w) {
             $text = (string)$w['text'];
+            if (preg_match('/\bDons?\b|City Hall|back on a promise/', $text) && array_filter($told["hall/p{$w['userid']}"] ?? [], fn (int $t): bool => abs($t - (int)$w['at']) < 300)) {
+                continue;                                                        // the record has it too
+            }
             if (!in_array($text, $deeds, true) && !preg_match(MCC_DIGEST_COURT, $text) && !$said($text)) {
                 $lines[] = [["p{$w['userid']}"], 'w', (int)$w['id'], (int)$w['at'], (int)$w['userid'], courier_plain($text)];
             }
@@ -365,7 +375,7 @@ function follow_sweep(array &$m, int $now): void
 /** What a line is about, as far as two books may have the same: that something ends, begins, is to close, or has somebody new at the head of it. '' for all the rest. */
 function follow_topic(string $text): string
 {
-    foreach (['notice' => 'is closing|notice', 'end' => 'turned the key|broken in a war|fold(?:s|ed)?|closed|bankrupt|broke|are no more|is no more', 'start' => 'founded|opened|old name back', 'gone' => 'hung up|left the city',
+    foreach (['notice' => 'is closing|notice', 'end' => 'turned the key|broken in a war|fold(?:s|ed)?|closed|bankrupt|broke|are no more|is no more|given up', 'start' => 'founded|opened|old name back', 'gone' => 'hung up|left the city',
         'head' => 'coup|ousted|deposed|thrown out|takeover|chair|the head|new head|took|taken|takes|seized|bought|belongs to|in charge|moved on, and left'] as $what => $like) {
         if (preg_match("/\\b(?:{$like})\\b/i", $text)) {
             return $what;

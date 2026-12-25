@@ -38,9 +38,13 @@ const MCC_TALE_KINDS = [
     'profile' => ['A profile', 60, 'people'], 'gossip' => ['The Lace Curtain', 40, 'desk'], 'leader' => ['Leading article', 40, 'desk'],
 ];
 /** Words of the record of power that are told as a story of their own kind, when the tables bear them out... */
-const MCC_TALE_WORDS = ['coup' => 'coup', 'founded' => 'founded', 'takeover' => 'takeover', 'broke' => 'broke', 'bankrupt' => 'broke'];
+const MCC_TALE_WORDS = ['coup' => 'coup', 'founded' => 'founded', 'takeover' => 'takeover', 'broke' => 'broke', 'bankrupt' => 'broke', 'closed' => 'broke', 'bought' => 'takeover'];
 /** ...and those of the Hall that are not told from there, because the Hall's terms have them. */
-const MCC_TALE_HALL = ['won', 'win', 'elected', 'election', 'ousted', 'night', 'don'];
+const MCC_TALE_HALL = ['won', 'win', 'elected', 'election', 'ousted', 'night', 'don', 'recall'];
+/** Words of the gangs for which the other in the row is a gang and not a person. */
+const MCC_TALE_GANGS = "'won', 'war', 'split'";
+/** What is read of the record: what is news, and the end of a company however small. */
+const MCC_TALE_NEWS = "(`n`.`weight` >= 2 OR (`n`.`field` = 'firm' AND `n`.`kind` IN ('closed', 'bankrupt')))";
 /** What the paper writes for itself, and not from one row of a book. */
 const MCC_TALE_DESK = ['profile', 'gossip', 'leader'];
 
@@ -151,7 +155,7 @@ function tale_from_book(array $n): ?array
                 return $tell('opened', ['firm' => $m[1], 'what' => (preg_match('/^[aeiou]/i', $m[2]) ? 'an ' : 'a ') . $m[2]], ['firmn' => courier_plain($m[1])]);
             }
             // notice first, with the reason after the name, and days later the closing itself
-            if (preg_match('/^is closing (.+?)(?:: the landlord .*|, (?:and leaving the|which nobody could|having done well) .*)?$/', $text, $m)) {
+            if (preg_match('/^is closing (.+?)(?:: the landlord .*|, (?:and leaving the|which nobody could|having done well|to go in for) .*)?$/', $text, $m)) {
                 return $tell('notice', ['firm' => $m[1], 'on' => firm_date(firm_today((int)$n['at']) + MCC_RESIDENT_FIRM_DOWN, 'l')], ['firmn' => courier_plain($m[1])]);
             }
             return preg_match('/^has closed (.+) for good$/', $text, $m) ? $tell('broke', ['firm' => $m[1]], ['firmn' => courier_plain($m[1])]) : null;
@@ -232,8 +236,9 @@ function tale_record(array $n): string
 function tale_records(string $where, array $args, string $end): array
 {
     global $db;
-    return $db->all("SELECT `n`.*, `u`.`username` AS `who_name`, `v`.`username` AS `other_name`, `g`.`gangNAME` AS `gang_name`, `g`.`gangPRESIDENT` AS `gang_head`, `f`.`name` AS `firm_name`, `f`.`owner` AS `firm_owner`, `f`.`state` AS `firm_state`
-        FROM `v4_power_log` AS `n` LEFT JOIN `users` AS `u` ON `u`.`userid` = `n`.`who` AND `n`.`who` > 0 LEFT JOIN `users` AS `v` ON `v`.`userid` = `n`.`other` AND `n`.`other` > 0 LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `n`.`gang` AND `n`.`gang` > 0
+    $gangs = "`n`.`field` = 'gang' AND `n`.`kind` IN (" . MCC_TALE_GANGS . ')';
+    return $db->all("SELECT `n`.*, IF({$gangs}, 0, `n`.`other`) AS `other`, IF({$gangs}, `n`.`other`, 0) AS `against`, `u`.`username` AS `who_name`, `v`.`username` AS `other_name`, `g`.`gangNAME` AS `gang_name`, `g`.`gangPRESIDENT` AS `gang_head`, `f`.`name` AS `firm_name`, `f`.`owner` AS `firm_owner`, `f`.`state` AS `firm_state`
+        FROM `v4_power_log` AS `n` LEFT JOIN `users` AS `u` ON `u`.`userid` = `n`.`who` AND `n`.`who` > 0 LEFT JOIN `users` AS `v` ON `v`.`userid` = `n`.`other` AND `n`.`other` > 0 AND NOT ({$gangs}) LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `n`.`gang` AND `n`.`gang` > 0
         LEFT JOIN `v4_firms` AS `f` ON `f`.`id` = `n`.`firm` AND `n`.`firm` > 0 WHERE {$where} {$end}", $args);
 }
 
@@ -249,7 +254,7 @@ function tale_from_power(int $from, int $now, ?array $hush = null): array
 {
     $out = [];
     $said = courier_hushed($hush ?? courier_hush());
-    foreach (tale_records("`n`.`weight` >= 2 AND `n`.`at` > ? AND `n`.`at` <= ? AND NOT EXISTS (SELECT 1 FROM `v4_tales` AS `s` WHERE `s`.`src` = 'l' AND `s`.`ref` = `n`.`id`)", [$from, $now], 'ORDER BY `n`.`weight` DESC, `n`.`at` DESC LIMIT 100') as $n) {
+    foreach (tale_records(MCC_TALE_NEWS . " AND `n`.`at` > ? AND `n`.`at` <= ? AND NOT EXISTS (SELECT 1 FROM `v4_tales` AS `s` WHERE `s`.`src` = 'l' AND `s`.`ref` = `n`.`id`)", [$from, $now], 'ORDER BY `n`.`weight` DESC, `n`.`at` DESC LIMIT 100') as $n) {
         [$who, $them, $gang, $firm, $city] = [(int)$n['who'], (int)$n['other'], (int)$n['gang'], (int)$n['firm'], (int)$n['city']];
         $word = strtolower((string)$n['kind']);
         if (($n['field'] === 'hall' && in_array($word, MCC_TALE_HALL, true)) || $said((string)$n['line']) || ($who > 0 && $n['who_name'] === null)) {
@@ -260,7 +265,7 @@ function tale_from_power(int $from, int $now, ?array $hush = null): array
         $tell = preg_match('/\b(?:fail|put down|fought off|survived|tried|attempt|bid)/i', (string)$n['line']) ? '' : (MCC_TALE_WORDS[$word] ?? '');
         $kind = match (true) {
             $tell === 'coup' && $runs && $them > 0 && $them !== $who, $tell === 'founded' && $runs, $tell === 'takeover' && $owns && $them > 0 && $them !== $who,
-            $tell === 'broke' && $firm > 0 && $who > 0 && $n['firm_state'] === 'closed' && (int)$n['firm_owner'] === $who => $tell,
+            $tell === 'broke' && $firm > 0 && $who > 0 && $n['firm_state'] === 'closed' && ((int)$n['firm_owner'] === $who || ($n['firm_owner'] === null && in_array($word, ['closed', 'bankrupt'], true))) => $tell,
             default => 'r_' . (isset(MCC_POWER_FIELDS[$n['field']]) ? $n['field'] : 'city'),
         };
         $line = tale_record($n);
@@ -268,6 +273,11 @@ function tale_from_power(int $from, int $now, ?array $hush = null): array
             continue;
         }
         $f = ['who' => $who > 0 ? "[[p:{$who}]]" : '', 'them' => $them > 0 && $n['other_name'] !== null ? "[[p:{$them}]]" : '', 'gang' => $n['gang_name'] !== null ? "[[g:{$gang}]]" : '', 'firm' => $n['firm_name'] !== null ? "[[f:{$firm}]]" : '', 'city' => $city > 0 ? city_name($city) : '', 'line' => $line];
+        // what only some lines have: the vote, how long it was open, and the price
+        $f += $kind === 'coup' && preg_match('/\b(\d+) votes? to (\d+)$/', $line, $m) ? ['yes' => $m[1], 'no' => $m[2]] : [];
+        $f += $kind === 'broke' && preg_match('/ after (\d+) days?\b/', $line, $m) ? ['n' => $m[1]] : [];
+        $f += $kind === 'takeover' && (int)$n['amount'] > 0 ? ['sum' => money_formatter((int)$n['amount'])] : [];
+        $f += $n['field'] === 'hall' && $word === 'scandal' ? ['out' => '1'] : [];
         $out[] = tale_item($kind, 'l', (int)$n['id'], (int)$n['at'], $f, ['who' => $who, 'them' => $n['other_name'] !== null ? $them : 0, 'gang' => $gang, 'firm' => $firm, 'city' => $city, 'more' => (int)$n['weight'] >= 3 ? 26 : 0,
             'gangn' => $n['gang_name'] === null ? '' : tale_name('g', (string)$n['gang_name']), 'firmn' => $n['firm_name'] === null ? '' : tale_name('f', (string)$n['firm_name'])]);
     }
@@ -277,7 +287,7 @@ function tale_from_power(int $from, int $now, ?array $hush = null): array
 /** Whether a story has to wait because somebody in it was in another lately. Big news does not wait for small, unless it is the same kind of news, or is only known from the record's own line. Whoever is thrown out of office does not wait at all: that they were elected is not to stand alone. Nor does an election after that, or a company that has shut before the day in its notice. */
 function tale_waits(array $s, array $rest): bool
 {
-    if ($s['kind'] === 'ousted' || ($s['kind'] === 'elected' && isset($rest["p{$s['who']}"]['ousted'])) || ($s['kind'] === 'broke' && isset($rest["p{$s['who']}"]['notice']))) {
+    if ($s['kind'] === 'ousted' || isset($s['f']['out']) || ($s['kind'] === 'elected' && isset($rest["p{$s['who']}"]['ousted'])) || ($s['kind'] === 'broke' && isset($rest["p{$s['who']}"]['notice']))) {
         return false;
     }
     foreach (tale_about($s) as $k) {
@@ -357,7 +367,7 @@ function tale_week(int $now): int
     return (int)preg_replace('/\D/', '', turf_week($now));
 }
 
-/** The count in every city, for a day after it, and any Don who has been thrown out since. From the Hall's own terms. Two queries at most. */
+/** The count in every city, for a day after it, and any Don who has been thrown out since. From the Hall's own terms. Four queries at most. */
 function tale_hall(int $now, ?array $hush = null): array
 {
     global $db;
@@ -381,6 +391,14 @@ function tale_hall(int $now, ?array $hush = null): array
                 $out[] = tale_item('elected', 'h', $ref + $city, $now, $f, ['who' => $id, 'city' => $city]);
             }
         }
+    }
+    // a resident may also go for a scandal, which the record has in words of its own, or with the train. Only a petition is told as one
+    $gone = array_filter($out, fn (array $s): bool => $s['kind'] === 'ousted');
+    if ($gone) {
+        $in = implode(',', array_column($gone, 'who'));
+        $real = array_column($db->all("SELECT `u`.`userid` FROM `users` AS `u` LEFT JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` WHERE `u`.`userid` IN ({$in}) AND `r`.`userid` IS NULL"), 'userid', 'userid');
+        $signed = $db->all("SELECT `who`, `city`, `at` FROM `v4_power_log` WHERE `who` IN ({$in}) AND `at` > ? AND `field` = 'hall' AND `kind` = 'recall'", [$now - MCC_TALE_BACK - 600]);
+        $out = array_filter($out, fn (array $s): bool => $s['kind'] !== 'ousted' || isset($real[$s['who']]) || array_filter($signed, fn (array $n): bool => (int)$n['who'] === $s['who'] && (int)$n['city'] === $s['city'] && abs((int)$n['at'] - $s['at']) < 600));
     }
     if (count($won) >= 2 && ($night = tale_night($won, $now, $ref, $hush ?? courier_hush())) !== null) {
         $out[] = $night;

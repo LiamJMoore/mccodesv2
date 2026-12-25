@@ -8,7 +8,12 @@ declare(strict_types=1);
  * week, each on one of their two policies. With no player's poster up, both stand. When a player stands, one steps back and their
  * crowds go over to the other. The last steps back too, once three players are standing and MCC_HALL_FOLK_BOW people have voted. A character
  * somebody has voted for never steps back. They pay no deposit, and in office they run their policy, take no cut and sign for one public work.
- * Residents neither stand nor vote.
+ * Where two residents are standing, neither of the two does unless a player has voted for them.
+ *
+ * RESIDENTS stand by the players' rules and pay the players' deposit (ResidentHall.php). They go round the crowds as players do and gain by the same
+ * table. Those who only vote are one bloc: all the residents of a city together count MCC_HALL_BLOC, which is one player's vote, shared out as they
+ * voted. So they can break a tie between two players and never overturn what players have voted: a tie at the count goes to whoever has more players behind them,
+ * and then to a player. Until a player stands or votes in a city, it is the residents' own business there and they count MCC_HALL_BLOC_ALONE.
  *
  * THE CROWDS. A city has four. Each leans to whoever has done most for it since Monday, in that city, by things players do anyway: the
  * deeds in folk.php, up to MCC_HALL_FAVOUR_DAY a day with each crowd. Characters go round their crowds every day and gain a little with each.
@@ -19,7 +24,7 @@ declare(strict_types=1);
  * vote and two crowds, which is three or four days of ordinary play in the right places.
  *
  * All of it follows from the votes, the posters, the favours and the calendar, so there is nothing to run and no half-finished state:
- * the page and the count on Monday ask the same function, hall_count(). Elections before the setting engine_hall_new have none of this.
+ * the page and the count on Monday ask the same function, hall_count(). How residents would vote is kept as totals, worked out city by city through the week. Elections before the setting engine_hall_new have none of this.
  *
  * Money: none. A character's public work is paid from the city fund, as a Don's is.
  */
@@ -28,6 +33,8 @@ const MCC_HALL_CROWD = [[5, 2], [10, 1]];                  // with fewer than 5 
 const MCC_HALL_FAVOUR_DAY = 8;                             // the most one player can do for one crowd in a day
 const MCC_HALL_FOLK_DAY = [5, 3, 1];                       // what a character gains each day: with their own crowd, the next one, the others; one more or less by the day
 const MCC_HALL_FOLK_BOW = 5;                               // voters it takes before the last character steps back, with three players standing
+const MCC_HALL_BLOC = 3;                                   // what all the residents of a city count between them: never more than MCC_HALL_VOTE...
+const MCC_HALL_BLOC_ALONE = 12;                            // ...except where no player stands and none has voted
 const MCC_HALL_BACKERS = 2;                                // people and crowds it takes to win at all
 
 function hall_words(): array
@@ -49,6 +56,14 @@ function hall_is_new(string $week): bool
     global $set;
     $from = (string)($set['engine_hall_new'] ?? '');
     return $from !== '' && strcmp($week, $from) >= 0;
+}
+
+/** Whether residents stand and vote in the election for this week. */
+function hall_has_residents(string $week): bool
+{
+    global $set;
+    $from = (string)($set['engine_hall_residents'] ?? '');
+    return $from !== '' && strcmp($week, $from) >= 0 && hall_is_new($week);
 }
 
 /** The crowds of a city: [key => name]. None in a city the owner has added. */
@@ -99,22 +114,45 @@ function hall_crowd_size(int $voters): int
     return 0;
 }
 
+/** $points shared out by $votes, [key => votes]: whole points, and what is left over goes to whoever is owed most of one. */
+function hall_share(int $points, array $votes): array
+{
+    $sum = array_sum($votes);
+    if ($sum <= 0) {
+        return [];
+    }
+    $out = $rest = [];
+    foreach ($votes as $key => $n) {
+        $out[$key] = intdiv($points * $n, $sum);
+        $rest[$key] = $points * $n % $sum;
+    }
+    arsort($rest);
+    foreach (array_slice(array_keys($rest), 0, $points - array_sum($out)) as $key) {
+        $out[$key]++;
+    }
+    return $out;
+}
+
 /**
- * One city's election as it stands. $posters: the players', oldest first, each with 'userid', 'username', 'pledge', 'policy', 'votes'. $folk: real votes
- * for characters, [id => n]. $favour: [crowd => [userid => points]]. $days: how much of the week has gone, 7 at the count. No query.
- * Returns ['posters' => the players' and the characters', the leader first, each with 'key' (u12 or a character's id), 'soul', 'score', 'crowds' and
- * 'backers' added; 'crowds' => [key => ['name', 'size', 'to' => whom, 'points' => [poster key => points]]]; 'voters', 'total', 'won' => the poster who
+ * One city's election as it stands. $posters: the players' and the residents', oldest first, each with 'userid', 'username', 'pledge', 'policy', 'votes' (players' votes). $folk: players' votes
+ * for characters, [id => n]. $favour: [crowd => [userid => points]]. $days: how much of the week has gone, 7 at the count. $poll: the residents' votes, [key => n]. No query.
+ * Returns ['posters' => everybody's, the leader first, each with 'key' (u12 or a character's id), 'soul', 'resident', 'score', 'crowds', 'polled' (the residents who voted for them), 'points' (what those count) and
+ * 'backers' added; 'bloc' => what the residents count, 'polls' => how many of them voted for somebody; 'crowds' => [key => ['name', 'size', 'to' => whom, 'points' => [poster key => points]]]; 'voters', 'total', 'won' => the poster who
  * would take the office, or null; 'back' => the characters who have stepped back].
  */
-function hall_count(int $city, string $week, array $posters, array $folk, array $favour, float $days): array
+function hall_count(int $city, string $week, array $posters, array $folk, array $favour, float $days, array $poll = []): array
 {
-    $all = [];
+    $all = $theirs = [];
     foreach ($posters as $p) {
-        $all['u' . $p['userid']] = ['key' => 'u' . $p['userid'], 'soul' => '', 'votes' => (int)$p['votes'], 'score' => 0, 'crowds' => []] + $p;
+        $resident = resident_named($p['username']);
+        $row = ['key' => 'u' . $p['userid'], 'soul' => '', 'resident' => $resident, 'votes' => (int)$p['votes'], 'score' => 0, 'crowds' => [], 'polled' => 0, 'points' => 0] + $p;
+        $resident ? $theirs[$row['key']] = $row : $all[$row['key']] = $row;
     }
+    $ours = count($all);
+    $all += $theirs;                                                           // players first, whoever was earlier: a tie is theirs
     $voters = array_sum(array_column($all, 'votes')) + array_sum($folk);
     $ticket = hall_ticket($city, $week);
-    $many = count($posters) === 0 ? 2 : (count($posters) >= 3 && $voters >= MCC_HALL_FOLK_BOW ? 0 : 1);
+    $many = count($posters) === 0 ? 2 : (count($theirs) >= 2 || (count($posters) >= 3 && $voters >= MCC_HALL_FOLK_BOW) ? 0 : 1);
     $stay = array_filter($ticket, fn (string $who): bool => ($folk[$who] ?? 0) > 0, ARRAY_FILTER_USE_KEY);
     foreach ($ticket as $who => $policy) {
         if (count($stay) < $many) {
@@ -124,7 +162,7 @@ function hall_count(int $city, string $week, array $posters, array $folk, array 
     $back = array_keys(array_diff_key($ticket, $stay));
     foreach (array_intersect_key($ticket, $stay) as $who => $policy) {
         $p = hall_folk($who);
-        $all[$who] = ['key' => $who, 'soul' => $who, 'userid' => 0, 'username' => $p['name'], 'pledge' => $p['says'][$policy], 'policy' => $policy, 'at' => 0, 'votes' => (int)($folk[$who] ?? 0), 'score' => 0, 'crowds' => []];
+        $all[$who] = ['key' => $who, 'soul' => $who, 'resident' => false, 'userid' => 0, 'username' => $p['name'], 'pledge' => $p['says'][$policy], 'policy' => $policy, 'at' => 0, 'votes' => (int)($folk[$who] ?? 0), 'score' => 0, 'crowds' => [], 'polled' => 0, 'points' => 0];
     }
     $size = hall_crowd_size($voters);
     $crowds = [];
@@ -150,14 +188,19 @@ function hall_count(int $city, string $week, array $posters, array $folk, array 
             $all[$to]['crowds'][] = $crowd;
         }
     }
-    foreach ($all as &$p) {
-        $p['score'] = $p['votes'] * MCC_HALL_VOTE + count($p['crowds']) * $size;
-        $p['backers'] = $p['votes'] + count($p['crowds']);
+    $poll = array_filter(array_replace(array_fill_keys(array_keys($all), 0), array_intersect_key($poll, $all)));      // a vote for somebody who is not standing any more is for nobody
+    $bloc = $ours === 0 && $voters === 0 ? MCC_HALL_BLOC_ALONE : MCC_HALL_BLOC;
+    $points = hall_share($bloc, $poll);
+    foreach ($all as $key => &$p) {
+        $p['polled'] = $poll[$key] ?? 0;
+        $p['points'] = $points[$key] ?? 0;
+        $p['score'] = $p['votes'] * MCC_HALL_VOTE + count($p['crowds']) * $size + $p['points'];
+        $p['backers'] = $p['votes'] + count($p['crowds']) + ($bloc === MCC_HALL_BLOC ? min(1, $p['points']) : $p['points']);
     }
     unset($p);
-    uasort($all, fn (array $a, array $b): int => [$b['score'], $b['votes']] <=> [$a['score'], $a['votes']]);        // and here
+    uasort($all, fn (array $a, array $b): int => [$b['score'], $b['votes'], $a['resident'], $b['polled']] <=> [$a['score'], $a['votes'], $b['resident'], $a['polled']]);        // and here
     $first = reset($all) ?: null;
-    return ['posters' => $all, 'crowds' => $crowds, 'voters' => $voters, 'total' => array_sum(array_column($all, 'score')), 'back' => $back,
+    return ['posters' => $all, 'crowds' => $crowds, 'voters' => $voters, 'total' => array_sum(array_column($all, 'score')), 'bloc' => $poll ? $bloc : 0, 'polls' => array_sum($poll), 'back' => $back,
         'won' => $first !== null && $first['backers'] >= MCC_HALL_BACKERS ? $first : null];
 }
 
@@ -175,29 +218,51 @@ function hall_folk_votes(string $week, int $city = 0): array
     return $out;
 }
 
-/** What the players on the ballot have done for the crowds: [city => [crowd => [userid => points]]]. */
-function hall_favours(string $week, int $city = 0): array
+/** How the residents voted in an election, as far as it has been counted: [city => [poster key => n]]. */
+function hall_polls(string $week, int $city = 0): array
+{
+    global $db;
+    if (!hall_has_residents($week)) {
+        return [];
+    }
+    $names = array_combine(array_column(hall_words()['folk'], 'n'), array_keys(hall_words()['folk']));
+    $out = [];
+    foreach ($db->all('SELECT `city`, `candidate`, `votes` FROM `v4_hall_polls` WHERE `week` = ? AND `candidate` <> 0' . ($city > 0 ? ' AND `city` = ?' : ''), $city > 0 ? [$week, $city] : [$week]) as $r) {
+        $key = (int)$r['candidate'] > 0 ? 'u' . $r['candidate'] : ($names[-(int)$r['candidate']] ?? '');
+        if ($key !== '') {
+            $out[(int)$r['city']][$key] = (int)$r['votes'];
+        }
+    }
+    return $out;
+}
+
+/** What the players and residents on the ballot have done for the crowds: [city => [crowd => [userid => points]]]. $mine is filled with [crowd => [points, points on $day]] of $userid, standing or not. */
+function hall_favours(string $week, int $city = 0, int $userid = 0, string $day = '', array &$mine = []): array
 {
     global $db;
     $out = [];
-    foreach ($db->all('SELECT `f`.`city`, `f`.`crowd`, `f`.`userid`, `f`.`pts` FROM `v4_hall_favour` AS `f` INNER JOIN `v4_hall_candidates` AS `c` ON `c`.`week` = `f`.`week` AND `c`.`userid` = `f`.`userid` AND `c`.`city` = `f`.`city`
-                       WHERE `f`.`week` = ?' . ($city > 0 ? ' AND `f`.`city` = ?' : ''), $city > 0 ? [$week, $city] : [$week]) as $r) {
+    foreach ($db->all('SELECT `f`.`city`, `f`.`crowd`, `f`.`userid`, `f`.`pts`, `f`.`today`, `f`.`day`, `c`.`userid` AS `stands` FROM `v4_hall_favour` AS `f` LEFT JOIN `v4_hall_candidates` AS `c` ON `c`.`week` = `f`.`week` AND `c`.`userid` = `f`.`userid` AND `c`.`city` = `f`.`city`
+                       WHERE `f`.`week` = ? AND (`c`.`userid` IS NOT NULL OR `f`.`userid` = ?)' . ($city > 0 ? ' AND `f`.`city` = ?' : ''), $city > 0 ? [$week, $userid, $city] : [$week, $userid]) as $r) {
+        if ((int)$r['userid'] === $userid) {
+            $mine[$r['crowd']] = [(int)$r['pts'], $r['day'] === $day ? (int)$r['today'] : 0];
+        }
+        if ($r['stands'] === null) {
+            continue;
+        }
         $out[(int)$r['city']][$r['crowd']][(int)$r['userid']] = (int)$r['pts'];
     }
     return $out;
 }
 
-/** The election in one city as it stands now, for the page. Three queries, and one for 'mine': [crowd => [points, points today]] of $userid, standing or not. */
+/** The election in one city as it stands now, for the page. Four queries. 'mine': [crowd => [points, points today]] of $userid, standing or not. */
 function hall_race(int $city, int $userid = 0, ?int $now = null): array
 {
     global $db;
     $now ??= time();
     $week = hall_next_week($now);
     $mine = [];
-    foreach ($userid > 0 ? $db->all('SELECT `crowd`, `pts`, `today`, `day` FROM `v4_hall_favour` WHERE `week` = ? AND `city` = ? AND `userid` = ?', [$week, $city, $userid]) : [] as $r) {
-        $mine[$r['crowd']] = [(int)$r['pts'], $r['day'] === date('Y-m-d', $now) ? (int)$r['today'] : 0];
-    }
-    return hall_count($city, $week, hall_ballot($city, $week), hall_folk_votes($week, $city)[$city] ?? [], hall_favours($week, $city)[$city] ?? [], 7 - turf_week_left($now) / 86400) + ['mine' => $mine];
+    $favour = hall_favours($week, $city, $userid, date('Y-m-d', $now), $mine)[$city] ?? [];
+    return hall_count($city, $week, hall_ballot($city, $week), hall_folk_votes($week, $city)[$city] ?? [], $favour, 7 - turf_week_left($now) / 86400, hall_polls($week, $city)[$city] ?? []) + ['mine' => $mine];
 }
 
 /** A vote for one of the city's own. Null when counted, or why not. The same one vote a week, by the same key. */
@@ -222,15 +287,25 @@ function hall_vote_folk(int $userid, string $who, ?int $now = null): ?string
 /** The player did something a crowd cares about, in the city they are in. One statement; the most in a day is in it. */
 function hall_favour(int $userid, int $city, string $deed, ?int $now = null): void
 {
-    global $db;
     $now ??= time();
     $week = hall_next_week($now);
     if (!hall_is_new($week)) {
         return;
     }
-    $rows = $with = [];
+    $did = [];
     foreach (hall_crowds($city) as $crowd => $name) {
-        $n = min(MCC_HALL_FAVOUR_DAY, hall_words()['crowds'][$crowd]['deeds'][$deed] ?? 0);
+        $did[] = [$city, $crowd, $userid, (int)(hall_words()['crowds'][$crowd]['deeds'][$deed] ?? 0)];
+    }
+    hall_favour_add($week, $did, $now);
+}
+
+/** Write down what was done for the crowds, [[city, crowd, who, points], ...], no more in a day than anybody may. */
+function hall_favour_add(string $week, array $did, int $now): void
+{
+    global $db;
+    $rows = $with = [];
+    foreach ($did as [$city, $crowd, $userid, $n]) {
+        $n = min(MCC_HALL_FAVOUR_DAY, $n);
         if ($n > 0) {
             $rows[] = '(?, ?, ?, ?, ?, ?, ?)';
             array_push($with, $week, $city, $crowd, $userid, $n, $n, date('Y-m-d', $now));

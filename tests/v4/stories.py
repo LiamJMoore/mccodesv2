@@ -95,7 +95,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(lambda i: p.get("/stories.php", {"do": "follow", "kind": "p", "id": i, "tk": tk}), who + who[:2]))
     check(n() == 12, "sixteen presses at once are twelve followed", n())
-    check(int(one("SELECT COUNT(*) FROM events WHERE evUSER <> 2 AND evTEXT LIKE '%follow%'")) == 0, "and nobody is told that they are")
+    check(int(one("SELECT COUNT(*) FROM events WHERE evUSER <> 2 AND evTEXT LIKE '%follow%'")) == 0, "and nobody is told that they are", sql("SELECT evUSER, evTEXT FROM events WHERE evUSER <> 2 AND evTEXT LIKE '%follow%'"))
     sql(f"INSERT INTO v4_follow_log (kind, target, src, ref, at, who, text) VALUES ('p', {who[0]}, 't', 1, UNIX_TIMESTAMP(), 0, 'has <i>fallen</i> off a chair')")
     b = p.get("/stories.php")[2]
     check("1 new" in b and "&lt;i&gt;fallen" in b, "what became of them stands beside the stories, as text")

@@ -162,7 +162,7 @@ function resident_run(float $ms, int $most, ?bool &$more = null): int
     try {
         resident_quietly(resident_bedtime(...));
         if ($left() > 0) {
-            resident_quietly(fn () => resident_housekeeping($s, fn (): float => $left(0.5)));      // half the time at most goes on people arriving
+            resident_quietly(fn () => resident_housekeeping($s, fn (): float => $left(0.3)));      // a third of the time at most goes on people arriving: the rest have business too
         }
         for ($n = 0; $n < 3 && $left(0.5) > 0 && resident_steps() !== ''; $n++);                // their gangs, companies and the rest: three at most, and only in the first half of the time
         $due = array_column($db->all('SELECT `userid` FROM `v4_residents` WHERE `state` = 1 AND `due` <= ? ORDER BY `due` LIMIT ' . ($most + 1), [time()]), 'userid');
@@ -213,14 +213,14 @@ function resident_up_at(int $starts, int $now): int
     return $now - (int)date('i', $now) * 60 - (int)date('s', $now) + ($starts + 24 - (int)date('G', $now)) % 24 * 3600 + random_int(0, 2699);
 }
 
-/** How long until a resident's next turn. The more of them there are, the longer; for one in a gang no longer than in a crowd, unless a throng of them are in gangs. */
-function resident_gap(bool $gang = false): int
+/** How long until a resident's next turn. The more of them there are, the longer; for one whose gang is at war with another of theirs ($war) no longer than in a crowd, or nobody would ever meet, unless more than a throng of them are in gangs. */
+function resident_gap(bool $war = false): int
 {
     $here = (int)($GLOBALS['mcc_resident_crowd'] ?? 0);
     if ($here <= MCC_RESIDENT_CROWD[0]) {
         return random_int(...MCC_RESIDENT_TURN);
     }
-    return (int)(random_int(...MCC_RESIDENT_CROWD[1]) * max(1, ($gang ? (int)($GLOBALS['mcc_resident_ganged'] ?? 0) : $here) / MCC_RESIDENT_THRONG));
+    return (int)(random_int(...MCC_RESIDENT_CROWD[1]) * max(1, ($war ? (int)($GLOBALS['mcc_resident_ganged'] ?? 0) : $here) / MCC_RESIDENT_THRONG));
 }
 
 /**

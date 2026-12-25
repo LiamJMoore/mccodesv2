@@ -666,7 +666,7 @@ foreach ([6, 6, 6, 6] as $s) {
     follow_step($m, $t += $s);
 }
 $a = array_column(follow_lines(3, 40), 'text');
-check(count($a) === 1 && str_contains($a[0], 'has closed'), 'the end of a company is one line for whoever follows it and its owner', $a);
+check(count($a) === 1 && preg_match('/ (?:closed|went bankrupt)\b/', $a[0]) === 1, 'the end of a company is one line for whoever follows it and its owner', $a);
 // different things at one time, and a new head who was in the paper just before
 $clean();
 $m = [];
@@ -752,6 +752,66 @@ staff_carry_jail(4, $third, 3, 'a test', 1);
 check($s !== [] && $db->value('SELECT `kind` FROM `v4_tales` WHERE `id` = ?', [(int)$s['id']]) === 'gone', 'whoever is put away by staff is out of the stories, long lines too');
 $db->exec('UPDATE `users` SET `fedjail` = 0 WHERE `userid` = 4');
 $db->exec('DELETE FROM `fedjail`');
+
+// ---- the record as the residents' own files write it
+$clean();
+$db->exec('DELETE FROM `v4_hall_terms`');
+$put = function (string $field, string $kind, string $line, array $more) use ($db): array {
+    $db->exec('DELETE FROM `v4_tales`');
+    $db->exec('DELETE FROM `v4_power_log`');
+    power_note($field, $kind, $line, $more + ['weight' => 3]);
+    tale_step(time() + 1);
+    return $db->row("SELECT * FROM `v4_tales` WHERE `src` = 'l' ORDER BY `id` DESC LIMIT 1") ?? [];
+};
+$lot = (int)$db->insert('gangs', ['gangNAME' => 'The Fourth Lot (residents)', 'gangDESC' => '', 'gangRESPECT' => 100, 'gangPRESIDENT' => $ids[1], 'gangVICEPRES' => $ids[1], 'gangCAPACITY' => 5]);
+$s = $put('gang', 'coup', "{$name(1)} took the chair of The Fourth Lot from {$name(2)}, 9 votes to 4", ['who' => $ids[1], 'other' => $ids[2], 'gang' => $lot]);
+check(($s['kind'] ?? '') === 'coup', 'a vote that puts somebody in the chair is a coup', $s);
+$bank = tale_words()['coup'];
+check(count(array_filter([...$bank['a'], ...$bank['b']], fn (string $l): bool => str_contains($l, '{yes}'))) >= 8, 'and has sentences for the count');
+// another gang in the row is a gang, whatever player has its number
+$rows = (function () use ($db, $ids, $lot): array {
+    $db->exec('DELETE FROM `v4_power_log`');
+    power_note('gang', 'won', 'The Fourth Lot (residents) won a war', ['weight' => 2, 'who' => $ids[1], 'gang' => $lot, 'other' => 2]);
+    return tale_records('1 = 1', [], '');
+})();
+check((int)$rows[0]['other'] === 0 && (int)$rows[0]['against'] === 2 && $rows[0]['other_name'] === null, 'a war is not about the player who has the number of the other gang', $rows);
+// a company that is bought, and one that is no more and has no owner now
+$shop = (int)$db->insert('v4_firms', ['name' => 'Tallow and Sons', 'kind' => 'laundry', 'class' => 0, 'owner' => $ids[1], 'city' => 1, 'state' => 'open', 'opened' => time() - 86400, 'npc' => 1]);
+$s = $put('firm', 'bought', "{$name(1)} bought Tallow and Sons from {$name(2)} for $400,000.", ['who' => $ids[1], 'other' => $ids[2], 'firm' => $shop, 'amount' => 400000]);
+check(($s['kind'] ?? '') === 'takeover', 'a company that is bought has changed hands', $s);
+$db->exec("UPDATE `v4_firms` SET `owner` = NULL, `state` = 'closed' WHERE `id` = ?", [$shop]);
+$s = $put('firm', 'bankrupt', "Tallow and Sons went bankrupt after 12 days, and took a good part of {$name(1)}'s savings with it.", ['weight' => 1, 'who' => $ids[1], 'firm' => $shop]);
+check(($s['kind'] ?? '') === 'broke' && (int)$s['who'] === $ids[1], 'and one that has gone under is told of, however small', $s);
+// a scandal is not a petition
+$db->exec('INSERT INTO `v4_hall_terms` (`week`, `city`, `userid`, `soul`, `votes`, `turnout`, `score`, `outof`, `ousted`) VALUES (?, 1, ?, \'\', 3, 4, 9, 12, ?)', [turf_week(), $ids[1], time() - 1]);
+$s = $put('hall', 'scandal', "{$name(1)} has resigned in Harrow Cross, to spend more time with a lawyer.", ['city' => 1, 'who' => $ids[1]]);
+$n = array_column($db->all('SELECT `kind` FROM `v4_tales`'), 'kind');
+check(($s['kind'] ?? '') === 'r_hall' && str_contains($s['body'], 'with a lawyer') && !in_array('ousted', $n, true), 'whoever goes for a scandal is not said to have been signed out', $n);
+$put('hall', 'recall', "{$name(1)} was thrown out of City Hall in Harrow Cross. Enough people had signed.", ['city' => 1, 'who' => $ids[1]]);
+$n = array_column($db->all('SELECT `kind` FROM `v4_tales`'), 'kind');
+check(in_array('ousted', $n, true) && !in_array('r_hall', $n, true), 'and whoever is signed out is, once', $n);
+$put('hall', 'fell', 'The government of nobody has fallen.', []);
+check(!in_array('ousted', array_column($db->all('SELECT `kind` FROM `v4_tales`'), 'kind'), true), 'a Don who took the train is neither');
+$db->exec('DELETE FROM `v4_hall_terms`');
+// one election, in the record and on the Wire; and history, in the record and copied into the book
+$clean();
+$m = [];
+$news('jail', $ids[1], 'is in a cell for 5 minutes', 0, 1, 0, $now - 900);
+$t = $now + 700000;
+$step($t);
+follow_on(3, 'p', 2);
+follow_on(3, 'g', $lot);
+$db->exec('UPDATE `v4_follow` SET `since` = ?', [$t]);
+$post(2, 'is the new Don of Harrow Cross, on 9 votes. The policy: Curfew', $t + 1);
+$db->insert('v4_power_log', ['at' => $t + 1, 'field' => 'hall', 'kind' => 'elected', 'line' => $db->value('SELECT `username` FROM `users` WHERE `userid` = 2') . ' is Don of Harrow Cross, 9 votes of 12. The policy: Curfew.', 'weight' => 3, 'who' => 2]);
+$db->insert('v4_power_log', ['at' => $t + 1, 'field' => 'gang', 'kind' => 'grew', 'line' => 'The Fourth Lot (residents) are 100 strong now', 'weight' => 3, 'who' => $ids[1], 'gang' => $lot]);
+$news('gang', $ids[1], 'The Fourth Lot (residents) are 100 strong now', 0, 3, $lot, $t + 2);
+$step($t + 10);
+$news('gang', $ids[1], 'The Fourth Lot (residents) are 100 strong now', 0, 3, $lot, $t + 5000);
+$step($t + 5010);
+$a = array_column(follow_lines(3, 40), 'text');
+$db->exec("DELETE FROM `events` WHERE `evUSER` <> 2 AND `evTEXT` LIKE 'Word of those%'");
+check(count($a) === 2, 'an election and a copy of history are told once each', $a);
 
 // ---- the paper: players first
 $clean();

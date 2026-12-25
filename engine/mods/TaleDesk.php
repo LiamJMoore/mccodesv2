@@ -174,7 +174,7 @@ function tdesk_counts(int $now): array
     foreach ($db->all("SELECT `field`, IF(`kind` IN ('broke', 'bankrupt', 'closed'), 'closed', `kind`) AS `kind`, COUNT(DISTINCT `gang`, `firm`, IF(`gang` = 0 AND `firm` = 0, `city`, 0), IF(`gang` = 0 AND `firm` = 0, `who`, 0), `at` DIV 3600) AS `n` FROM `v4_power_log` WHERE `field` IN ('hall', 'gang', 'firm') AND `at` > ? AND `weight` >= 2 GROUP BY 1, 2", [$now - 7 * 86400]) as $r) {
         if ($r['field'] === 'hall') {
             $n['hall'] += in_array($r['kind'], ['law', 'laws'], true) ? (int)$r['n'] : 0;
-        } elseif (in_array($r['kind'], $r['field'] === 'gang' ? ['coup', 'founded', 'folded'] : ['opened', 'founded', 'broke', 'bankrupt', 'closed', 'takeover'], true)) {
+        } elseif (in_array($r['kind'], $r['field'] === 'gang' ? ['coup', 'founded', 'split', 'merged', 'folded', 'fell', 'broken'] : ['opened', 'founded', 'broke', 'bankrupt', 'closed', 'takeover', 'bought'], true)) {
             $power[$r['field']] += (int)$r['n'];
         }
     }
