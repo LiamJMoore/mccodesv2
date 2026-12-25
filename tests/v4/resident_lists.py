@@ -94,6 +94,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check(len(near) == 6 and all(int(r[0]) <= 7 and r[1:] == ["1", "0", "1"] for r in rows) and first not in near, "targets has six in reach, none over their head, and nobody whose whereabouts are not told", rows)
     check("the kit" in p.get(f"/attack.php?ID={near[0]}")[2] or "do' value='start'" in p.get(f"/attack.php?ID={near[0]}")[2], "and one press is a fight")
     sql("UPDATE users SET energy = maxenergy WHERE userid = 2")
+    p.form(f"/attack.php?ID={near[0]}", {"do": "start"}, f"/attack.php?ID={near[0]}")
     fight = one("SELECT MAX(id) FROM v4_fights WHERE attacker = 2")
     sql("UPDATE userstats SET strength = 900000, agility = 900000, guard = 900000 WHERE userid = 2")
     for _ in range(40):

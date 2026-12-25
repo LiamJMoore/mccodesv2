@@ -68,7 +68,7 @@ function fight_log_html(array $f, string $attacker, string $defender): string
 function fight_rounds(array $f, string $defender, string $attacker = 'you', bool $first = false): string
 {
     $rounds = [];
-    $told = fight_told($f, $attacker, $defender);
+    $told = fight_told($f, resident_plain($attacker), resident_plain($defender));             // the ring above has the mark, and here it would be in every line
     foreach ($f['log'] as $i => $b) {
         $rounds[$b['turn']][] = "<p class='rl-{$b['side']}" . ($b['result'] === 'crit' ? ' crit' : '') . "'>" . (isset($b['feint']) ? '<em>A feint.</em> ' : '') . "{$told[$i]}</p>";
     }
