@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 /**
  * LMCodes: tens of thousands of fights against somebody with standing orders (engine/mods/FightOrders.php), against the Battle
  * Tent's habits and in its return matches (engine/mods/Tent.php). No database: the rules are the game's own, fight_round().

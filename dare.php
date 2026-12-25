@@ -21,7 +21,7 @@ if (!isset($_COOKIE[session_name()]) && session_status() === PHP_SESSION_ACTIVE)
 if (schema_behind()) {
     schema_upgrade();
 }
-$address = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+$address = mcc_address();
 $js = isset($_POST['js']);
 $do = in_choice('do', ['', 'move', 'again', 'leave'], '', $_POST);
 $status = 200;

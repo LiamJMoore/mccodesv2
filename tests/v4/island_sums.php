@@ -6,6 +6,9 @@
  * its shelf, lots come in on the published times. Run by tests/v4/island.py.
  */
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 $root = dirname(__DIR__, 2);
 foreach (['Art', 'Bonus', 'mods/Travel', 'mods/Trade', 'mods/Island'] as $f) {
     require_once "{$root}/engine/{$f}.php";

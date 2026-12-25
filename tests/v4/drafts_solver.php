@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 /**
  * Finds the shortest way through a job on paper without being seen once, or null. It walks every night there could be, a turn
  * at a time, through the game's own referee, so what it finds is something a player could do. No coin: that is kept for players.

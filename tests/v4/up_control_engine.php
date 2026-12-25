@@ -1,6 +1,9 @@
 <?php
 /** The control room without a browser or a database: the physics, black start, faults and switching, from seeds that never change. With `make <what> <rank> <seed>` it prints a shift for up_control.py. */
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 $root = dirname(__DIR__, 2);
 foreach ([...glob("{$root}/engine/mods/Control*.php"), "{$root}/engine/mods/Payday.php", "{$root}/engine/mods/Phone.php"] as $f) {
     require_once $f;

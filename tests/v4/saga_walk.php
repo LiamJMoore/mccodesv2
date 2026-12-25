@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 /**
  * LMCodes: read The Fourth Column many times over with nobody at the desk, and say what is wrong with it. No database rows are touched.
  *

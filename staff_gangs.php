@@ -212,7 +212,7 @@ function gang_value(string $kind, string $typed, int $gang): string|int|null
     global $db;
     $n = ctype_digit($typed) && strlen($typed) < 11 && (int)$typed <= MCC_INT_MAX ? (int)$typed : null;
     return match ($kind) {
-        'name' => strlen($typed) <= 60 && preg_match("/^[a-z0-9_]+([\\s]{1}[a-z0-9_]|[a-z0-9_])+$/i", $typed) ? $typed : null,
+        'name' => strlen($typed) <= 60 && preg_match(MCC_NAME_RULE, $typed) ? $typed : null,
         'short' => strlen($typed) <= 5 && ($text = trim(strip_tags($typed))) !== '' ? $text : null,
         'long' => strlen($typed) <= 20000 && ($text = trim(strip_tags($typed))) !== '' ? $text : null,
         'int' => $n,

@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 // for tests/v4/drafts.py: what a design is worth on paper and a way through it, as JSON. With no argument, all the city's own; or a plan as JSON and "solve" to print the moves.
 foreach (['DraftsNight', 'Drafts'] as $f) {
     require dirname(__DIR__, 2) . "/engine/mods/{$f}.php";

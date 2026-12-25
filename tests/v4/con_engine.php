@@ -4,6 +4,9 @@
  * is left with a {hole} in it, a lie told is a lie remembered, and the week goes round.
  */
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 $MCC_BOOT = 'public';
 $_SERVER['SCRIPT_NAME'] = '/con_engine.php';
 require dirname(__DIR__, 2) . '/engine/boot.php';

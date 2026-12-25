@@ -126,7 +126,7 @@ function pass_change(): void
             } else {
                 session_regenerate_id(true);
                 $_SESSION['door_no'] = $no;
-                $said = staff_done('Password changed. Use the new one next time you log in. Anywhere else you were logged in, you have been logged out.');
+                $said = staff_done('Password changed. Use the new one next time you log in. Anywhere else you were logged in, you have been logged out. Any API keys have stopped working, and notifications are off until you turn them on again under This phone.');
                 $tag = $code === '' ? '' : door_tag($code, 'Your new recovery code') . "<p class='dr-keep'><b>Write it on paper now.</b> The code you had went with the old password, and this one is shown only here.</p>";
             }
         }
@@ -211,7 +211,7 @@ function name_change(): void
     if (staff_sent('prefs_namechange', $said)) {
         if (strlen($name) < 3 || strlen($name) > 32) {
             $said = staff_error('Usernames are 3 to 32 characters.');
-        } elseif (!preg_match("/^[a-z0-9_]+([\\s]{1}[a-z0-9_]|[a-z0-9_])+$/i", $name)) {
+        } elseif (!preg_match(MCC_NAME_RULE, $name)) {
             $said = staff_error('Your username can only have numbers, letters, underscores and single spaces.');
         } elseif (staff_member((int)$userid) === null && ($why = staff_name_taken($name)) !== '') {
             $said = staff_error($why);
@@ -246,10 +246,11 @@ function staff_plain_name(string $name): string
 function picture_problem(string $url): ?string
 {
     $url = html_entity_decode(safe_url($url), ENT_QUOTES, 'ISO-8859-1');
-    if (strlen($url) > 255 || !str_starts_with($url, 'https://') || (parse_url($url, PHP_URL_PORT) ?? 443) !== 443) {
+    $host = (string)parse_url($url, PHP_URL_HOST);
+    // a host with a dot at its end is another name to curl than the one looked up here, so it would look again by itself
+    if (strlen($url) > 255 || !str_starts_with($url, 'https://') || (parse_url($url, PHP_URL_PORT) ?? 443) !== 443 || trim($host, '.') !== $host) {
         return 'Invalid image: give an address that starts with https://, up to 255 characters.';
     }
-    $host = trim((string)parse_url($url, PHP_URL_HOST), '.');
     $ips  = filter_var($host, FILTER_VALIDATE_IP) !== false ? [$host] : (gethostbynamel($host) ?: []);
     if (!$ips || !function_exists('curl_init')) {
         return 'That picture could not be fetched.';

@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 /**
  * LMCodes: hunts by the thousand, for tests/v4/hunter.py to work out by its own reckoning. No database.
  *     php tests/v4/hunter_cases.php cases 300     that many of every kind for every number of cities, one a line, as JSON

@@ -3,6 +3,9 @@
 //   php up_ballot_engine.php ROOT                       the checks
 //   php up_ballot_engine.php ROOT favour CITY DEED DAY  one deed by player 2, for the test that sends several at once
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 chdir($argv[1]);
 $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
 $MCC_BOOT = 'public';

@@ -9,7 +9,7 @@ It grew out of [MCCodes v2](https://github.com/davemacaulay/mccodesv2) by Daboms
 You need web hosting at the top of a domain or subdomain, with PHP 8.1 or later, an empty MySQL or MariaDB database, and `https`. The installer checks the rest and says in plain words what is missing.
 
 1. **Make the database.** In your host's control panel, create an empty database and a user who may do everything in it. Write down the name, the user and the password.
-2. **Upload the files**, all of them, to the folder your domain points at (often `public_html`).
+2. **Upload the files**, all of them, to the folder your domain points at (often `public_html`). Some folders hold a file named `.htaccess`, which keeps visitors out of them. Your upload program may hide it: turn on "show hidden files". The folders `tests`, `tools` and `docs` can stay at home.
 3. **Open `https://your.game/installer.php`** and answer its questions: the database, the name of the game, and your own login. Choose a ready-made city if you want players to find items, shops, jobs and places on the first day.
 4. **Choose who runs the timed jobs.** The easy choice runs them when somebody opens a page. The steadier one is the server's own timer: the installer gives you four lines to paste into your host's Cron Jobs page. Never both.
 5. **Delete `installer.php`, `installer_head.php` and `installer_foot.php`** when it has finished.

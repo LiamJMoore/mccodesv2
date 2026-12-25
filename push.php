@@ -48,6 +48,10 @@ switch (in_choice('do', ['on', 'off', 'test'], '', $_POST)) {
             // the phone knows where its owner lives; the quiet hours go by that
             $db->exec('UPDATE `v4_push` SET `zone` = ? WHERE `userid` = ?', [push_zone(in_str('zone', 48, 'UTC', $_POST)), $userid]);
         }
+        if (!door_still_in()) {              // the password was changed while this was being kept
+            $db->exec('DELETE FROM `v4_push_devices` WHERE `mark` = ? AND `userid` = ?', [$mark, $userid]);
+            push_say(401, ['ok' => false, 'why' => 'Log in first.']);
+        }
         push_say($why === null ? 200 : 422, ['ok' => $why === null, 'why' => $why]);
     case 'off':
         $db->exec('DELETE FROM `v4_push_devices` WHERE `mark` = ? AND `userid` = ?', [$mark, $userid]);
