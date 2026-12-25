@@ -381,7 +381,7 @@ function lodger_call(array $l, int $now, callable $dice): int
         $free = "`r`.`state` = 1 AND NOT EXISTS (SELECT 1 FROM `v4_lodgings` AS `o` WHERE `o`.`resident` = `r`.`userid`) AND COALESCE((SELECT `standing` FROM `v4_resident_bonds` WHERE `resident` = `r`.`userid` AND `userid` = ?), 0) >= -2";
         $most = (int)$db->value('SELECT MAX(`userid`) FROM `v4_residents` WHERE `state` = 1', [], 0);
         $from = (int)($most * $dice(1, 100) / 100);                         // start somewhere in the list, and go round
-        $ids = array_map('intval', array_column($db->all("SELECT `r`.`userid` FROM `v4_residents` AS `r` WHERE {$free} ORDER BY `r`.`userid` < ?, `r`.`userid` LIMIT 6", [$owner, $from]), 'userid'));
+        $ids = array_map('intval', array_column($db->all("(SELECT `r`.`userid`, 0 AS `round` FROM `v4_residents` AS `r` WHERE {$free} AND `r`.`userid` >= ? ORDER BY `r`.`userid` LIMIT 6) UNION ALL (SELECT `r`.`userid`, 1 FROM `v4_residents` AS `r` WHERE {$free} AND `r`.`userid` < ? ORDER BY `r`.`userid` LIMIT 6) ORDER BY `round`, `userid` LIMIT 6", [$owner, $from, $owner, $from]), 'userid'));
         $back = $l['last'] > 0 && $db->value("SELECT 1 FROM `v4_residents` AS `r` WHERE `r`.`userid` = ? AND {$free}", [(int)$l['last'], $owner]) !== null ? (int)$l['last'] : 0;
         $ids = array_values(array_diff($ids, [$back]));
         $kinds = array_keys($offers);

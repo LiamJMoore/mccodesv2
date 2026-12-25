@@ -5,7 +5,7 @@ declare(strict_types=1);
  * LMCodes: clout, and what residents do with it. Ten thousand people do not all want the same thing. A few of them want to run it.
  *
  * DRIVE is how much one of them wants power, 1 to 100. It is worked out from their number and never changes, so it costs nothing to ask:
- * about one in twelve is above 90 and goes after a gang, a company or an office; most would rather be left alone.
+ * about one in ten is above 90 and goes after a gang, a company or an office; most would rather be left alone.
  *
  * CLOUT is how much they have. It comes from what they do (sway_give) and wears off by a tenth a week, so nobody stays on top by standing still.
  * It is a score among residents. It is never money, pays nobody, and no player has any or can take any.
@@ -49,7 +49,7 @@ function power_note(string $field, string $kind, string $line, array $more = [])
         + array_map('intval', array_intersect_key($more, array_flip(['weight', 'city', 'who', 'other', 'gang', 'firm', 'amount']))));
 }
 
-resident_house_step('sway', 86400, function (array &$m): void {
+resident_house_step('sway', 21600, function (array &$m): void {
     global $db;
     if (($m['sway_week'] ?? '') !== turf_week()) {
         $m['sway_week'] = turf_week();
