@@ -147,7 +147,7 @@ foreach ($menu['kinds'] as $kind => $k) {
             }
         }
         $chosen = $f === 'b' && $kind === 'war' ? array_keys($of)[1] : null;
-        $fields .= staff_select($kind === 'robbery' && $f === 'b' ? 'Whose till' : ($kind === 'war' && $f === 'b' ? 'Against' : ($kind === 'trade' && $f === 'strength' ? 'Which' : $words[$f])), $f, $of, $chosen);
+        $fields .= staff_select($kind === 'robbery' && $f === 'b' ? 'Whose till' : ($kind === 'war' && $f === 'b' ? 'Against' : ($kind === 'trade' && $f === 'strength' ? 'Which' : ($kind === 'vote' ? 'When the votes are counted' : $words[$f]))), $f, $of, $chosen);
     }
     echo "<li class='st-k-{$kind}" . ($why !== null ? ' off' : '') . "'><span class='st-ic'>" . ui_icon(MCC_STRING_ICONS[$kind], 26) . '</span><h5>' . e($k['name']) . '</h5><p>' . e($k['line']) . '</p>'
         . ($why !== null ? "<p class='st-why-not'>" . ui_icon('clock', 16) . ' ' . e($why) . '</p>' : staff_form('staff_strings.php', 'staff_strings', $fields, $k['heavy'] ? 'See what it would come to' : 'Pull it', ['do' => 'pull', 'kind' => $kind], '', $token)) . '</li>';

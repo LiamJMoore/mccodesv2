@@ -5,7 +5,7 @@ declare(strict_types=1);
  * LMCodes: how The Strings look (staff_strings.php). StringsView.php says what there is to show, in plain text and numbers, and every word of it is made safe here.
  * The water, the gates, who was up and who is now, and the money. No queries, no script, and nothing drawn that is not in the figures.
  */
-const MCC_STRING_ICONS = ['flood' => 'rain', 'sick' => 'heat', 'war' => 'swords', 'gang' => 'users', 'hall' => 'hall', 'scandal' => 'news', 'trade' => 'chart', 'robbery' => 'mask', 'crack' => 'shield'];
+const MCC_STRING_ICONS = ['vote' => 'hall', 'flood' => 'rain', 'sick' => 'heat', 'war' => 'swords', 'gang' => 'users', 'hall' => 'hall', 'scandal' => 'news', 'trade' => 'chart', 'robbery' => 'mask', 'crack' => 'shield'];
 const MCC_STRING_FIRST = 20;               // sentences about what moved before the rest is folded away
 const MCC_STRING_FIELDS = ['hall' => 'hall', 'gang' => 'users', 'firm' => 'briefcase', 'city' => 'map', 'who' => 'user', 'money' => 'bank'];
 

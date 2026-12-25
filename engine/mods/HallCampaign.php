@@ -265,10 +265,10 @@ function hall_race(int $city, int $userid = 0, ?int $now = null): array
 {
     global $db;
     $now ??= time();
-    $week = hall_next_week($now);
+    $week = hall_ahead($city, $now);
     $mine = [];
     $favour = hall_favours($week, $city, $userid, date('Y-m-d', $now), $mine)[$city] ?? [];
-    return hall_count($city, $week, hall_ballot($city, $week), hall_folk_votes($week, $city)[$city] ?? [], $favour, 7 - turf_week_left($now) / 86400, hall_polls($week, $city)[$city] ?? []) + ['mine' => $mine];
+    return hall_count($city, $week, hall_ballot($city, $week), hall_folk_votes($week, $city)[$city] ?? [], $favour, hall_gone($city, $now), hall_polls($week, $city)[$city] ?? []) + ['mine' => $mine];
 }
 
 /** A vote for one of the city's own. Null when counted, or why not. The same one vote a week, by the same key. */
@@ -276,8 +276,8 @@ function hall_vote_folk(int $userid, string $who, ?int $now = null): ?string
 {
     global $db;
     $now ??= time();
-    $week = hall_next_week($now);
     $p = hall_folk($who);
+    $week = hall_ahead($p['city'] ?? 0, $now);
     if ($p === null || !hall_is_new($week) || !isset(hall_race($p['city'], 0, $now)['posters'][$who])) {
         return $p !== null && hall_is_new($week) && isset(hall_ticket($p['city'], $week)[$who]) ? $p['name'] . ' has stepped back. Pick somebody who is standing.' : 'That name is not on the ballot in the city you are in.';
     }
@@ -296,7 +296,7 @@ function hall_vote_folk(int $userid, string $who, ?int $now = null): ?string
 function hall_favour(int $userid, int $city, string $deed, ?int $now = null): void
 {
     $now ??= time();
-    $week = hall_next_week($now);
+    $week = hall_ahead($city, $now);
     if (!hall_is_new($week)) {
         return;
     }
@@ -367,7 +367,7 @@ function hall_crowds_html(array $race, int $userid, bool $here, bool $open): str
     }
     $me = 'u' . $userid;
     $standing = isset($race['posters'][$me]);
-    $o = "<div class='crowds'><h5>Who the city is leaning to</h5><p>Each crowd counts {$size}, a player&rsquo;s vote " . MCC_HALL_VOTE . '. ' . ($standing ? 'Do more for a crowd than anybody else since Monday, and it is yours.' : ($open ? 'What you do here counts from Monday, even if you only stand on Friday.' : 'They make up their minds at midnight.')) . '</p><ul>';
+    $o = "<div class='crowds'><h5>Who the city is leaning to</h5><p>Each crowd counts {$size}, a player&rsquo;s vote " . MCC_HALL_VOTE . '. ' . ($standing ? 'Do more for a crowd than anybody else since the election began, and it is yours.' : ($open ? 'What you do here counts from Monday, even if you only stand on Friday.' : 'They make up their minds at midnight.')) . '</p><ul>';
     foreach ($race['crowds'] as $key => $c) {
         $w = hall_words()['crowds'][$key];
         $p = $race['posters'][$c['to']] ?? null;
