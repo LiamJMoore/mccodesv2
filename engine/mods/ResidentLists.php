@@ -51,7 +51,7 @@ function resident_near_levels(int $level): array
  */
 function resident_nearest(int $level, int $enough, callable $ask): array
 {
-    foreach ([2, 9] as $w) {
+    foreach ([4, 15] as $w) {
         $got = $ask($level - $w, $level + $w);
         if (count($got) >= $enough) {
             return $got;
