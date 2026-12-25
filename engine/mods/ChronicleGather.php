@@ -125,7 +125,7 @@ function chronicle_gather(?int $now = null): void
     });
 
     chronicle_source('hall', $now, function (int $since) use ($db, $votes): ?int {
-        $list = $db->all('SELECT * FROM `v4_hall_terms` WHERE `userid` > 0 AND `week` >= ? ORDER BY `week`, `city` LIMIT ' . MCC_HISTORY_READ, [turf_week($since)]);
+        $list = $db->all('SELECT * FROM `v4_hall_terms` WHERE `userid` > 0 AND `userid` NOT IN (SELECT `userid` FROM `v4_residents`) AND `week` >= ? ORDER BY `week`, `city` LIMIT ' . MCC_HISTORY_READ, [turf_week($since)]);
         foreach ($list as &$t) {
             $t['at'] = (int)strtotime((string)$t['week']);         // 2026-W52 is its Monday
             $terms = (int)$db->value('SELECT COUNT(*) FROM `v4_hall_terms` WHERE `city` = ? AND `userid` = ? AND `week` <= ?', [$t['city'], $t['userid'], $t['week']]);

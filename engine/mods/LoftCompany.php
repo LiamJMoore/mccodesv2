@@ -249,7 +249,7 @@ function loft_calls_settle(array $home): void
     $userid = $home['userid'];
     $known = souls_known($userid);
     $souls = array_filter(souls_people(), fn (array $p): bool => (int)$p['city'] === $home['city'] && $p['state'] === '' && ($known[$p['id']]['grudge'] ?? 0) < MCC_SOULS_COLD);
-    $locals = $db->all('SELECT `u`.`userid`, `u`.`username` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `u`.`location` = ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0 ORDER BY `r`.`did_at` DESC LIMIT 20', [$home['city']]);
+    $locals = $db->all('SELECT STRAIGHT_JOIN `u`.`userid`, `u`.`username` FROM `v4_residents` AS `r` FORCE INDEX (`lately`) INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `u`.`location` = ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0 ORDER BY `r`.`did_at` DESC LIMIT 20', [$home['city']]);
     $thanks = [];
     loft_do($userid, function (array $h, array $things) use ($db, $userid, $now, $souls, $locals, &$thanks): ?string {
         $thanks = [];

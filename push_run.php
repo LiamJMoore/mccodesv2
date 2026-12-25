@@ -22,7 +22,7 @@ if (!is_string($_GET['code'] ?? null) || (string)$_CONFIG['code'] === '' || !has
     http_response_code(403);
     exit("Access denied\n");
 }
-if ((int)($set['engine_schema'] ?? 0) < schema_latest()) {
+if (schema_behind()) {
     schema_upgrade();
 }
 echo push_round(), " told\n";

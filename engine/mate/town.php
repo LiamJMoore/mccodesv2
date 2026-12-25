@@ -394,6 +394,14 @@ function mate_a_don(array $x): array
     return ['say' => '<b>' . e($h['runs']) . '</b> runs ' . e($h['name']) . '.' . ($h['tax'] > 0 ? ' The tax is ' . mate_n($h['tax']) . '%.' : ' There is no tax to speak of.') . ' You can vote. I cannot. I have written to them about it.', 'go' => [['cityhall.php', 'City Hall']], 'then' => ['city', 'travel', 'paper'], 'keep' => $h['don'] > 0 ? ['who' => $h['don']] : []];
 }
 
+function mate_a_order(array $x): array
+{
+    $c = power_counted();
+    $say = array_filter([$c['head'] !== '' ? '<b>' . e($c['head']) . '</b> leads the government.' : 'Nobody leads a government. It is every city for itself.', $c['top_gang'] !== '' ? '<b>' . e(resident_plain($c['top_gang'])) . '</b> is the biggest gang the residents have.' : '',
+        $c['top_firm'] !== '' ? '<b>' . e(resident_plain($c['top_firm'])) . '</b> is their biggest company.' : '', $c['rich'] ? '<b>' . e((string)$c['rich'][0][1]) . '</b> has the most money of them.' : '']);
+    return ['say' => implode(' ', $say) . ' They all started with nothing. I find that either encouraging or a warning.', 'go' => [['power.php', 'The Pecking Order'], ['cityhall.php', 'City Hall']], 'then' => ['don', 'gang', 'npc']];
+}
+
 function mate_a_online(array $x): array
 {
     global $db;

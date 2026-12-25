@@ -117,7 +117,8 @@ for ($n = 0; $n < $rounds; $n++) {
     $db->exec('UPDATE `v3_travel` SET `arrives` = `arrives` - 2700');
     $db->exec('UPDATE `v3_auctions` SET `ends` = `ends` - 2700 WHERE `status` = \'open\'');
     $db->exec('UPDATE `v4_resident_bonds` SET `revenge` = GREATEST(1, `revenge` - 2700) WHERE `revenge` > 0');
-    $db->exec('UPDATE `v4_resident_gangs` SET `feud` = GREATEST(1, `feud` - 2700), `due` = GREATEST(1, `due` - 2700)');
+    $db->exec('UPDATE `v4_resident_gangs` SET `feud` = GREATEST(1, `feud` - 2700), `due` = GREATEST(1, `due` - 2700), `made` = GREATEST(1, `made` - 2700), `rent_at` = GREATEST(1, `rent_at` - 2700), `chair_at` = GREATEST(1, `chair_at` - 2700)');
+    $db->exec('UPDATE `v4_resident_club` SET `rest` = GREATEST(1, `rest` - 2700) WHERE `rest` > 0');
     $db->exec("UPDATE `v4_wars` SET `started` = `started` - 2700, `ended` = IF(`ended` > 0, `ended` - 2700, 0), `ends` = IF(`ends` > 0, `ends` - 2700, 0)");
     $db->exec('UPDATE `v4_war_hits` SET `at` = `at` - 2700');
     $db->exec('UPDATE `v4_resident_charters` SET `rest` = GREATEST(1, `rest` - 2700)');
@@ -127,7 +128,9 @@ for ($n = 0; $n < $rounds; $n++) {
     $m['seen'] = [$m['seen'][1] ?? 0, (int)$db->value('SELECT COALESCE(MAX(`imID`), 0) FROM `itemmarket`'), time()];
     $m['news'] = 0;
     $m['fell'] = max(0, ($m['fell'] ?? 0) - 2700);
+    $m['form'] = max(0, ($m['form'] ?? 0) - 2700);
     resident_marks_keep(['move' => 0] + $m);
+    unset($GLOBALS['mcc_resident_fighting']);            // who is at war is read once a request, and this is a long one
     for ($i = 0; $i < 12; $i++) {                        // their gangs' round, once a minute at best
         $m = resident_settings()['marks'];
         resident_quietly(function () use (&$m): void {

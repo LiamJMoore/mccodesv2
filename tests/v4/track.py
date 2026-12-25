@@ -127,7 +127,9 @@ def betting(p1, p2, same):
         sql(f"UPDATE v4_track_races SET off = off - {wait} WHERE slot = {first}; UPDATE v4_track_meetings SET starts = starts - {wait} WHERE slot = {first}")
         due()
         p1.get("/track.php")
-    ids = [int(x[0]) for x in sql("SELECT id FROM v4_track_races WHERE state = 'open' ORDER BY id")]
+    # the closest races first: behind a runaway favourite the fourth horse can be at more than 50/1, where $100 is over what the house will owe
+    ids = sorted((int(x[0]) for x in sql("SELECT id FROM v4_track_races WHERE state = 'open' ORDER BY id")),
+                 key=lambda r: num(f"SELECT win FROM v4_track_runners WHERE race = {r} ORDER BY win LIMIT 3, 1"))
     race = ids[0]
     url = f"track.php?t=race&r={race}"
     page = p1.get("/" + url)[2]

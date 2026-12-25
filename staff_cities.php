@@ -28,7 +28,7 @@ staff_records('staff_cities.php', in_str('action', 20, '', $_GET), [
         }
         return $db->value('SELECT `cityid` FROM `cities` WHERE `cityname` = ? AND `cityid` <> ? LIMIT 1', [$new['cityname'], $old['cityid'] ?? 0]) === null ? null : 'You cannot have two cities with the same name.';
     },
-    'impact' => fn ($r) => staff_count((int) $db->value('SELECT COUNT(*) FROM `users` WHERE `location` = ?', [$r['cityid']]), 'player') . ' and ' . staff_count((int) $db->value('SELECT COUNT(*) FROM `shops` WHERE `shopLOCATION` = ?', [$r['cityid']]), 'shop')
+    'impact' => fn ($r) => staff_count((int) $db->value('SELECT COUNT(*) FROM `users` WHERE `location` = ? AND `user_level` <> 0', [$r['cityid']]), 'player') . ' and ' . staff_count((int) $db->value('SELECT COUNT(*) FROM `shops` WHERE `shopLOCATION` = ?', [$r['cityid']]), 'shop')
         . ' are moved to ' . e(city_name(1)) . ', and so is anybody on the way there. Gangs lose the turf they hold in it.',
     'deleting' => function (array $r) use ($db): ?string {
         $city = (int) $r['cityid'];

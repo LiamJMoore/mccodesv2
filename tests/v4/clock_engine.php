@@ -51,16 +51,21 @@ resident_set('resident_target', '60');
 resident_marks_keep([]);
 check(resident_round(20000.0, 80, true) === 0 && $one('SELECT COUNT(*) FROM `v4_residents`') === 40, 'a new game: forty in the timer\'s first round', $one('SELECT COUNT(*) FROM `v4_residents`'));
 resident_marks_keep(['filled' => 1] + $marks());
-resident_set('resident_target', '90');
+resident_set('resident_target', '101');
 foreach ([1, 2, 3, 4] as $_) {                                              // the first of them has other things to do
     resident_marks_keep(['seen' => [0, 0, $now], 'prices' => $now, 'tidy' => date('Y-m-d'), 'news' => $now, 'move' => $now] + $marks());
     resident_run(20000.0, 0);
 }
-check($one('SELECT COUNT(*) FROM `v4_residents`') === 40 + 4 * MCC_RESIDENT_RUSH[1], 'then three a round while many are missing', $one('SELECT COUNT(*) FROM `v4_residents`'));
+check($one('SELECT COUNT(*) FROM `v4_residents`') === 101, 'then as many a round as it has time for while many are missing, and never one too many', $one('SELECT COUNT(*) FROM `v4_residents`'));
+resident_set('resident_target', '190');
 resident_run(0.0, 0);
-check($one('SELECT COUNT(*) FROM `v4_residents`') === 52, 'and nobody when there is no time');
+check($one('SELECT COUNT(*) FROM `v4_residents`') === 101, 'and nobody when there is no time');
 resident_set('resident_target', '52');
-$here = 52;
+resident_run(20000.0, 0);
+$here = $one('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1');
+check($here === 101 - min(49, MCC_RESIDENT_RUSH[2]), 'with many too many they go as fast as they came', $here);
+check(resident_move_in(20) === -9 && ($here = $one('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1')) === 52, 'and at a press they stop at the number there should be', $here);
+$db->exec('DELETE `r`, `u` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 0');
 
 // who does the round
 $db->exec('UPDATE `v4_residents` SET `due` = 1, `starts` = ?', [$hour]);
@@ -151,7 +156,7 @@ $r = $db->row('SELECT * FROM `v4_residents` WHERE `userid` = ?', [$ids[31]]);
 check((int)date('G', (int)$r['due']) === (int)$r['starts'] && $one('SELECT `new_events` FROM `users` WHERE `userid` = ?', [$ids[31]]) === 0, 'who then follows, once they have thought about it', $r);
 
 // the more there are, the longer between turns
-$GLOBALS['mcc_resident_crowd'] = true;
+$GLOBALS['mcc_resident_crowd'] = MCC_RESIDENT_CROWD[0] + 1;
 $long = min(array_map(fn (): int => resident_gap(), range(1, 50)));
 unset($GLOBALS['mcc_resident_crowd']);
 check($long >= 2700 && max(array_map(fn (): int => resident_gap(), range(1, 50))) <= 3600, 'a crowd takes its turns further apart');

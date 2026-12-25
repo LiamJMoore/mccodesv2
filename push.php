@@ -27,7 +27,7 @@ $userid = !empty($_SESSION['loggedin']) ? (int)($_SESSION['userid'] ?? 0) : 0;
 if ($userid <= 0 || (int)$db->value('SELECT `fedjail` FROM `users` WHERE `userid` = ?', [$userid], 1) > 0) {
     push_say(401, ['ok' => false, 'why' => 'Log in first.']);
 }
-if ((int)($set['engine_schema'] ?? 0) < schema_latest()) {
+if (schema_behind()) {
     schema_upgrade();
 }
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {

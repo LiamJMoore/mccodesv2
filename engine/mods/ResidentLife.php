@@ -23,7 +23,7 @@ const MCC_RESIDENT_JOB_PAY = 3;            // percent of an ordinary day
 const MCC_RESIDENT_JOB_HOURS = 24;
 const MCC_RESIDENT_LINES = 5400;           // seconds between one line about residents on the Wire and the next...
 const MCC_RESIDENT_LINES_BUSY = [8, 10800];      // ...or this many, when players have made so many in a day
-const MCC_RESIDENT_NEWS_KEEP = [3000, 30 * 86400];      // so many stories stay in the book, whatever they are, and news for this long: a thousand residents have two thousand fights a day
+const MCC_RESIDENT_NEWS_KEEP = [12000, 30 * 86400];     // so many stories stay in the book, whatever they are, and news for this long: ten thousand residents have some six thousand a day
 const MCC_RESIDENT_NEWS_OLD = 6 * 3600;    // older than this is no news for the Wire
 
 /**
@@ -63,7 +63,7 @@ function resident_live(int $id): void
         return;
     }
     $awake = resident_awake((int)$r['starts'], $now);
-    $db->exec('UPDATE `v4_residents` SET `due` = ? WHERE `userid` = ?', [$now + resident_gap() * ($awake ? 1 : 2), $id]);
+    $db->exec('UPDATE `v4_residents` SET `due` = ? WHERE `userid` = ?', [$now + resident_gap((int)$u['gang'] > 0 && isset(resident_gangs_fighting()[(int)$u['gang']])) * ($awake ? 1 : 2), $id]);
     if (resident_held($id)) {
         return;                                                      // walking off to the station now would cost the player the fight and the energy
     }
@@ -88,7 +88,8 @@ function resident_live(int $id): void
             return;
         }
         if (random_int(1, 12) === 1) {                               // about once a day
-            $db->exec('DELETE FROM `v3_ledger` WHERE `userid` = ? AND `at` < ? LIMIT 400', [$id, $now - 7 * 86400]);
+            $db->exec('DELETE FROM `v3_ledger` WHERE `userid` = ? AND `at` < ? LIMIT 400', [$id, $now - 3 * 86400]);
+            $db->exec('DELETE FROM `v4_gym_weeks` WHERE `userid` = ? AND `week` < ?', [$id, gym_week($now) - MCC_GYM_DIARY]);         // the page shows no more
         }
         if ((int)$u['level'] < 100 && (int)$u['exp'] >= resident_exp_need((int)$u['level'])) {
             resident_level($u);
@@ -298,8 +299,12 @@ function resident_street(array $r, array $u, array $marks): bool
             return resident_fight($id, $them, 'leave') !== '';
         }
     }
-    $them = (int)$db->value('SELECT `r`.`userid` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `u`.`location` = ? AND `u`.`userid` <> ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND `u`.`hp` > `u`.`maxhp` / 2 AND (`u`.`gang` = 0 OR `u`.`gang` <> ?)
-        ORDER BY `u`.`userid` = ? DESC, ABS(CAST(`u`.`level` AS SIGNED) - ?) LIMIT 1', [(int)$u['location'], $id, (int)$u['gang'], (int)$r['rival'], (int)$u['level']], 0);
+    // their rival, when they are in the same city; or else somebody of about their own level, and not the same one for everybody
+    $fit = 'SELECT `u`.`userid`, `u`.`level` FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` AND `r`.`state` = 1 WHERE `u`.`location` = ? AND `u`.`user_level` = 0 AND `u`.`userid` <> ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND `u`.`hp` > `u`.`maxhp` / 2 AND (`u`.`gang` = 0 OR `u`.`gang` <> ?) AND ';
+    $with = [(int)$u['location'], $id, (int)$u['gang']];
+    $level = (int)$u['level'];
+    $them = (int)$r['rival'] > 0 ? (int)$db->value($fit . '`u`.`userid` = ?', [...$with, (int)$r['rival']], 0) : 0;
+    $them = $them ?: (int)(resident_nearest($level, 1, fn (int $a, int $b): array => $db->all($fit . '`u`.`level` BETWEEN ? AND ? ORDER BY ABS(CAST(`u`.`level` AS SIGNED) - ?) DIV 2, RAND() LIMIT 1', [...$with, $a, $b, $level]))[0]['userid'] ?? 0);
     return $them > 0 && resident_fight($id, $them, ['leave', 'leave', 'hospitalise'][random_int(0, 2)]) !== '';
 }
 

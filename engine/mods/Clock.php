@@ -20,12 +20,13 @@ const MCC_ROUND_AGAIN = 10;                // ...or this many, when there were m
 const MCC_ROUND_PAGE = [150.0, 25];        // milliseconds and turns, when the page has been sent and nobody is waiting...
 const MCC_ROUND_LIVE = [80.0, 8];          // ...before the answer to an open tab, where PHP cannot send that first...
 const MCC_ROUND_RIDE = [3.0, 1];           // ...inside a page, on a host where it can do neither...
-const MCC_ROUND_TIMER = [1000.0, 80];      // ...and from the timer. It stops as soon as nobody is due, which takes a fifth of this on most minutes
+const MCC_ROUND_TIMER = [1000.0, 80];      // ...and from the timer. It stops as soon as nobody is due, which takes a fifth of this on most minutes...
+const MCC_ROUND_THRONG = [2500.0, 120];    // ...or this, when there are more than two thousand of them
 const MCC_ROUND_TIMES = 5;                 // a timer that has not been for a while gets as many minutes' worth at once, up to this many: some hosts allow one only every five minutes
 const MCC_CLOCK_SEEN = 360;                // seconds after which clock.php counts as not running: more than five minutes, or a host's five-minute timer would seem to stop now and then
 const MCC_CLOCK_CROWD = 250;               // more residents than this want the timer
 const MCC_LOGS_KEEP = 14 * 86400;          // fights between two residents are forgotten after this long. Those with a player in them are kept
-const MCC_LOGS_SLICE = 500;               // fights looked at in one go, every ten minutes: many times what residents have in them
+const MCC_LOGS_SLICE = 1000;               // fights looked at in one go, every ten minutes: many times what residents have in them
 
 /** The clocks the skyline asks on a logged-in page (mcc_scene_notes, ui_scene) that are about the city and not about whoever is looking. A new one belongs here too. */
 const MCC_SKYLINE_CLOCKS = ['works_clock', 'convoy_watch', 'syn_watch', 'track_clock', 'rail_watch', 'port_watch', 'grid_clock', 'war_watch', 'siege_clock', 'spies_clock', 'house_watch', 'racket_clock', 'bounty_clock', 'dirt_tick', 'crisis_clock', 'blackout_clock', 'hunt_tick',
@@ -98,9 +99,9 @@ function city_scene_clocks(): void
 
 /**
  * One round for the residents, by whoever moves its due time on. $timer: this is the host's timer, which need not wait
- * for the due time. $most: turns at most. Returns how many were taken.
+ * for the due time. $most: turns at most. $steps: house steps at most. Returns how many were taken.
  */
-function resident_round(float $ms, int $most, bool $timer = false): int
+function resident_round(float $ms, int $most, bool $timer = false, int $steps = 3): int
 {
     global $db;
     $now = time();
@@ -109,18 +110,25 @@ function resident_round(float $ms, int $most, bool $timer = false): int
         return 0;
     }
     $more = false;
-    $turns = resident_run($ms, $most, $more);
+    $turns = resident_run($ms, $most, $more, $steps);
     if ($more) {
         resident_set('engine_resident_due', (string)(time() + MCC_ROUND_AGAIN));
     }
     return $turns;
 }
 
-/** Milliseconds and turns for the timer, when it last ran at $last. */
-function resident_timer(int $last, int $now): array
+/** Milliseconds and turns for the timer, when it last ran at $last and there are $here of them. */
+function resident_timer(int $last, int $now, int $here = 0): array
 {
-    $times = max(1, min(MCC_ROUND_TIMES, (int)round(($now - $last) / 60)));
-    return [MCC_ROUND_TIMER[0] * $times, MCC_ROUND_TIMER[1] * $times];
+    $most = $here > 2000 ? MCC_ROUND_THRONG : MCC_ROUND_TIMER;
+    $times = resident_times($last, $now);
+    return [$most[0] * $times, $most[1] * $times];
+}
+
+/** How many minutes the timer has to make up for. */
+function resident_times(int $last, int $now): int
+{
+    return max(1, min(MCC_ROUND_TIMES, (int)round(($now - $last) / 60)));
 }
 
 /** A round without the claim, for tests and tools. */
@@ -135,7 +143,7 @@ function resident_tick(?float $ms = null): int
  * of its own. The time is looked at before every piece of work: on MySQL, where a held row costs a whole second, the
  * first one ends the round. $more: whether anybody is still waiting.
  */
-function resident_run(float $ms, int $most, ?bool &$more = null): int
+function resident_run(float $ms, int $most, ?bool &$more = null, int $steps = 3): int
 {
     global $db;
     $began = hrtime(true);
@@ -146,7 +154,8 @@ function resident_run(float $ms, int $most, ?bool &$more = null): int
         return 0;
     }
     $s = resident_settings();                                           // again, now that nobody else writes the marks: a round that has only just ended would be forgotten
-    $GLOBALS['mcc_resident_crowd'] = $s['target'] > MCC_RESIDENT_CROWD[0];
+    $GLOBALS['mcc_resident_crowd'] = $s['target'] > MCC_RESIDENT_CROWD[0] ? max(MCC_RESIDENT_CROWD[0] + 1, (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1')) : 0;
+    $GLOBALS['mcc_resident_ganged'] = (int)($s['marks']['ganged'] ?? 0);
     // whoever's page this follows has no part in it
     $page = [];
     foreach (['ir', 'userid', 'mcc_ledger_page', 'mcc_loan_share'] as $k) {
@@ -159,9 +168,9 @@ function resident_run(float $ms, int $most, ?bool &$more = null): int
     try {
         resident_quietly(resident_bedtime(...));
         if ($left() > 0) {
-            resident_quietly(fn () => resident_housekeeping($s, fn (): float => $left(0.5)));      // half the time at most goes on people arriving
+            resident_quietly(fn () => resident_housekeeping($s, fn (): float => $left(0.3)));      // a third of the time at most goes on people arriving: the rest have business too
         }
-        for ($n = 0; $n < 3 && $left(0.5) > 0 && resident_steps() !== ''; $n++);                // their gangs, companies and the rest: three at most, and only in the first half of the time
+        for ($n = 0; $n < $steps && $left(0.5) > 0 && resident_steps() !== ''; $n++);                // their gangs, companies and the rest: three at most for each minute, and only in the first half of the time
         $due = array_column($db->all('SELECT `userid` FROM `v4_residents` WHERE `state` = 1 AND `due` <= ? ORDER BY `due` LIMIT ' . ($most + 1), [time()]), 'userid');
         $more = count($due) > $most;
         foreach (array_slice($due, 0, $most) as $id) {
@@ -210,10 +219,14 @@ function resident_up_at(int $starts, int $now): int
     return $now - (int)date('i', $now) * 60 - (int)date('s', $now) + ($starts + 24 - (int)date('G', $now)) % 24 * 3600 + random_int(0, 2699);
 }
 
-/** How long until a resident's next turn. The more of them there are, the longer. */
-function resident_gap(): int
+/** How long until a resident's next turn. The more of them there are, the longer; for one whose gang is at war with another of theirs ($war) no longer than in a crowd, or nobody would ever meet, unless more than a throng of them are in gangs. */
+function resident_gap(bool $war = false): int
 {
-    return random_int(...(($GLOBALS['mcc_resident_crowd'] ?? false) ? MCC_RESIDENT_CROWD[1] : MCC_RESIDENT_TURN));
+    $here = (int)($GLOBALS['mcc_resident_crowd'] ?? 0);
+    if ($here <= MCC_RESIDENT_CROWD[0]) {
+        return random_int(...MCC_RESIDENT_TURN);
+    }
+    return (int)(random_int(...MCC_RESIDENT_CROWD[1]) * max(1, ($war ? (int)($GLOBALS['mcc_resident_ganged'] ?? 0) : $here) / MCC_RESIDENT_THRONG));
 }
 
 /**

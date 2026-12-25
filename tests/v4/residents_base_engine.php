@@ -117,9 +117,9 @@ $db->exec('DELETE FROM `v4_resident_news`');
 foreach ([[50, 1, 0], [51, 2, 0], [52, 2, 40]] as [$n, $big, $days]) {
     $db->insert('v4_resident_news', ['id' => $n, 'at' => time() - $days * 86400, 'kind' => 'fight', 'a' => $ids[0], 'big' => $big, 'text' => 'old']);
 }
-$db->insert('v4_resident_news', ['id' => 9999, 'at' => time(), 'kind' => 'fight', 'a' => $ids[0], 'text' => 'new']);
+$db->insert('v4_resident_news', ['id' => 19999, 'at' => time(), 'kind' => 'fight', 'a' => $ids[0], 'text' => 'new']);
 resident_news('fight', $ids[0], 'the one that turns the page');
-check(array_map('intval', array_column($db->all('SELECT `id` FROM `v4_resident_news` ORDER BY `id`'), 'id')) === [51, 9999, 10000], 'old scuffles go out of the book, and news stays a month');
+check(array_map('intval', array_column($db->all('SELECT `id` FROM `v4_resident_news` ORDER BY `id`'), 'id')) === [51, 19999, 20000], 'old scuffles go out of the book, and news stays a month');
 $db->exec('DELETE FROM `v4_resident_news`');
 $db->exec('UPDATE `users` SET `exp` = 9999999, `level` = 19 WHERE `userid` = ?', [$ids[0]]);
 resident_level($user($ids[0]));
@@ -298,6 +298,25 @@ for ($i = 0; $i < 6; $i++) {
     $got[] = $beat()['respect'];
 }
 check($got === [3, 3, 3, 0, 0, 0] && $respect() === [$was[0] + 9, $was[1] - 9], 'the same win over and over moves no more respect than it scores', [$got, $was, $respect()]);
+// nor can a player who sits with them give it away, beaten or beating
+$was = $respect();
+[$kept, $sat] = [$user(2), (int)$user(2)['gang']];
+$db->exec('UPDATE `users` SET `gang` = ?, `hp` = `maxhp`, `hospital` = 0 WHERE `userid` = 2', [$gang]);
+$got = fight_win($user(3), 2, 'hospitalise')['respect'];
+$db->exec('UPDATE `users` SET `hp` = `maxhp`, `hospital` = 0, `energy` = `maxenergy`, `level` = 30 WHERE `userid` IN (2, 3)');
+$lose = function (int $who) use ($db, $user): int {
+    $f = ['id' => 0, 'attacker' => $who, 'defender' => 3, 'city' => 1, 'kit' => [], 'turn' => 3, 'log' => [], 'ahp' => 0, 'dhp' => 50, 'state' => 'on'];
+    return (int)$db->transaction(fn (): array => fight_lose($f, $user($who), $user(3)))['respect'];
+};
+$lost = $lose(2);
+check($got === 0 && $lost === 0 && $respect() === $was, 'a player who sits with them cannot give their respect away', [$got, $lost, $was, $respect()]);
+$db->exec('UPDATE `users` SET `hp` = ?, `hospital` = ?, `level` = ?, `gang` = ? WHERE `userid` = 2', [$kept['hp'], $kept['hospital'], $kept['level'], $sat]);
+$other = $one('SELECT `userid` FROM `users` WHERE `gang` = ? AND `user_level` = 0 AND `userid` <> ? ORDER BY `userid` DESC LIMIT 1', [$gang, $victim]);
+$many = [];
+for ($i = 0; $i < 6; $i++) {
+    $many[] = $lose($other);
+}
+check($many === [-1, -1, -1, 0, 0, 0], 'and one of theirs who loses over and over costs them no more than it scores', $many);
 $db->exec('UPDATE `gangs` SET `gangRESPECT` = 0 WHERE `gangID` = ?', [$gang]);
 check($beat() !== null && $one('SELECT COUNT(*) FROM `gangs` WHERE `gangID` = ?', [$gang]) === 1, 'nor does it break a gang');
 

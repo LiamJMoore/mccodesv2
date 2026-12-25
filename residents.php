@@ -27,7 +27,7 @@ $token = request_csrf_code('residents');
 $cities = array_column($db->all('SELECT `c`.`cityid`, `c`.`cityname`, COUNT(*) AS `n` FROM `v4_residents` AS `r` INNER JOIN `cities` AS `c` ON `c`.`cityid` = `r`.`home` WHERE `r`.`state` = 1 GROUP BY `c`.`cityid`, `c`.`cityname` ORDER BY `c`.`cityminlevel`, `c`.`cityid`'), null, 'cityid');
 $city = in_int('city', (int)$ir['location'], $_GET);
 $city = isset($cities[$city]) ? $city : (int)(array_key_first($cities) ?? 0);
-echo "<h3>Residents</h3><p class='lede'>These people are played by the computer, and they are marked wherever you meet them. They work, trade, fight and hold grudges by the rules you do. When enough players arrive, they make room.</p>{$said}";
+echo "<h3>Residents</h3><p class='lede'>These people are played by the computer, and they are marked wherever you meet them. They work, trade, fight and hold grudges by the rules you do. When enough players arrive, they make room.</p>" . power_teaser() . $said;
 $job = resident_job($userid);
 // who has work: only for somebody who could say yes to it
 echo $job !== null ? resident_job_card($job, $token) : resident_work_html(resident_work($ir), $token);
@@ -50,9 +50,12 @@ $pages = max(1, (int)ceil((int)$cities[$city]['n'] / MCC_RESIDENT_PAGE));
 $page = min($pages, max(1, in_int('p', 1, $_GET)));
 $bond = 'LEFT JOIN `v4_resident_bonds` AS `b` ON `b`.`resident` = `r`.`userid` AND `b`.`userid` = ?';
 $people = $db->all('SELECT `r`.*, `u`.`username`, `u`.`level`, `u`.`hospital`, `u`.`jail` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid`
-    ' . $bond . ' WHERE `r`.`state` = 1 AND `r`.`home` = ? ORDER BY ABS(COALESCE(`b`.`standing`, 0)) >= 3 DESC, ABS(CAST(`u`.`level` AS SIGNED) - ?), `u`.`level`, `u`.`userid` LIMIT ' . MCC_RESIDENT_PAGE . ' OFFSET ' . ($page - 1) * MCC_RESIDENT_PAGE, [$userid, $city, (int)$ir['level']]);
+    INNER JOIN (SELECT `r`.`userid`, ABS(COALESCE(`b`.`standing`, 0)) >= 3 AS `known`, ABS(CAST(`u`.`level` AS SIGNED) - ?) AS `off` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` ' . $bond . ' WHERE `r`.`state` = 1 AND `r`.`home` = ?
+        ORDER BY `known` DESC, `off`, `u`.`level`, `r`.`userid` LIMIT ' . MCC_RESIDENT_PAGE . ' OFFSET ' . ($page - 1) * MCC_RESIDENT_PAGE . ') AS `one` ON `one`.`userid` = `r`.`userid` ORDER BY `one`.`known` DESC, `one`.`off`, `u`.`level`, `u`.`userid`', [(int)$ir['level'], $userid, $city]);
 $up = $page > 1 ? [] : $db->all('SELECT `r`.*, `u`.`username`, `u`.`level`, `u`.`hospital`, `u`.`jail`, `b`.`standing`, `b`.`note` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid`
-    ' . $bond . ' WHERE `r`.`home` = ? AND ' . resident_up_sql('r', 'u') . ' ORDER BY ABS(COALESCE(`b`.`standing`, 0)) DESC, `r`.`did_at` DESC, `u`.`userid` LIMIT 12', [$userid, $city, (int)date('G')]);
+    INNER JOIN ((SELECT `r`.`userid`, ABS(`b`.`standing`) AS `feels` FROM `v4_resident_bonds` AS `b` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `b`.`resident` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `b`.`userid` = ? AND `b`.`standing` <> 0 AND `r`.`home` = ? AND ' . resident_up_sql('r', 'u') . '
+        ORDER BY `feels` DESC, `r`.`did_at` DESC, `r`.`userid` DESC LIMIT 12) UNION ALL (SELECT STRAIGHT_JOIN `r`.`userid`, 0 FROM `v4_residents` AS `r` FORCE INDEX (`lately`) INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` ' . $bond . ' WHERE `r`.`home` = ? AND ' . resident_up_sql('r', 'u') . ' AND COALESCE(`b`.`standing`, 0) = 0
+        ORDER BY `r`.`did_at` DESC, `r`.`userid` DESC LIMIT 12)) AS `one` ON `one`.`userid` = `r`.`userid` ' . $bond . ' ORDER BY `one`.`feels` DESC, `r`.`did_at` DESC, `u`.`userid` DESC LIMIT 12', [$userid, $city, (int)date('G'), $userid, $city, (int)date('G'), $userid]);
 people_prime([...array_column($people, 'userid'), ...array_column($up, 'userid')]);
 echo resident_house($people, (string)$cities[$city]['cityname']) . talk_pager($page, $pages, fn (int $n): string => "residents.php?city={$city}&p={$n}");
 if ($up) {
@@ -62,12 +65,12 @@ if ($up) {
     }
     echo '</ul>';
 }
-$gangs = $db->all('SELECT `x`.`charter`, `g`.`gangID`, `g`.`gangNAME`, `g`.`gangCAPACITY`, `c`.`cityname`, (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID`) AS `n` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `x`.`city` ORDER BY `x`.`made`');
+$gangs = $db->all('SELECT `x`.`charter`, `g`.`gangID`, `g`.`gangNAME`, `g`.`gangCAPACITY`, `c`.`cityname`, (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID`) AS `n`, (SELECT COUNT(*) FROM `v4_resident_gangs`) AS `all` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `x`.`city` ORDER BY `x`.`city` = ? DESC, `g`.`gangRESPECT` + 4 * `x`.`members` DESC, `x`.`gang` LIMIT ' . MCC_RESIDENT_GANG_LIST, [$city]);
 if ($gangs) {
     echo "<h4>Their gangs</h4><ul class='rs-gangs'>";
     foreach ($gangs as $g) {
         echo "<li><a href='gangs.php?action=view&amp;ID={$g['gangID']}'>" . gang_show($g['gangNAME']) . '</a><span>' . text_show($g['cityname'] ?? '') . ', ' . number_format((int)$g['n']) . ' of ' . number_format((int)$g['gangCAPACITY']) . '. ' . e(resident_charter($g['charter'])[3] ?? '') . '</span></li>';
     }
-    echo '</ul>';
+    echo '</ul>' . ((int)$gangs[0]['all'] > count($gangs) ? "<p><small>The ones here and the biggest elsewhere, of " . number_format((int)$gangs[0]['all']) . ". <a href='gangcentral.php'>Every gang there is</a></small></p>" : '');
 }
 $h->endpage();

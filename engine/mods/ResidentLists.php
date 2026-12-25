@@ -21,6 +21,15 @@ function resident_up_sql(string $r, string $u): string
     return "`{$r}`.`state` = 1 AND `{$u}`.`hospital` = 0 AND `{$u}`.`jail` = 0 AND " . resident_awake_sql($r);
 }
 
+/** How many residents are up at this hour ($hour: date('G')). Counted from their own table, less those who are locked up: ten thousand of them need not be looked up one by one for a number. */
+function resident_up_count(int $hour): int
+{
+    global $db;
+    $awake = '`r`.`state` = 1 AND ' . resident_awake_sql('r');
+    $in = fn (string $where): string => "(SELECT COUNT(*) FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` WHERE {$where} AND {$awake})";
+    return (int)$db->value("SELECT (SELECT COUNT(*) FROM `v4_residents` AS `r` WHERE {$awake}) - " . $in('`u`.`hospital` > 0') . ' - ' . $in('`u`.`jail` > 0 AND `u`.`hospital` <= 0'), [$hour, $hour, $hour], 0);
+}
+
 /** SQL, with a ? for the hour: resident_awake(). `starts` is unsigned, so it is never taken from anything smaller. */
 function resident_awake_sql(string $r): string
 {
@@ -33,6 +42,21 @@ function resident_near_levels(int $level): array
     $most = MCC_RESIDENT_LEVELS[array_key_last(MCC_RESIDENT_LEVELS)][1];
     $near = max(MCC_RESIDENT_ABOVE, intdiv($level, 5));
     return $level < MCC_RESIDENT_NEW ? [1, $level + MCC_RESIDENT_ABOVE] : [max(1, min($level, $most) - $near), $level + $near];
+}
+
+/**
+ * Whoever is nearest a level, without going through everybody: $ask is given the levels to look between, narrow ones first, and says who is there. As
+ * soon as there are $enough of them nobody further off can come before them. The last time it is given every level there is.
+ */
+function resident_nearest(int $level, int $enough, callable $ask): array
+{
+    foreach ([4, 15] as $w) {
+        $got = $ask($level - $w, $level + $w);
+        if (count($got) >= $enough) {
+            return $got;
+        }
+    }
+    return $ask(-1, 2147483647);
 }
 
 /** The address of the search for them, in every city. */

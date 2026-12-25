@@ -30,18 +30,19 @@ function resident_work_sql(array $me): array
 
 /**
  * Up to $most residents near this player's level who want something done: their rows, with the job under 'offer'. None for somebody who
- * has a job on or has had today's. Who they are is settled for the day, but for who is up and in the city. Six queries at most, with the offers.
+ * has a job on or has had today's. Who they are is settled for the day, but for who is up and in the city. Eight queries at most, with the offers.
  */
 function resident_work(array $me, int $most = MCC_RESIDENT_WORK_ROWS): array
 {
     global $db;
     $w = resident_work_sql($me);
     $out = [];
-    foreach ($db->all("SELECT `r`.*, `u`.`username`, `u`.`level`, `u`.`location`, COALESCE(`b`.`standing`, 0) AS `standing`, `v`.`username` AS `rival_name`, `v`.`level` AS `rival_level`
+    $ask = fn (int $from, int $to): array => $db->all("SELECT `r`.*, `u`.`username`, `u`.`level`, `u`.`location`, COALESCE(`b`.`standing`, 0) AS `standing`, `v`.`username` AS `rival_name`, `v`.`level` AS `rival_level`
         FROM {$w['from']} LEFT JOIN `v4_residents` AS `x` ON `x`.`userid` = `r`.`rival` AND `x`.`state` = 1 LEFT JOIN `users` AS `v` ON `v`.`userid` = `x`.`userid`
-        WHERE {$w['where']} AND NOT EXISTS (SELECT 1 FROM `v4_resident_jobs` AS `j` WHERE `j`.`userid` = ? AND (`j`.`day` = ? OR (`j`.`state` = 'open' AND `j`.`ends` >= ?)))
+        WHERE {$w['where']} AND `u`.`user_level` = 0 AND `u`.`level` BETWEEN ? AND ? AND NOT EXISTS (SELECT 1 FROM `v4_resident_jobs` AS `j` WHERE `j`.`userid` = ? AND (`j`.`day` = ? OR (`j`.`state` = 'open' AND `j`.`ends` >= ?)))
         ORDER BY ABS(CAST(`u`.`level` AS SIGNED) - ?), CRC32(CONCAT(`u`.`userid`, ?)), `u`.`userid` LIMIT " . MCC_RESIDENT_WORK_ASKED,
-        [...$w['with'], (int)$me['userid'], date('Y-m-d'), time(), (int)$me['level'], date('Y-m-d')]) as $r) {
+        [...$w['with'], $from, $to, (int)$me['userid'], date('Y-m-d'), time(), (int)$me['level'], date('Y-m-d')]);
+    foreach (resident_nearest((int)$me['level'], MCC_RESIDENT_WORK_ASKED, $ask) as $r) {
         $offer = count($out) < $most ? resident_offer($r, $r, $me) : null;
         if ($offer !== null) {
             $out[] = $r + ['offer' => $offer];

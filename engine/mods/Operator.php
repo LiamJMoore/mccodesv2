@@ -816,7 +816,7 @@ function operator_day(array $c, int $now): array
     // residents read some as well: a third of what is needed at the most, over the days a chapter can have
     $some = max(1, (int)floor($c['need'] / 3 / MCC_OP_MOST[$c['chapter']]));
     if (intdiv($c['need'], 3) >= $some * ($today - living_day($c['chapter_began']))) {
-        $who = array_column($db->all('SELECT `u`.`username` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 ORDER BY (`r`.`userid` * 31 + ?) % 101, `r`.`userid` LIMIT ' . min(3, $some), [$today * 17]), 'username');
+        $who = array_column($db->all('SELECT `u`.`username` FROM (SELECT `userid`, CRC32(CONCAT(`userid`, ?)) AS `lot` FROM `v4_residents` WHERE `state` = 1 ORDER BY `lot` LIMIT ' . min(3, $some) . ') AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` ORDER BY `r`.`lot`', ["|{$today}"]), 'username');
         if ($who) {
             $c['signed'] += $some;
             operator_log($c['id'], '', implode(', ', $who) . ($some > 3 ? ' and ' . ($some - 3) . ' others' : '') . ' read ' . ($some > 1 ? 'their sheets' : 'the sheet'), 0, $now);

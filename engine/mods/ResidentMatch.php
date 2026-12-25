@@ -20,16 +20,20 @@ const MCC_MATCH_LATELY = 3;                // fights a profile remembers
 function resident_match_pool(array $me): array
 {
     global $db;
+    global $set;
     [$from, $to] = resident_near_levels((int)$me['level']);
     $now = time();
+    $some = intdiv((int)($set['resident_target'] ?? 0), 2500);           // of a throng, one in so many in the other cities, another share of them each day: all of them would be thousands to weigh up for eight places
     $over = 'LN(GREATEST(1, `s`.`strength` + `s`.`agility` + `s`.`guard`) / GREATEST(1, `m`.`strength` + `m`.`agility` + `m`.`guard`))';
-    $half = fn (int $here, int $most): string => "(SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`location`, `r`.`wins`, `r`.`losses`, `c`.`cityname`, {$here} AS `here`,
-            FLOOR(GREATEST(8 * {$over}, -4 * {$over})) AS `apart`, " . resident_awake_sql('r') . ' AS `up`, CRC32(CONCAT(`u`.`userid`, ?)) AS `turn`
+    // the nearest first, and only then who of them is hiding or away: that is half a dozen questions about each
+    $half = fn (int $here, int $most): string => "(SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`location`, `one`.`wins`, `one`.`losses`, `one`.`cityname`, {$here} AS `here`, `one`.`apart`, `one`.`up`, `one`.`turn`
+        FROM (SELECT `u`.`userid`, `r`.`wins`, `r`.`losses`, `c`.`cityname`, FLOOR(GREATEST(8 * {$over}, -4 * {$over})) AS `apart`, " . resident_awake_sql('r') . ' AS `up`, CRC32(CONCAT(`u`.`userid`, ?)) AS `turn`
         FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` AND `r`.`state` = 1 INNER JOIN `cities` AS `c` ON `c`.`cityid` = `u`.`location`
             INNER JOIN `userstats` AS `s` ON `s`.`userid` = `u`.`userid` INNER JOIN `userstats` AS `m` ON `m`.`userid` = ?
         WHERE `u`.`user_level` = 0 AND `u`.`level` BETWEEN ? AND ? AND ' . ($here ? '`u`.`location` = ?' : '`u`.`location` <> ? AND `c`.`cityminlevel` <= ' . (int)$me['level']) . ' AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND `u`.`hp` >= 5 AND `u`.`hp` * 2 >= `u`.`maxhp`
-            AND (`u`.`gang` = 0 OR `u`.`gang` <> ?) AND NOT (' . seek_unseen_sql('u', $now) . ' OR ' . seek_away_sql('u', $now) . ")
-        ORDER BY `apart`, `up` DESC, `turn`, `userid` LIMIT {$most})";
+            ' . ($here || $some < 2 ? '' : "AND MOD(`u`.`userid`, {$some}) = " . (int)date('z') % $some) . ' AND (`u`.`gang` = 0 OR `u`.`gang` <> ?)
+        ORDER BY `apart`, `up` DESC, `turn`, `u`.`userid` LIMIT ' . ($most * 6 + 60) . ') AS `one` INNER JOIN `users` AS `u` ON `u`.`userid` = `one`.`userid` WHERE NOT (' . seek_unseen_sql('u', $now) . ' OR ' . seek_away_sql('u', $now) . ")
+        ORDER BY `apart`, `up` DESC, `turn`, `u`.`userid` LIMIT {$most})";
     $with = [(int)date('G'), date('/Y-m-d'), (int)$me['userid'], $from, $to, (int)$me['location'], (int)$me['gang']];
     return $db->all($half(1, MCC_MATCH_ASK[0]) . ' UNION ALL ' . $half(0, MCC_MATCH_ASK[1]) . ' ORDER BY `here` DESC, `apart`, `up` DESC, `turn`, `userid`', [...$with, ...$with]);
 }
