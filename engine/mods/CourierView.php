@@ -58,7 +58,7 @@ function courier_story(array $s, array $people, string $size, string $art = '', 
     $more = $s['u'] !== '' ? " <a class='np-more' href='" . e($s['u']) . "'>" . (['courts' => 'The case list', 'money' => 'More of this'][$s['d']] ?? 'Go and see') . '</a>' : '';
     $resident = array_filter(courier_names_in([$s['h']]), fn (int $id): bool => (bool)($people[$id][1] ?? false));
     return "<article class='np-{$size}'><p class='np-over'>" . e($s['k']) . ($resident ? ', from the residents' : '') . '</p><h4>' . courier_html($s['h'], $people, false) . '</h4>'
-        . ($art !== '' ? "<figure>{$art}" . ($caption !== '' ? '<figcaption>' . e($caption) . '</figcaption>' : '') . '</figure>' : '') . "<div class='np-body'>{$body}{$more}</div></article>";
+        . ($art !== '' ? "<figure>{$art}" . ($caption !== '' ? '<figcaption>' . e($caption) . '</figcaption>' : '') . '</figure>' : '') . "<div class='np-body'>{$body}{$more}</div>" . courier_ai_mark($s) . '</article>';
 }
 
 /** A department's short items. */
@@ -248,7 +248,7 @@ function courier_desk(array $ir): string
 {
     $out = "<section class='np-desk'><h4>For staff</h4><p>The first column of the front page is yours: <a href='staff_special.php?action=editnews'>write it here</a>. Small ads are taken out on <a href='newspaper.php?see=ads'>their own page</a>, and players&rsquo; pieces on <a href='press.php?see=desk'>the editors&rsquo; desk</a>.</p>";
     if (check_access('administrator')) {
-        $out .= '<h5>What the paper is called</h5>' . play_form('newspaper.php?see=desk&do=name', 'courier_name', "<label for='np-name'>Name</label><input type='text' id='np-name' name='name' maxlength='40' value='" . text_show(courier_name()) . "' required /><button>Change it</button>") . '<p>Editions already printed keep the name they had.</p>';
+        $out .= '<h5>What the paper is called</h5>' . play_form('newspaper.php?see=desk&do=name', 'courier_name', "<label for='np-name'>Name</label><input type='text' id='np-name' name='name' maxlength='40' value='" . text_show(courier_name()) . "' required /><button>Change it</button>") . '<p>Editions already printed keep the name they had.</p>' . courier_ai_desk();
     }
     return $out . '<h5>Take words out of an edition</h5>' . play_form('newspaper.php?see=desk&do=strike', 'courier_strike', "<label for='np-when'>The edition of</label><input type='date' id='np-when' name='day' value='" . date('Y-m-d') . "' max='" . date('Y-m-d') . "' required /><label for='np-words'>The words, or a player&rsquo;s name</label><input type='text' id='np-words' name='words' minlength='3' maxlength='60' required /><button>Strike them out</button>")
         . '<p>A name comes out wherever it was printed that day, and stops being a link. It cannot be put back.</p></section>';

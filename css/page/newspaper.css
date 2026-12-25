@@ -11,6 +11,7 @@
 .paper a:hover{background:var(--ink);color:#EDE6D3}
 .paper a:focus-visible,.paper button:focus-visible,.paper input:focus-visible,.paper select:focus-visible,.paper textarea:focus-visible{outline:3px solid #7E2A20;outline-offset:2px}
 .paper ul,.paper ol{list-style:none;margin:0;padding:0}
+.page .paper .np-ai,.page .cut .np-ai{margin:6px 0 0;color:var(--mute);font:14px/1.4 var(--body,Barlow,sans-serif)}
 .page .paper .np-over{margin:0 0 4px;color:#7E2A20;font:600 14.5px/1.3 var(--body,Barlow,sans-serif)}
 .page .paper .np-more{font-size:15px;white-space:nowrap}
 /* the head */

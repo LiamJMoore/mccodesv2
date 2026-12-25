@@ -13,9 +13,9 @@ $said = '';
 $draft = ['kind' => 'sell', 'text' => '', 'days' => 3];
 $edition = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $do = in_choice('do', ['safe', 'ad', 'name', 'strike'], in_choice('do', ['adback', 'adreport', 'adpull', 'unname', 'pin'], '', $_POST), $_GET);
+    $do = in_choice('do', ['safe', 'ad', 'name', 'strike', 'aiset', 'ainow', 'aiundo'], in_choice('do', ['adback', 'adreport', 'adpull', 'unname', 'pin'], '', $_POST), $_GET);
     $id = in_int('id', 0, $_POST);
-    $form = ['safe' => 'courier_safe', 'ad' => 'courier_ad', 'name' => 'courier_name', 'strike' => 'courier_strike'][$do] ?? null;
+    $form = ['safe' => 'courier_safe', 'ad' => 'courier_ad', 'name' => 'courier_name', 'strike' => 'courier_strike', 'aiset' => 'courier_aiset', 'ainow' => 'courier_ainow', 'aiundo' => 'courier_aiundo'][$do] ?? null;
     if ($do === 'ad') {
         $draft = ['kind' => in_str('kind', 8, '', $_POST), 'text' => text_clean(in_str('text', 800, '', $_POST)), 'days' => in_int('days', 0, $_POST)];
     }
@@ -42,6 +42,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($do === 'adpull' && paper_editor($ir)) {
         $said = ads_pull($userid, $id) ? play_outcome('info', 'Taken out', 'It is gone, from the back numbers too, and the writer has been told.') : play_outcome('info', 'Nothing changed', 'It is gone already.');
         stafflog_add("Took small ad {$id} out of the paper");
+    } elseif (in_array($do, ['aiset', 'ainow', 'aiundo'], true) && is_staff() && check_access('administrator')) {
+        $said = courier_ai_do($do);
     } elseif (in_array($do, ['name', 'strike'], true) && check_access($do === 'name' ? 'administrator' : 'edit_newspaper')) {
         if ($do === 'name') {
             $name = text_clean(strip_tags(in_str('name', 60, '', $_POST)));
