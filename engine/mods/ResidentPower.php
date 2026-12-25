@@ -119,7 +119,7 @@ function power_gangs(int $n = MCC_POWER_TOPS): array
     return $out;
 }
 
-/** The residents' companies that are worth most: [id => ['name', 'kind', 'kind_name', 'city', 'city_name', 'owner', 'owner_name', 'staff', 'size', 'stars', 'worth', 'row' => the company's own]]. */
+/** The residents' companies that are worth most: [id => ['name', 'kind', 'kind_name', 'city', 'city_name', 'owner', 'owner_name', 'staff' (at posts and on the payroll), 'size', 'stars', 'worth', 'row' => the company's own]]. */
 function power_firms(int $n = MCC_POWER_TOPS): array
 {
     global $db;
@@ -127,7 +127,7 @@ function power_firms(int $n = MCC_POWER_TOPS): array
     arsort($base);
     // worth is worked out from the kind, the size and the works (firm_worth), so the dearest are fetched in about the right order and put right here
     $dear = 'ELT(FIELD(`f`.`kind`, ' . implode(', ', array_map(fn (string $k): string => "'{$k}'", array_keys($base))) . '), ' . implode(', ', $base) . ') * (`f`.`size` * 2 + `f`.`wa` + `f`.`wb`)';
-    $rows = $db->all('SELECT `f`.*, `u`.`username`, `c`.`cityname`, (SELECT COUNT(*) FROM `v4_firm_staff` AS `s` WHERE `s`.`firm` = `f`.`id`) AS `staff` FROM `v4_firms` AS `f`
+    $rows = $db->all('SELECT `f`.*, `u`.`username`, `c`.`cityname`, (SELECT COUNT(*) FROM `v4_firm_staff` AS `s` WHERE `s`.`firm` = `f`.`id`) + (SELECT COUNT(*) FROM `v4_resident_hands` AS `h` WHERE `h`.`firm` = `f`.`id`) AS `staff` FROM `v4_firms` AS `f`
         INNER JOIN `users` AS `u` ON `u`.`userid` = `f`.`owner` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `f`.`city` WHERE ' . "`f`.`state` <> 'closed' AND `u`.`user_level` = 0 ORDER BY {$dear} DESC, `f`.`stars` DESC, `f`.`id` LIMIT " . $n * 4);
     $out = [];
     foreach ($rows as $r) {
@@ -275,14 +275,15 @@ function power_count_money(): array
 function power_count_folk(): array
 {
     global $db;
-    $n = $db->row("SELECT COUNT(*) AS `here`, COALESCE(SUM(`t`.`who` IS NOT NULL), 0) AS `heads`, COALESCE(SUM(`t`.`who` IS NULL AND `u`.`gang` > 0), 0) AS `gang`, COALESCE(SUM(`t`.`who` IS NULL AND `u`.`gang` = 0 AND `s`.`userid` IS NOT NULL), 0) AS `staff`
-        FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` LEFT JOIN `v4_firm_staff` AS `s` ON `s`.`userid` = `r`.`userid`
+    $n = $db->row("SELECT COUNT(*) AS `here`, COALESCE(SUM(`t`.`who` IS NOT NULL), 0) AS `heads`, COALESCE(SUM(`t`.`who` IS NULL AND `u`.`gang` > 0), 0) AS `gang`, COALESCE(SUM(`t`.`who` IS NULL AND `u`.`gang` = 0 AND (`s`.`userid` IS NOT NULL OR `h`.`userid` IS NOT NULL)), 0) AS `staff`,
+        COALESCE(SUM(`s`.`userid` IS NOT NULL OR `h`.`userid` IS NOT NULL), 0) AS `work`, COALESCE(SUM(`h`.`userid` IS NOT NULL), 0) AS `hands`
+        FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` LEFT JOIN `v4_firm_staff` AS `s` ON `s`.`userid` = `r`.`userid` LEFT JOIN `v4_resident_hands` AS `h` ON `h`.`userid` = `r`.`userid`
         LEFT JOIN (SELECT `userid` AS `who` FROM `v4_hall_terms` WHERE `week` = ? AND `ousted` = 0 AND `userid` > 0 UNION SELECT `gangPRESIDENT` FROM `gangs` UNION SELECT `owner` FROM `v4_firms` WHERE `owner` IS NOT NULL AND `state` <> 'closed') AS `t` ON `t`.`who` = `r`.`userid` WHERE `r`.`state` = 1", [turf_week()]);
     $some = $db->row("SELECT (SELECT COUNT(*) FROM `v4_resident_gangs`) AS `gangs`, (SELECT COUNT(*) FROM `v4_firms` AS `f` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `f`.`owner` WHERE `f`.`state` <> 'closed') AS `firms`");
     $g = power_government();
     $first = fn (array $rows): string => $rows ? (string)reset($rows)['name'] : '';
     $n = array_map('intval', $n);
-    return ['at' => time(), 'here' => $n['here'], 'heads' => $n['heads'], 'gang' => $n['gang'], 'staff' => $n['staff'], 'rest' => $n['here'] - $n['heads'] - $n['gang'] - $n['staff'], 'dons' => count(array_filter($g['seats'], fn (array $s): bool => $s['don'] > 0 && !$s['player'])),
+    return ['at' => time(), 'here' => $n['here'], 'heads' => $n['heads'], 'gang' => $n['gang'], 'staff' => $n['staff'], 'work' => $n['work'], 'hands' => $n['hands'], 'rest' => $n['here'] - $n['heads'] - $n['gang'] - $n['staff'], 'dons' => count(array_filter($g['seats'], fn (array $s): bool => $s['don'] > 0 && !$s['player'])),
         'cities' => count($g['seats']), 'gangs' => (int)$some['gangs'], 'firms' => (int)$some['firms'],
         'head' => $g['name'], 'head_id' => $g['head'], 'top_gang' => $first(power_gangs(1)), 'top_firm' => $first(power_firms(1)), 'top' => $first(power_people(1))];
 }
@@ -460,5 +461,6 @@ function power_report(): string
         . $list('Richest:       ', array_slice($c['rich'], 0, 5), fn (array $r): string => "{$r[1]}, $" . number_format($r[2]))
         . $list('Most powerful: ', power_people(5), fn (array $r): string => "{$r['name']}, " . number_format($r['clout']) . ' clout' . implode('', array_map(fn (array $h): string => ", {$h[1]}", $r['holds'])))
         . 'What became of ' . number_format($c['here']) . ": {$c['heads']} run something ({$pc($c['heads'])}), " . number_format($c['gang']) . " are in somebody's gang ({$pc($c['gang'])}), " . number_format($c['staff']) . " work for somebody ({$pc($c['staff'])}), " . number_format($c['rest']) . " keep to themselves\n"
+        . 'In work:       ' . number_format($c['work']) . " ({$pc($c['work'])}), " . number_format($c['hands']) . " of them hands on a payroll, gangs or no gangs\n"
         . 'Money:         $' . number_format($c['money']) . ' in their pockets, $' . number_format($c['all']) . ' with savings and companies, ' . ($c['all'] > 0 ? round($c['ten'] * 100 / $c['all'], 1) : 0) . "% of that with ten people\n";
 }

@@ -345,6 +345,19 @@ function firm_owed_total(int $firm): int
     return (int)$db->value('SELECT COALESCE(SUM(`amount`), 0) FROM `v4_firm_owed` WHERE `firm` = ?', [$firm], 0);
 }
 
+/** Whether this is a resident in a company residents run. */
+function firm_wage_resident(array $f, int $who): bool
+{
+    global $db;
+    return $f['npc'] && (int)$db->value('SELECT `user_level` FROM `users` WHERE `userid` = ?', [$who], 1) === 0;
+}
+
+/** Pay that has left the till of $f: to a player in the hand, to a resident among what they have put by, where nobody can get at it (resident_purses()). */
+function firm_wage_give(array $f, int $who, int $n): void
+{
+    firm_wage_resident($f, $who) ? resident_purses([$who => $n]) : wallet_give($who, 'money', $n);
+}
+
 /** Pay what is owed in wages, as far as the till goes. The company is locked; $f['till'] is changed. Returns what was paid. */
 function firm_pay_owed(array &$f): int
 {
@@ -357,7 +370,7 @@ function firm_pay_owed(array &$f): int
         }
         $f['till'] -= $n;
         $paid += $n;
-        wallet_give((int)$o['userid'], 'money', $n);
+        firm_wage_give($f, (int)$o['userid'], $n);
         $n === (int)$o['amount'] ? $db->exec('DELETE FROM `v4_firm_owed` WHERE `firm` = ? AND `userid` = ?', [$f['id'], $o['userid']])
             : $db->exec('UPDATE `v4_firm_owed` SET `amount` = `amount` - ? WHERE `firm` = ? AND `userid` = ?', [$n, $f['id'], $o['userid']]);
         event_add((int)$o['userid'], e($f['name']) . ' paid you ' . money_formatter($n) . ' it owed you in wages.');
@@ -563,14 +576,18 @@ function firm_settle(int $id, int $steps = MCC_FIRM_STEPS): int
             $open = (int)($f['st']['shut'] ?? 0) <= 0;             // nobody learns anything from a locked door
             $seen = $staff && $open && (!$f['npc'] || array_filter($staff, fn (array $s): bool => (int)$s['user_level'] !== 0)) ? firm_turns_night($f, $d) : [];      // what the workers saw to that day: FirmTurn.php
             [$f, $r] = firm_day($f, $staff, $env);
+            if ($f['npc']) {                                      // the ordinary hands, whom no player's company has: engine/mods/ResidentHands.php
+                resident_hands_day($f, $r, (float)$env['crowd'], $end, $open);
+            }
             firm_event_turn($f, $d, $r['notes']);
             if (!empty($f['moved'])) {                            // an old question answered itself, and it cost something
                 firm_book($id, $f['moved'] < 0 ? ['losses' => -$f['moved']] : ['other' => $f['moved']], $d);
                 unset($f['moved']);
             }
             $npc = array_flip(array_column(array_filter($staff, fn (array $s): bool => (int)$s['user_level'] === 0), 'userid'));
-            if ($npc) {                                            // a resident lives on what a post pays, and has no more in their pocket for it: one write for all of them, and nobody's row is held
+            if ($npc) {                                            // a resident puts by what a post pays, and has no more in their pocket for it: one write for all of them, and nobody's row is held
                 $db->exec('UPDATE `v4_firm_staff` SET `earned` = `earned` + `wage` WHERE `userid` IN (' . implode(', ', array_keys($npc)) . ')');
+                resident_purses(array_intersect_key($r['paid'], $npc));
             }
             foreach (array_diff_key($r['paid'], $npc) as $uid => $n) {
                 if ($n > 0) {
@@ -837,10 +854,10 @@ function firm_part(array &$f, array $s): int
     $paid = min($due, $f['till']);
     if ($paid > 0) {
         $f['till'] -= $paid;
-        wallet_give((int)$s['userid'], 'money', $paid);
+        firm_wage_give($f, (int)$s['userid'], $paid);
         firm_book($f['id'], ['wages' => $paid]);
     }
-    if ($due > $paid) {
+    if ($due > $paid && !firm_wage_resident($f, (int)$s['userid'])) {       // residents have what there is, and nothing is owed to them: firm_settle()
         $db->run('INSERT INTO `v4_firm_owed` (`firm`, `userid`, `amount`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `amount` = `amount` + VALUES(`amount`)', [$f['id'], $s['userid'], $due - $paid]);
     }
     if ($f['manager'] === (int)$s['userid']) {

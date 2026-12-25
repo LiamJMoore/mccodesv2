@@ -28,7 +28,7 @@ function strings_eco(): array
     $t = $now[0] ?? null;
     $tiles = [];
     foreach (['res_money' => ['Residents have', 'money'], 'ply_money' => ['Players have', 'money'], 'tills' => ['In the tills of residents\' companies', 'money'], 'ply_tills' => ['In the tills of players\' companies', 'money'], 'vaults' => ['In residents\' gangs', 'money'],
-        'ply_vaults' => ['In players\' gangs', 'money'], 'saved' => ['Put by for a company of their own', 'money'], 'ten' => ['The ten richest residents own', 'money'], 'wages' => ['Residents\' companies pay a day', 'money'], 'folk' => ['Residents', 'n'], 'gang' => ['Of them in a gang', 'n'],
+        'ply_vaults' => ['In players\' gangs', 'money'], 'saved' => ['Put by, out of anybody\'s reach', 'money'], 'ten' => ['The ten richest residents own', 'money'], 'wages' => ['Residents\' companies pay a day', 'money'], 'folk' => ['Residents', 'n'], 'gang' => ['Of them in a gang', 'n'],
         'staff' => ['At work for a resident', 'n'], 'ill' => ['In hospital', 'n'], 'jail' => ['In a cell', 'n']] as $k => [$name, $as]) {
         $t !== null && $tiles[$k] = [$name, $t[$k], $as, $was[0][$k] ?? null];
     }

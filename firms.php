@@ -78,7 +78,7 @@ if ($see > 0) {
             $opts[] = [$key, "{$p[0]} (up to " . money_formatter(intdiv($p[4] * MCC_FIRM_WAGE_MAX, 100)) . ')', false];
         }
     }
-    echo '</ul>';
+    echo '</ul>' . ($f['npc'] ? resident_hands_html($f) : '');
     if ($f['owner'] === $userid) {
         echo "<p><a class='btn' href='business.php?f={$see}'>To the floor</a></p>";
     } elseif ($between !== null) {

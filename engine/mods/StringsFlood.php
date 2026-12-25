@@ -546,6 +546,7 @@ function string_flood_leave(array &$s, array $ids, array $gates, int $now): void
                 }
                 $db->exec('UPDATE `users` SET `location` = ? WHERE `userid` = ? AND `user_level` = 0', [$best, $id]);
                 $db->exec('UPDATE `v4_residents` SET `home` = ? WHERE `userid` = ?', [$best, $id]);
+                resident_hands_moved($id);
                 $db->exec('UPDATE `v4_string_people` SET `state` = ?, `to_city` = ?, `next` = ? WHERE `string` = ? AND `userid` = ?', [$come, $best, $now + random_int(...MCC_FLOOD_SETTLE), $s['id'], $id]);
             }
             unset($g);
@@ -633,6 +634,7 @@ function string_flood_climb(array &$s, int $id, int $city, int $now): void
                 firm_save($f);
             }
             $db->exec('UPDATE `v4_residents` SET `home` = ? WHERE `userid` = ?', [$city, $id]);
+            resident_hands_moved($id);
             $to(1, $now + random_int(...MCC_FLOOD_SETTLE), 'climbed');
         } else {
             $db->exec('UPDATE `users` SET `location` = ? WHERE `userid` = ? AND `user_level` = 0', [$s['city'], $id]);
@@ -768,6 +770,7 @@ function string_flood_back(array &$s, int $now): int
                     firm_save($firms[(int)$job['firm']]);
                 }
                 $db->exec('UPDATE `v4_residents` SET `home` = ? WHERE `userid` = ? AND `home` = ?', [$s['city'], $id, $c]);
+                resident_hands_moved($id);
                 $back();
                 $over(5);
                 $add[$c]['back'] = ($add[$c]['back'] ?? 0) + 1;
