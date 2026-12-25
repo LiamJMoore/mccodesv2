@@ -184,11 +184,12 @@ function bounty_buy_off(int $userid, int $bounty_id): ?string
 {
     global $db;
     $why = 'That one is off the board already.';
-    $done = $db->attempt(function () use ($db, $userid, $bounty_id, &$why): bool {
-        $placer = (int)$db->value("SELECT `placer` FROM `v3_bounties` WHERE `id` = ? AND `target` = ? AND `status` = 'open'", [$bounty_id, $userid], 0);
-        if ($placer === 0) {
-            return false;
-        }
+    // read before the transaction, as in deed_change(): what is read inside it must be what is true after the wait
+    $placer = (int)$db->value("SELECT `placer` FROM `v3_bounties` WHERE `id` = ? AND `target` = ? AND `status` = 'open'", [$bounty_id, $userid], 0);
+    if ($placer === 0) {
+        return $why;
+    }
+    $done = $db->attempt(function () use ($db, $userid, $bounty_id, $placer, &$why): bool {
         bounty_lock($userid, $placer);
         if ($db->value("SELECT 1 FROM `v4_fights` WHERE `ended` = 0 AND `state` = 'won' AND `defender` = ? AND `acted` > ? LIMIT 1", [$userid, time() - MCC_FIGHT_IDLE]) !== null) {
             $why = 'Somebody is standing over you, waiting to be paid for it. It is too late for that.';

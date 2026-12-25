@@ -196,8 +196,12 @@ function item_equip(int $userid, int $inv_id, string $slot): string
         return play_outcome('info', 'Not yet', $big);
     }
     $old = 0;
-    $done = $db->attempt(function () use ($db, $userid, $inv_id, $slot, $item, &$old): bool {
+    $done = $db->attempt(function () use ($db, $userid, $inv_id, $slot, $item, &$old, &$big): bool {
         players_lock($userid);
+        family_forget($userid);                                   // they may have retired while we waited
+        if (($big = family_too_big($userid, $item)) !== null) {
+            return false;
+        }
         $old = (int)$db->value("SELECT `{$slot}` FROM `users` WHERE `userid` = ? FOR UPDATE", [$userid]);
         $piece = $db->value('SELECT 1 FROM `v4_arms` WHERE `owner` = ? AND `place` = ? LIMIT 1', [$userid, $slot]) !== null;      // one with papers is not "one of those"
         if (($old === (int)$item['itmid'] && !$piece) || !item_take_row($userid, $inv_id, 1)) {
@@ -210,6 +214,9 @@ function item_equip(int $userid, int $inv_id, string $slot): string
         }
         return true;
     });
+    if ($big !== null) {
+        return play_outcome('info', 'Not yet', $big);
+    }
     if (!$done) {
         return $old === (int)$item['itmid'] ? play_outcome('info', 'Already on', 'You already have a ' . e($item['itmname']) . ' in that slot.')
             : play_outcome('info', 'It is not there', 'That could not be equipped. Please try again.');

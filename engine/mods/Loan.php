@@ -82,15 +82,23 @@ function loan_take(int $userid, int $amount, int $level, ?int $now = null): ?str
 {
     global $db;
     $now ??= time();
+    $terms = fn (int $level): string => 'He will lend you between ' . money_formatter(MCC_LOAN_MIN) . ' and ' . money_formatter(loan_max($level)) . '.';
     if ($amount < MCC_LOAN_MIN || $amount > loan_max($level)) {
-        return 'He will lend you between ' . money_formatter(MCC_LOAN_MIN) . ' and ' . money_formatter(loan_max($level)) . '.';
+        return $terms($level);
     }
-    $ok = $db->attempt(function () use ($db, $userid, $amount, $now) {
+    $why = 'You already owe him. Pay that back first.';
+    $ok = $db->attempt(function () use ($db, $userid, $amount, $now, $level, $terms, &$why) {
+        // whoever retired while we waited is level 1 now, and whoever retires next must see this loan
+        $live = (int)$db->value('SELECT `level` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid], 0);
+        if ($live < $level && $amount > loan_max($live)) {
+            $why = $terms($live);
+            return false;
+        }
         // one loan a player: the primary key refuses a second
         return $db->exec('INSERT IGNORE INTO `v3_loans` (`userid`, `principal`, `repaid`, `taken`, `due`, `chased`) VALUES (?, ?, 0, ?, ?, 0)', [$userid, $amount, $now, $now + MCC_LOAN_TERM_DAYS * 86400]) === 1
             && wallet_give($userid, 'money', $amount);
     });
-    return $ok ? null : 'You already owe him. Pay that back first.';
+    return $ok ? null : $why;
 }
 
 /** Pay some or all of it back from the pocket. Returns what was paid, or 0. Never takes more than is owed. */
