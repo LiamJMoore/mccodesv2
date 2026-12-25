@@ -85,7 +85,7 @@ if ($k === 'photo') {
     exit;
 }
 $now = time();
-$r = art_ask("SELECT `l`.`look`, `l`.`wear`, `l`.`pose`, `l`.`place`, (SELECT GROUP_CONCAT(`mark`) FROM `v4_look_marks` WHERE `userid` = `me`.`id` AND `starts` <= ? AND `ends` > ?) AS `marks`
+$r = art_ask("SELECT `l`.`look`, `l`.`wear`, `l`.`pose`, `l`.`place`, (SELECT GROUP_CONCAT(`mark`) FROM `v4_look_marks` WHERE `userid` = `me`.`id` AND `starts` <= ? AND `ends` > ?) AS `marks`, " . MCC_PERSON_SEX_SQL . "
               FROM (SELECT ? AS `id`) AS `me` LEFT JOIN `v4_looks` AS `l` ON `l`.`userid` = `me`.`id`", [$now, $now, $id]);
 header('Cache-Control: ' . ($r === false ? 'no-store' : 'public, max-age=' . MCC_PERSON_KEEP));
 $look = person_row($id, $r ?: null);
