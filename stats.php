@@ -28,7 +28,7 @@ $levels = array_flip(MCC_RANKS);
 foreach ($ranks as $rank => $count) {
     echo '<li><span>' . e($rank) . "<small>Level {$levels[$rank]}</small></span><span class='bar' style='--v:" . round($count * 100 / $most, 1) . "%'><i></i></span><b>" . $num($count) . '</b></li>';
 }
-echo "</ol></section><section><h4>The small print</h4><dl class='st-list'>"
+echo "</ol></section><section><h4>The small print</h4>" . ($n['folk'] > 0 ? "<p class='quiet'>All of this is players. Residents have a line of their own.</p>" : '') . "<dl class='st-list'>"
     . '<dt>Men and women</dt><dd>' . $num($n['men']) . ' and ' . $num($n['women']) . '</dd>' . ($n['folk'] > 0 ? "<dt><a href='userlist.php?who=residents'>Residents</a>, played by the computer</dt><dd>" . $num($n['folk']) . '</dd>' : '') . '<dt>Gangs</dt><dd>' . $num($gangs) . '</dd><dt>In jail</dt><dd>' . $num($n['jail']) . '</dd><dt>In hospital</dt><dd>' . $num($n['hospital']) . '</dd>'
     . '<dt>Cash each, on average</dt><dd>' . money_formatter(intdiv($n['cash'], $each)) . '</dd><dt>Bank accounts</dt><dd>' . $num($n['accounts']) . '</dd><dt>In each account, on average</dt><dd>' . money_formatter(intdiv($n['bank'], max(1, $n['accounts']))) . '</dd>'
     . '<dt>Gold</dt><dd>' . $num($n['crystals']) . '</dd><dt>Gold each, on average</dt><dd>' . $num(intdiv($n['crystals'], $each)) . '</dd><dt>Items people own</dt><dd>' . $num($items) . '</dd><dt>Messages kept</dt><dd>' . $num($mail) . '</dd><dt>Events kept</dt><dd>' . $num($events) . '</dd></dl></section></div>';

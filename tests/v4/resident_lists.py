@@ -146,6 +146,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     api = json.loads(p.get("/api.php?do=game")[2])["data"]
     check((api["players"], api["residents"], api["online_now"]) == (4, 1000, 1), "the API", api)
     check("<dd>1,000</dd>" in p.get("/stats.php")[2] and "<b>4</b> players" in p.get("/stats.php")[2], "the city in numbers")
+    check("All of this is players." in p.get("/stats.php")[2], "which says that its small print leaves residents out")
 
     print("The lodging house")
     town = one("SELECT COUNT(*) FROM v4_residents WHERE state = 1 AND home = 1")
