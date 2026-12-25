@@ -40,7 +40,7 @@ function string_eco_part(int $hour, int $part): bool
     }
     if ($part === MCC_ECO_PARTS) {
         string_eco_put($hour, $db->all('SELECT `f`.`city`, SUM(`f`.`npc`) AS `firms`, SUM(IF(`f`.`npc` = 1, COALESCE(`s`.`n`, 0), 0)) AS `staff`, SUM(IF(`f`.`npc` = 1, COALESCE(`s`.`wages`, 0), 0)) AS `wages`, SUM(IF(`f`.`npc` = 1, `f`.`till`, 0)) AS `tills`, SUM(IF(`f`.`npc` = 0, `f`.`till`, 0)) AS `ply_tills`
-            FROM `v4_firms` AS `f` LEFT JOIN (SELECT `firm`, COUNT(*) AS `n`, SUM(`wage`) AS `wages` FROM `v4_firm_staff` GROUP BY `firm`) AS `s` ON `s`.`firm` = `f`.`id` WHERE `f`.`state` <> \'closed\' GROUP BY `f`.`city`'));
+            FROM `v4_firms` AS `f` LEFT JOIN (SELECT `firm`, COUNT(*) AS `n`, SUM(`wage`) AS `wages` FROM (SELECT `firm`, `wage` FROM `v4_firm_staff` UNION ALL SELECT `firm`, `wage` FROM `v4_resident_hands`) AS `w` GROUP BY `firm`) AS `s` ON `s`.`firm` = `f`.`id` WHERE `f`.`state` <> \'closed\' GROUP BY `f`.`city`'));
         string_eco_put($hour, $db->all('SELECT `x`.`city`, COUNT(*) AS `gangs`, SUM(`g`.`gangMONEY` + `x`.`kitty`) AS `vaults` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` GROUP BY `x`.`city`'));
         return false;
     }

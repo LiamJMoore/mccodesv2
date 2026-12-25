@@ -47,7 +47,7 @@ foreach (MCC_RESIDENT_FIRM_TRADE as $kind => $_) {
     $of = array_filter($f, fn (array $x): bool => $x['kind'] === $kind);
     $kinds[] = $kind . ' ' . count($of) . '/' . round(resident_firm_crowd($kind), 2);
 }
-echo count($f) . ' open, sizes ' . json_encode($sizes) . ', stars ' . round(array_sum(array_column($f, 'stars')) / max(1, count($f)), 1) . ', staff ' . $db->value('SELECT COUNT(*) FROM `v4_firm_staff` AS `s` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `s`.`firm` WHERE `f`.`npc` = 1') . "\n",
+echo count($f) . ' open, sizes ' . json_encode($sizes) . ', stars ' . round(array_sum(array_column($f, 'stars')) / max(1, count($f)), 1) . ', staff ' . $db->value('SELECT COUNT(*) FROM `v4_firm_staff` AS `s` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `s`.`firm` WHERE `f`.`npc` = 1') . ', hands ' . $db->value('SELECT COUNT(*) FROM `v4_resident_hands`') . "\n",
     implode(', ', $kinds) . "\n", implode(', ', array_map(fn (array $r): string => "{$r['kind']} {$r['n']}", $tell)) . "\n",
     "{$p['n']} with money: {$k((float)$p['saved'])} put by, {$k((float)$p['worth'])} in all, tills {$k((float)array_sum(array_column($f, 'till')))}, yesterday's profit {$k((float)$net)}, {$p['failed']} bankrupt in all, behind {$left()}\n";
 if ($argv[2] === 'end') {

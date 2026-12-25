@@ -563,14 +563,18 @@ function firm_settle(int $id, int $steps = MCC_FIRM_STEPS): int
             $open = (int)($f['st']['shut'] ?? 0) <= 0;             // nobody learns anything from a locked door
             $seen = $staff && $open && (!$f['npc'] || array_filter($staff, fn (array $s): bool => (int)$s['user_level'] !== 0)) ? firm_turns_night($f, $d) : [];      // what the workers saw to that day: FirmTurn.php
             [$f, $r] = firm_day($f, $staff, $env);
+            if ($f['npc']) {                                      // the ordinary hands, whom no player's company has: engine/mods/ResidentHands.php
+                resident_hands_day($f, $r, (float)$env['crowd'], $end, $open);
+            }
             firm_event_turn($f, $d, $r['notes']);
             if (!empty($f['moved'])) {                            // an old question answered itself, and it cost something
                 firm_book($id, $f['moved'] < 0 ? ['losses' => -$f['moved']] : ['other' => $f['moved']], $d);
                 unset($f['moved']);
             }
             $npc = array_flip(array_column(array_filter($staff, fn (array $s): bool => (int)$s['user_level'] === 0), 'userid'));
-            if ($npc) {                                            // a resident lives on what a post pays, and has no more in their pocket for it: one write for all of them, and nobody's row is held
+            if ($npc) {                                            // a resident puts by what a post pays, and has no more in their pocket for it: one write for all of them, and nobody's row is held
                 $db->exec('UPDATE `v4_firm_staff` SET `earned` = `earned` + `wage` WHERE `userid` IN (' . implode(', ', array_keys($npc)) . ')');
+                resident_purses(array_intersect_key($r['paid'], $npc));
             }
             foreach (array_diff_key($r['paid'], $npc) as $uid => $n) {
                 if ($n > 0) {
@@ -830,7 +834,11 @@ function firm_part(array &$f, array $s): int
     $paid = min($due, $f['till']);
     if ($paid > 0) {
         $f['till'] -= $paid;
-        wallet_give((int)$s['userid'], 'money', $paid);
+        if ($f['npc'] && (int)$db->value('SELECT `user_level` FROM `users` WHERE `userid` = ?', [$s['userid']], 1) === 0) {
+            resident_purses([(int)$s['userid'] => $paid]);           // a resident's wage is in nobody's reach, here as on any other day
+        } else {
+            wallet_give((int)$s['userid'], 'money', $paid);
+        }
         firm_book($f['id'], ['wages' => $paid]);
     }
     if ($due > $paid) {

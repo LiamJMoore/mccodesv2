@@ -430,6 +430,7 @@ function life_hand_over(int $id, string $only = ''): array
                 firm_part($at, $db->row('SELECT * FROM `v4_firm_staff` WHERE `userid` = ?', [$heir]));       // nobody works for themselves, or for two
                 $post === $one ? $f = $at : firm_save($at);
             }
+            resident_hands_leave($heir);
             $f['owner'] = $heir;
             resident_firm_owner($f, (string)$db->value('SELECT `trade` FROM `v4_residents` WHERE `userid` = ?', [$heir], ''));
             firm_note($one, [resident_plain((string)$two[$heir]['username']) . ' runs the place now.']);
