@@ -1039,7 +1039,9 @@ function showroom_line(int $viewer, string $week, int $limit = 30): array
         LEFT JOIN `v4_showroom_nods` AS `n` ON `n`.`week` = `m`.`week` AND `n`.`from_user` = ? AND `n`.`to_user` = `m`.`userid` WHERE `m`.`week` = ? ORDER BY `m`.`userid` = ? DESC, `m`.`at`, `m`.`userid` LIMIT " . max(1, min(60, $limit)), [$viewer, $week, $viewer]);
     $room = 6 - count($out);
     if ($room > 0) {
-        array_push($out, ...$db->all("SELECT {$cols}, 0 AS `nods`, NULL AS `mine`, 1 AS `npc` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` INNER JOIN `v4_motor_cars` AS `c` ON `c`.`userid` = `r`.`userid` {$join} WHERE `c`.`cond` >= 60 ORDER BY CRC32(CONCAT(`c`.`id`, ?)) LIMIT {$room}", [$week]));
+        // which cars first, and then what they look like: residents have thousands of them
+        array_push($out, ...$db->all("SELECT {$cols}, 0 AS `nods`, NULL AS `mine`, 1 AS `npc` FROM (SELECT `x`.`id`, CRC32(CONCAT(`x`.`id`, ?)) AS `lot` FROM `v4_motor_cars` AS `x` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `x`.`userid` WHERE `x`.`cond` >= 60 ORDER BY `lot` LIMIT {$room}) AS `one`
+            INNER JOIN `v4_motor_cars` AS `c` ON `c`.`id` = `one`.`id` INNER JOIN `users` AS `u` ON `u`.`userid` = `c`.`userid` {$join} ORDER BY `one`.`lot`", [$week]));
     }
     return array_values(array_filter($out, fn (array $c): bool => isset(MCC_MODERN_CARS[$c['model']]) || isset(MCC_MOTORS_MODELS[$c['model']])));
 }

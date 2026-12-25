@@ -50,9 +50,11 @@ $pages = max(1, (int)ceil((int)$cities[$city]['n'] / MCC_RESIDENT_PAGE));
 $page = min($pages, max(1, in_int('p', 1, $_GET)));
 $bond = 'LEFT JOIN `v4_resident_bonds` AS `b` ON `b`.`resident` = `r`.`userid` AND `b`.`userid` = ?';
 $people = $db->all('SELECT `r`.*, `u`.`username`, `u`.`level`, `u`.`hospital`, `u`.`jail` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid`
-    ' . $bond . ' WHERE `r`.`state` = 1 AND `r`.`home` = ? ORDER BY ABS(COALESCE(`b`.`standing`, 0)) >= 3 DESC, ABS(CAST(`u`.`level` AS SIGNED) - ?), `u`.`level`, `u`.`userid` LIMIT ' . MCC_RESIDENT_PAGE . ' OFFSET ' . ($page - 1) * MCC_RESIDENT_PAGE, [$userid, $city, (int)$ir['level']]);
+    INNER JOIN (SELECT `r`.`userid`, ABS(COALESCE(`b`.`standing`, 0)) >= 3 AS `known`, ABS(CAST(`u`.`level` AS SIGNED) - ?) AS `off` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` ' . $bond . ' WHERE `r`.`state` = 1 AND `r`.`home` = ?
+        ORDER BY `known` DESC, `off`, `u`.`level`, `r`.`userid` LIMIT ' . MCC_RESIDENT_PAGE . ' OFFSET ' . ($page - 1) * MCC_RESIDENT_PAGE . ') AS `one` ON `one`.`userid` = `r`.`userid` ORDER BY `one`.`known` DESC, `one`.`off`, `u`.`level`, `u`.`userid`', [(int)$ir['level'], $userid, $city]);
 $up = $page > 1 ? [] : $db->all('SELECT `r`.*, `u`.`username`, `u`.`level`, `u`.`hospital`, `u`.`jail`, `b`.`standing`, `b`.`note` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid`
-    ' . $bond . ' WHERE `r`.`home` = ? AND ' . resident_up_sql('r', 'u') . ' ORDER BY ABS(COALESCE(`b`.`standing`, 0)) DESC, `r`.`did_at` DESC, `u`.`userid` LIMIT 12', [$userid, $city, (int)date('G')]);
+    INNER JOIN (SELECT `r`.`userid`, ABS(COALESCE(`b`.`standing`, 0)) AS `feels` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` ' . $bond . ' WHERE `r`.`home` = ? AND ' . resident_up_sql('r', 'u') . '
+        ORDER BY `feels` DESC, `r`.`did_at` DESC, `r`.`userid` LIMIT 12) AS `one` ON `one`.`userid` = `r`.`userid` ' . $bond . ' ORDER BY `one`.`feels` DESC, `r`.`did_at` DESC, `u`.`userid`', [$userid, $city, (int)date('G'), $userid]);
 people_prime([...array_column($people, 'userid'), ...array_column($up, 'userid')]);
 echo resident_house($people, (string)$cities[$city]['cityname']) . talk_pager($page, $pages, fn (int $n): string => "residents.php?city={$city}&p={$n}");
 if ($up) {

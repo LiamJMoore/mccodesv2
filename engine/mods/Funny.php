@@ -185,7 +185,7 @@ function funny_places(int $city, float $about, ?int $now = null): array
     global $db;
     $now ??= time();
     $busy = (wanted_current()['status'] ?? '') === 'open';                                      // with one of the Most Wanted loose, nobody is thinking about banknotes
-    $folk = $db->all('SELECT `u`.`userid`, `u`.`username` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `u`.`location` = ? ORDER BY `u`.`userid` LIMIT 60', [$city]);
+    $folk = resident_locals($city, date('Y-m-d', $now), 60);
     $lines = array_map(function (int $watch) use ($city, $now): array {                          // each watch's lines in the order of the half day...
         $all = FUNNY_SIGNS[$watch];
         $dice = souls_dice("sign|{$watch}|{$city}|" . date('Y-m-d A', $now));

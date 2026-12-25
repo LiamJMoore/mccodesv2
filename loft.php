@@ -582,7 +582,7 @@ if (!$mine) {
             echo "<li><a href='loft.php?u={$f['userid']}'>" . loft_draw($f, $all[$f['userid']] ?? [], '', true) . '<b>' . e($f['name'] !== '' ? $f['name'] : $f['username'] . "'s rooms") . '</b><span>' . e($f['username']) . '</span><small>' . MCC_LOFT_SHAPES[$f['shape']]['name'] . '. ' . ($f['votes'] > 0 ? number_format($f['stars'] / $f['votes'], 1) . ' out of five, from ' . $f['votes'] : 'Nobody has marked it yet') . '</small></a></li>';
         }
         echo ($front ? '</ul>' : '') . ($page > 1 || $more ? "<nav class='pager' aria-label='Pages'>" . ($page > 1 ? "<a class='btn ghost' href='loft.php?see=homes&amp;p=" . ($page - 1) . "'>Better</a>" : '') . ($more ? "<a class='btn ghost' href='loft.php?see=homes&amp;p=" . ($page + 1) . "'>Further down</a>" : '') . '</nav>' : '');
-        $near = $db->all('SELECT `u`.`userid`, `u`.`username` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `u`.`location` = ? ORDER BY `u`.`userid` LIMIT 6', [(int)$ir['location']]);
+        $near = resident_locals((int)$ir['location'], "next door to {$userid}", 6);
         if ($near) {
             looks_prime(array_column($near, 'userid'));
             echo "<h4>Neighbours</h4><ul class='loft-people'>";

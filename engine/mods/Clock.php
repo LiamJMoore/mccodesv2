@@ -26,7 +26,7 @@ const MCC_ROUND_TIMES = 5;                 // a timer that has not been for a wh
 const MCC_CLOCK_SEEN = 360;                // seconds after which clock.php counts as not running: more than five minutes, or a host's five-minute timer would seem to stop now and then
 const MCC_CLOCK_CROWD = 250;               // more residents than this want the timer
 const MCC_LOGS_KEEP = 14 * 86400;          // fights between two residents are forgotten after this long. Those with a player in them are kept
-const MCC_LOGS_SLICE = 500;               // fights looked at in one go, every ten minutes: many times what residents have in them
+const MCC_LOGS_SLICE = 1000;               // fights looked at in one go, every ten minutes: many times what residents have in them
 
 /** The clocks the skyline asks on a logged-in page (mcc_scene_notes, ui_scene) that are about the city and not about whoever is looking. A new one belongs here too. */
 const MCC_SKYLINE_CLOCKS = ['works_clock', 'convoy_watch', 'syn_watch', 'track_clock', 'rail_watch', 'port_watch', 'grid_clock', 'war_watch', 'siege_clock', 'spies_clock', 'house_watch', 'racket_clock', 'bounty_clock', 'dirt_tick', 'crisis_clock', 'blackout_clock', 'hunt_tick',
@@ -149,6 +149,7 @@ function resident_run(float $ms, int $most, ?bool &$more = null): int
     }
     $s = resident_settings();                                           // again, now that nobody else writes the marks: a round that has only just ended would be forgotten
     $GLOBALS['mcc_resident_crowd'] = $s['target'] > MCC_RESIDENT_CROWD[0] ? max(MCC_RESIDENT_CROWD[0] + 1, (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1')) : 0;
+    $GLOBALS['mcc_resident_ganged'] = (int)($s['marks']['ganged'] ?? 0);
     // whoever's page this follows has no part in it
     $page = [];
     foreach (['ir', 'userid', 'mcc_ledger_page', 'mcc_loan_share'] as $k) {
@@ -212,14 +213,14 @@ function resident_up_at(int $starts, int $now): int
     return $now - (int)date('i', $now) * 60 - (int)date('s', $now) + ($starts + 24 - (int)date('G', $now)) % 24 * 3600 + random_int(0, 2699);
 }
 
-/** How long until a resident's next turn. The more of them there are, the longer; for one in a gang never longer than in a crowd. */
+/** How long until a resident's next turn. The more of them there are, the longer; for one in a gang no longer than in a crowd, unless a throng of them are in gangs. */
 function resident_gap(bool $gang = false): int
 {
     $here = (int)($GLOBALS['mcc_resident_crowd'] ?? 0);
     if ($here <= MCC_RESIDENT_CROWD[0]) {
         return random_int(...MCC_RESIDENT_TURN);
     }
-    return (int)(random_int(...MCC_RESIDENT_CROWD[1]) * ($gang ? 1 : max(1, $here / MCC_RESIDENT_THRONG)));
+    return (int)(random_int(...MCC_RESIDENT_CROWD[1]) * max(1, ($gang ? (int)($GLOBALS['mcc_resident_ganged'] ?? 0) : $here) / MCC_RESIDENT_THRONG));
 }
 
 /**

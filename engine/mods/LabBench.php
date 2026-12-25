@@ -66,7 +66,7 @@ function lab_bench_run(int $week, int $today): void
         $db->run('INSERT IGNORE INTO `v4_lab_bench` (`week`, `model`, `userid`, `class`, `name`, `maker`, `trade`, `score`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
             [$week, $id, $userid, $class, $name, substr($maker, 0, 40), $trade, 46 + $class * 4 + lab_hash("s|{$week}|{$id}", 25) + ($trade === $theme ? MCC_LAB_THEME : 0)]);
     };
-    $folk = $db->all('SELECT `u`.`userid`, `u`.`username` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 ORDER BY CRC32(CONCAT(`u`.`userid`, ?)) LIMIT 6', ["|{$week}"]);
+    $folk = $db->all('SELECT `u`.`userid`, `u`.`username` FROM (SELECT `userid`, CRC32(CONCAT(`userid`, ?)) AS `lot` FROM `v4_residents` WHERE `state` = 1 ORDER BY `lot` LIMIT 6) AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` ORDER BY `r`.`lot`', ["|{$week}"]);
     $names = lab_words('names');
     foreach ([0, 1, 2] as $class) {
         foreach (MCC_LAB_HOUSES as $i => [$maker, $called]) {

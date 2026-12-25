@@ -298,8 +298,12 @@ function resident_street(array $r, array $u, array $marks): bool
             return resident_fight($id, $them, 'leave') !== '';
         }
     }
-    $them = (int)$db->value('SELECT `r`.`userid` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `u`.`location` = ? AND `u`.`userid` <> ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND `u`.`hp` > `u`.`maxhp` / 2 AND (`u`.`gang` = 0 OR `u`.`gang` <> ?)
-        ORDER BY `u`.`userid` = ? DESC, ABS(CAST(`u`.`level` AS SIGNED) - ?) LIMIT 1', [(int)$u['location'], $id, (int)$u['gang'], (int)$r['rival'], (int)$u['level']], 0);
+    // their rival, when they are in the same city; or else somebody of about their own level, and not the same one for everybody
+    $fit = 'SELECT `u`.`userid`, `u`.`level` FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` AND `r`.`state` = 1 WHERE `u`.`location` = ? AND `u`.`user_level` = 0 AND `u`.`userid` <> ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND `u`.`hp` > `u`.`maxhp` / 2 AND (`u`.`gang` = 0 OR `u`.`gang` <> ?) AND ';
+    $with = [(int)$u['location'], $id, (int)$u['gang']];
+    $level = (int)$u['level'];
+    $them = (int)$r['rival'] > 0 ? (int)$db->value($fit . '`u`.`userid` = ?', [...$with, (int)$r['rival']], 0) : 0;
+    $them = $them ?: (int)(resident_nearest($level, 1, fn (int $a, int $b): array => $db->all($fit . '`u`.`level` BETWEEN ? AND ? ORDER BY ABS(CAST(`u`.`level` AS SIGNED) - ?) DIV 2, RAND() LIMIT 1', [...$with, $a, $b, $level]))[0]['userid'] ?? 0);
     return $them > 0 && resident_fight($id, $them, ['leave', 'leave', 'hospitalise'][random_int(0, 2)]) !== '';
 }
 

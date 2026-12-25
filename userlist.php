@@ -21,9 +21,10 @@ $pages = max(1, (int)ceil($total / USERLIST_PAGE));
 $page = min($pages, intdiv(in_int('st', 0, $_GET), USERLIST_PAGE) + 1);
 $st = ($page - 1) * USERLIST_PAGE;
 // $sort, $where and $ord are each one of the fixed answers above
+$who_is = "SELECT `u`.`userid` FROM `users` AS `u` LEFT JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` AND `r`.`state` = 1 WHERE {$where} ORDER BY {$sort} {$ord}, `u`.`userid` LIMIT " . USERLIST_PAGE . " OFFSET {$st}";
 $list = $db->all("SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`money`, `u`.`laston`, `u`.`donatordays`, `u`.`hospital`, `u`.`jail`, `g`.`gangPREF`, `g`.`gangID`, `g`.`gangNAME`, `r`.`starts`, `r`.`doing`, `r`.`trade`, `r`.`did_at` FROM `users` AS `u`
     LEFT JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` AND `r`.`state` = 1
-    LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0 WHERE {$where} ORDER BY {$sort} {$ord}, `u`.`userid` LIMIT " . USERLIST_PAGE . " OFFSET {$st}");
+    LEFT JOIN `gangs` AS `g` ON `g`.`gangID` = `u`.`gang` AND `u`.`gang` > 0 INNER JOIN ({$who_is}) AS `one` ON `one`.`userid` = `u`.`userid` ORDER BY {$sort} {$ord}, `u`.`userid`");
 people_prime(array_column($list, 'userid'));
 echo "<h3>Players</h3><p class='lede'>" . talk_count_people((int)$count['players'], (int)$count['residents'], fn (string $k): string => "userlist.php?who={$k}&amp;by={$by}&amp;ord={$ord}", $who) . " <a href='search.php'>Look for somebody</a> or <a href='usersonline.php'>see who is about</a>.</p><nav class='tabs' aria-label='Sort by'>";
 foreach ($sorts as $k => $label) {

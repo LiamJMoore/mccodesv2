@@ -188,7 +188,7 @@ function landmark_board(int $city, int $week, int $limit = 8): array
         $rows[] = ['userid' => (int)$r['userid'], 'username' => (string)$r['username'], 'best' => (int)$r['best'], 'house' => false];
     }
     if (isset(MCC_MARKS[$city])) {
-        $who = $db->all('SELECT u.`userid`, u.`username` FROM `v4_residents` AS r INNER JOIN `users` AS u ON u.`userid` = r.`userid` WHERE r.`state` = 1 ORDER BY MOD(r.`userid` * ?, 211), r.`userid` LIMIT 3', [$week % 200 + $city + 7]);
+        $who = $db->all('SELECT u.`userid`, u.`username` FROM (SELECT `userid`, CRC32(CONCAT(`userid`, ?)) AS `lot` FROM `v4_residents` WHERE `state` = 1 ORDER BY `lot` LIMIT 3) AS r INNER JOIN `users` AS u ON u.`userid` = r.`userid` ORDER BY r.`lot`', ["|{$week}|{$city}"]);
         foreach (landmark_house($city, $week) as $i => $score) {
             $rows[] = ['userid' => (int)($who[$i]['userid'] ?? 0), 'username' => (string)($who[$i]['username'] ?? ['The house', 'The house, on a bad day', 'A passer-by'][$i]), 'best' => $score, 'house' => true];
         }
