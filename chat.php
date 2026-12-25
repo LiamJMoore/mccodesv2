@@ -164,7 +164,7 @@ chat_seen($userid, $room['key']);
 $here = chat_here($room['key'], (int)$userid);
 $barred = chat_barred($me);
 $last = $list ? (int)end($list)['id'] : 0;
-$ignoring = $db->all('SELECT `u`.`userid`, `u`.`username` FROM `blacklist` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`bl_ADDED` WHERE `b`.`bl_ADDER` = ? ORDER BY `u`.`username`', [$userid]);
+$ignoring = $db->all('SELECT `u`.`userid`, `u`.`username` FROM `blacklist` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`bl_ADDED` WHERE `b`.`bl_ADDER` = ? ORDER BY ' . real_first_sql('u') . ', `u`.`username`', [$userid]);
 echo "<div class='chat' data-chat data-room='{$which}' data-key='{$room['key']}' data-last='{$last}' data-tk='{$tk}' data-max='" . MCC_CHAT_MAX . "' data-group='" . MCC_CHAT_GROUP . "'>
 <section class='chat-main' aria-label='Messages'><ol class='chat-log' id='chat-log' role='log' aria-live='polite' tabindex='0'>";
 $prev = null;

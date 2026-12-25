@@ -248,8 +248,8 @@ function resident_firms_step(array &$m, float $ms = MCC_RESIDENT_FIRM_MS): void
     if ($behind && !$left()) {
         return;                                                          // the books first: an owner looks at last night's figures
     }
-    // anybody can have a post, from level 1, so there are always some to be had: then nobody waits until a resident has the money
-    if (resident_firm_trades()['here'] >= MCC_RESIDENT_FIRM_LEAST && resident_firm_posts_free() < MCC_RESIDENT_POSTS_FREE) {
+    // anybody can have a post, from level 1, so there are always some to be had: then nobody waits until a resident has the money (a clock set a day off or more is somebody's who wants none opened)
+    if ((int)($m['firm'] ?? 0) < $now + 86400 && resident_firm_trades()['here'] >= MCC_RESIDENT_FIRM_LEAST && resident_firm_posts_free() < MCC_RESIDENT_POSTS_FREE) {
         resident_firm_open();
     }
     $open = (int)($m['firm'] ?? 0) <= $now;

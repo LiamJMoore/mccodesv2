@@ -79,7 +79,7 @@ function courier_plain(string $text): string
 }
 
 const MCC_COURIER_HUSH = "SELECT `u`.`userid`, `u`.`username` FROM `v3_perks` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid` WHERE `p`.`perk` = 'unnamed'
-                       UNION SELECT `userid`, `username` FROM `users` WHERE `fedjail` > 0";
+                       UNION SELECT `userid`, `username` FROM `users` WHERE `user_level` <> 0 AND `fedjail` > 0";
 
 /** Players who are not to be named: number => name. Those who asked, and those in federal jail. One query. */
 function courier_hush(): array
