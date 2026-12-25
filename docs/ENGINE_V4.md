@@ -45,6 +45,8 @@ database up to date (`tools/upgrade.php`) and opens the gate again. If any of it
   (`max_questions`). A root file that asks the database without the engine calls `questions_note()` before it ends, as `live.php` does.
 - A job of the new day (`crons/classes/CronOneDay.php`) that goes through all players uses `updateInBatches()`, or keeps its own place
   with `upTo()`: what a time limit cuts off goes on with the next run (`v4_cron_left`).
+- Work for the residents' minute is a house step (`resident_house_step()`). Three are done in a minute whatever they take (eight with more than two thousand residents, `MCC_ROUND_STEPS`), and more while all of them
+  together have taken less than a twentieth of the round (`MCC_STEP_SHARE`). So keep one under some ten milliseconds, and give it a `$due` if it mostly has nothing to do.
 
 ## The shell
 
