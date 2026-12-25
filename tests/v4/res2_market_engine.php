@@ -123,6 +123,19 @@ check(resident_prices()[(int)$r['item']]['made'] === 0, 'a recipe staff have put
 $db->exec('UPDATE `v3_recipes` SET `enabled` = 1, `min_level` = 0, `cost` = ? WHERE `id` = ?', [resident_cap(10), $r['id']]);
 check(resident_prices()[(int)$r['item']]['made'] === 0, 'and they do not ask for what the people who can make it could not sell');
 $db->exec('UPDATE `v3_recipes` SET `min_level` = ?, `cost` = ? WHERE `id` = ?', [$r['min_level'], $r['cost'], $r['id']]);
+$under = [];
+$seen = 0;
+foreach ([10, 20, 50, 100] as $level) {
+    for ($night = 0; $night < 60; $night++) {
+        foreach (landmark_stock(2, $level, time() + $night * 86400) as $id => $i) {
+            $seen += isset($made[$id]) ? 1 : 0;
+            if ($i['ask'] <= max((int)($prices[$id]['bid'] ?? 0), (int)($prices[$id]['made'] ?? 0))) {
+                $under[$i['itmname']] = [$i['ask'], $prices[$id]['bid'], $prices[$id]['made']];
+            }
+        }
+    }
+}
+check($seen > 0 && $under === [], 'what the night market has costs more than any of them pays for it', [$seen, $under]);
 
 // ---- selling to them
 $list = fn (int $item, int $price, int $qty, int $who = 2): int => $db->insert('itemmarket', ['imITEM' => $item, 'imADDER' => $who, 'imPRICE' => $price, 'imCURRENCY' => 'money', 'imQTY' => $qty]);
