@@ -1,0 +1,67 @@
+@charset "ISO-8859-1";
+@import url("../people.css?1");
+/* The Pecking Order: every city hall in a row at night, the ten who count on four steps, and what changed hands. */
+.page h4{margin:34px 0 10px}
+.pw-gov{margin:0 -26px;padding:26px 26px 0;background:#0E1119;border-block:1px solid var(--line)}
+.pw-head{display:flex;align-items:center;gap:22px}.pw-head p{margin:0;color:var(--mute);font-size:16px}
+.pw-head b{display:block;margin:2px 0 6px;font:900 clamp(30px,5vw,52px)/1 var(--disp);overflow-wrap:anywhere}.pw-head b a{color:var(--ink)}
+.pw-frame{flex:none;display:grid;place-content:center;padding:7px;background:#C9A24A;box-shadow:inset 0 0 0 2px #7D5E1C,0 14px 30px -14px #000}.pw-frame .face{display:block;border-radius:0}
+.none .pw-frame{width:100px;height:100px;background:#17171A;box-shadow:inset 0 0 0 2px var(--line2);color:#55524B}.none b{color:var(--mute)}
+.pw-dot{display:inline-block;width:12px;height:12px;margin-right:7px;background:var(--p)}
+.pw-parties{display:flex;gap:3px;margin:20px 0 0;padding:0;list-style:none}
+.pw-parties li{flex:var(--n) 1 0;min-width:0;padding-top:7px;border-top:8px solid var(--p);font-size:14px;line-height:1.25;overflow-wrap:anywhere}.pw-parties b{font:900 20px/1 var(--disp)}
+.pw-cities{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:18px -26px 0;padding:0;list-style:none}
+.pw-cities a{display:grid;align-content:start;height:100%;box-sizing:border-box;padding-bottom:14px;color:var(--ink)!important;text-align:center;text-decoration:none}
+.pw-hall{display:block;width:100%;height:auto;margin-bottom:8px;border-bottom:3px solid #23242C}
+.pw-cities b{font:900 18px/1.1 var(--disp)}.pw-cities span{padding:2px 4px 0;font-size:13.5px;line-height:1.25;overflow-wrap:anywhere}.page .pw-cities small{padding:2px 4px 0;color:var(--mute);font-size:12.5px;line-height:1.2}
+.pw-cities .dark b,.pw-cities .dark span{color:var(--mute)}.pw-cities .ours span,.page .pw-cities .ours small{color:var(--acc3)}
+.pw-cities a:hover b,.pw-cities a:focus-visible b{color:var(--acc3)}
+.pw-split{margin-top:30px}.pw-split>div{display:flex;gap:2px;height:26px}.pw-split i{display:block;flex-basis:0;min-width:3px;background:var(--s)}
+.s-heads{--s:#E3B53A}.s-gang{--s:#B4483F}.s-staff{--s:#4F86A8}.s-rest{--s:#3B3A3C}
+.pw-split ul{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:12px 0 0;padding:0;list-style:none}
+.pw-split li{padding-left:12px;border-left:4px solid var(--s);line-height:1.3}.pw-split b{display:block;font:900 30px/1 var(--disp);font-variant-numeric:tabular-nums}.page .pw-split small{display:block;color:var(--mute);font-size:13.5px}
+.pw-steps{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;margin:16px 0 0;padding:0;list-style:none}
+.pw-steps li{grid-column:span 3;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 14px;padding:14px;background:#19191C;border-top:4px solid #2C2C31}
+.pw-steps .k1{grid-column:3/span 8;background:#33270F;border-color:var(--acc);gap:6px 20px}
+.pw-steps .k2,.pw-steps .k3{grid-column:span 5;background:#251F14;border-color:var(--acc2)}.pw-steps .k2{grid-column:2/span 5}
+.pw-steps .k4,.pw-steps .k5,.pw-steps .k6{grid-column:span 4;background:#1D1B17;border-color:var(--acc-edge)}
+.pw-steps .face{display:block}
+.pw-n{float:left;margin-right:9px;color:var(--mute);font:900 24px/1 var(--disp);font-variant-numeric:tabular-nums}.k1 .pw-n{color:var(--acc);font-size:44px}.k2 .pw-n,.k3 .pw-n{color:var(--acc2);font-size:32px}
+.pw-who{font-weight:600;font-size:16px;line-height:1.25;overflow-wrap:anywhere}.k1 .pw-who{font:900 32px/1.1 var(--disp)}.k2 .pw-who,.k3 .pw-who{font:900 23px/1.1 var(--disp)}
+.pw-steps p{clear:left;margin:4px 0 0;font-size:14px;line-height:1.35;color:var(--mute);overflow-wrap:anywhere}.pw-steps p a{color:var(--ink)}
+.pw-clout{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px}.pw-clout .bar{grid-column:1/-1;height:6px}.pw-clout em{font-style:normal;font-weight:600;font-size:13px}
+.pw-up{color:var(--good)}.pw-down{color:var(--bad)}.pw-new{color:var(--acc3)}.pw-still{color:var(--mute)}
+.pw-up::before,.pw-down::before{content:"";display:inline-block;margin-right:3px;vertical-align:1px;border:5px solid transparent;border-top:0;border-bottom:8px solid currentColor}.pw-down::before{transform:rotate(180deg)}
+@media (min-width:1000px){.pw-steps .k7,.pw-steps .k8,.pw-steps .k9,.pw-steps .k10{grid-template-columns:minmax(0,1fr);align-content:start}}
+.page p.pw-you{max-width:none;margin:16px 0 0;padding:14px 16px;background:var(--card2);font-size:16px}
+.pw-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px}
+.pw-list{margin:0;padding:0;list-style:none}
+.pw-list li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 14px;padding:12px 0;border-bottom:1px solid var(--line)}.pw-list.firms li{grid-template-columns:minmax(0,1fr) auto}
+.pw-list p{margin:2px 0 6px;color:var(--mute);font-size:14px;line-height:1.4}.pw-list .bar{height:5px}
+.pw-list b{text-align:right;font:900 24px/1 var(--disp);font-variant-numeric:tabular-nums}.pw-list b small{display:block;margin-top:3px;font:400 12.5px var(--body);color:var(--mute)}
+.pw-scene svg{display:block;width:100%;height:auto;aspect-ratio:8/3}.pw-scene{display:block}
+.pw-feuds ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:0;padding:0;list-style:none}
+.pw-feuds li{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;padding:14px;background:#231415}
+.pw-feuds a{display:grid;justify-items:center;gap:6px;text-align:center;line-height:1.2;font-size:15px}
+.pw-feuds b{display:flex;align-items:baseline;gap:6px;font:900 34px/1 var(--disp);font-variant-numeric:tabular-nums}.pw-feuds small{font:400 13px var(--body);color:var(--mute)}
+.page p.pw-rich{max-width:none;margin:26px 0 0;font-size:16px;color:var(--mute)}.pw-rich b{margin-right:4px;font:900 34px/1 var(--disp);color:var(--ink)}
+.pw-record h5{margin:22px 0 2px;font:700 20px/1.2 var(--disp);color:var(--acc3)}.pw-record ul{margin:0;padding:0;list-style:none}
+.pw-record li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.pw-record li p{margin:0;max-width:none;line-height:1.45;overflow-wrap:anywhere}.pw-record li .ic{align-self:start;margin-top:2px;color:var(--mute)}.page .pw-record li small{color:var(--mute);font-size:13px;white-space:nowrap}
+.pw-record .w1 p{color:var(--mute);font-size:14px}.pw-record .w3 p{font:700 22px/1.25 var(--disp)}.pw-record .w3 .ic{color:var(--acc)}.pw-record .w3 p a{font-weight:900}
+@media (max-width:1100px){.pw-two{grid-template-columns:minmax(0,1fr)}.pw-steps li{grid-column:span 6}}
+@media (max-width:700px){
+  .pw-gov{margin:0 -14px;padding:18px 14px 0}.pw-head{gap:14px;align-items:start}.pw-head .face{width:92px;height:92px}.pw-frame{padding:5px}.none .pw-frame{width:76px;height:76px}.pw-head p{font-size:14.5px}
+  .pw-cities{grid-template-columns:repeat(8,minmax(0,1fr));margin:16px -14px 0}.pw-cities li{grid-column:span 2}.pw-cities li:nth-child(13):nth-last-child(2){grid-column:3/span 2}.pw-cities b{font-size:16px}.pw-cities span{font-size:12.5px}
+  .pw-parties li{min-width:76px}
+  .pw-split ul{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .pw-steps li,.pw-steps .k2,.pw-steps .k3,.pw-steps .k4,.pw-steps .k5,.pw-steps .k6{grid-column:1/-1;padding:12px}
+  .pw-steps .k1{grid-column:1/-1;padding:14px 12px}.k1 .face{width:92px;height:92px}.k1 .pw-who{font-size:26px}.k2 .face,.k3 .face{width:72px;height:72px}
+  .pw-scene{margin-inline:-14px}.pw-feuds ul{grid-template-columns:minmax(0,1fr)}
+  .pw-record li{grid-template-columns:20px minmax(0,1fr);gap:4px 10px}.pw-record li small{grid-column:2}.pw-record .w3 p{font-size:20px}
+}
+@media (prefers-reduced-motion:no-preference){
+  .pw-flag{animation:pw-flag 3.6s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:left}.pw-lamp{animation:pw-lamp 7s steps(1) infinite}
+  .pw-cities li:nth-child(3n) .pw-flag{animation-duration:4.7s}.pw-cities li:nth-child(even) .pw-lamp{animation-delay:-3.100s}
+  @keyframes pw-flag{to{transform:skewY(7deg) scaleX(.9)}}@keyframes pw-lamp{92%{opacity:1}94%{opacity:.35}97%{opacity:1}}
+}

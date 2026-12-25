@@ -27,7 +27,7 @@ $token = request_csrf_code('residents');
 $cities = array_column($db->all('SELECT `c`.`cityid`, `c`.`cityname`, COUNT(*) AS `n` FROM `v4_residents` AS `r` INNER JOIN `cities` AS `c` ON `c`.`cityid` = `r`.`home` WHERE `r`.`state` = 1 GROUP BY `c`.`cityid`, `c`.`cityname` ORDER BY `c`.`cityminlevel`, `c`.`cityid`'), null, 'cityid');
 $city = in_int('city', (int)$ir['location'], $_GET);
 $city = isset($cities[$city]) ? $city : (int)(array_key_first($cities) ?? 0);
-echo "<h3>Residents</h3><p class='lede'>These people are played by the computer, and they are marked wherever you meet them. They work, trade, fight and hold grudges by the rules you do. When enough players arrive, they make room.</p>{$said}";
+echo "<h3>Residents</h3><p class='lede'>These people are played by the computer, and they are marked wherever you meet them. They work, trade, fight and hold grudges by the rules you do. When enough players arrive, they make room.</p>" . power_teaser() . $said;
 $job = resident_job($userid);
 // who has work: only for somebody who could say yes to it
 echo $job !== null ? resident_job_card($job, $token) : resident_work_html(resident_work($ir), $token);
