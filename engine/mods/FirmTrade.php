@@ -138,7 +138,7 @@ function firm_deal_take(int $id, int $userid, int $total): array|string
         $out = ['good' => $d['good'], 'qty' => $qty, 'total' => $total, 'selling' => !$d['by_seller'], 'name' => $other['name']];
         return true;
     });
-    if (count($owners) === 2) {                                   // a contract with yourself is housekeeping
+    if (count($owners) === 2 && nw_strangers(...$owners)) {       // a contract with yourself is housekeeping, under whatever name
         foreach ($owners as $o) {
             progress_add($o, 'contracts');
         }
