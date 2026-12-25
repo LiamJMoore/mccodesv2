@@ -766,7 +766,8 @@ check(lotto_buy(2, 0, '2026-02-01') !== null && lotto_buy(2, 5, '2026-02-01') ==
 $db->exec('UPDATE `users` SET `money` = 500 WHERE `userid` = 4');
 check(str_contains((string)lotto_buy(4, 1, '2026-02-01'), 'need') && lotto_today(4, '2026-02-01')['mine'] === 0, 'tickets you cannot pay for are not issued');
 $t = lotto_today(2, '2026-02-01');
-check($t['tickets'] === 40 && $t['players'] === 2 && $t['mine'] === 25 && $t['pot'] === 40 * 800 + MCC_LOTTO_HOUSE_ADDS && lotto_pot(0) === 0, 'the pot is 80% of ticket money plus the house\'s share');
+check($t['tickets'] === 40 && $t['players'] === 2 && $t['mine'] === 25 && $t['pot'] === 40 * 800 + MCC_LOTTO_HOUSE_ADDS && lotto_pot(0, 0) === 0, 'the pot is 80% of ticket money plus the house\'s share');
+check(lotto_pot(25, 1) === 20000 && lotto_pot(25, 1) < 25 * MCC_LOTTO_TICKET && lotto_pot(25, 2) === 20000 + MCC_LOTTO_HOUSE_ADDS, 'the house adds nothing for somebody who plays alone: they cannot win more than they paid');
 $db->exec("UPDATE `settings` SET `conf_value` = '2026-02-01' WHERE `conf_name` = 'engine_lotto_day'");
 check(lotto_settle('2026-02-01') === 0 && (int)$db->value('SELECT COUNT(*) FROM `v3_lotto_draws`') === 0, 'a day is not drawn before it has ended');
 $before = $bal(3)['money'];

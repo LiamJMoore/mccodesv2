@@ -382,7 +382,7 @@ function dirt_local(int $city): ?array
     $turn = [dirt_turn('soul'), dirt_turn('folk')];
     $gone = array_flip(array_map(fn (array $r): string => $r['who'], $db->all("SELECT `who` FROM `v4_dirt` WHERE `target` = 0 AND ((`deed` = 'soul' AND `ref` = ?) OR (`deed` = 'folk' AND `ref` = ?))", $turn)));
     $souls = array_values(array_filter(array_keys(souls_here($city)), fn (string $id): bool => !isset($gone[$id])));
-    $folk = array_map(fn (array $r): string => "r{$r['userid']}", $db->all('SELECT `r`.`userid` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `u`.`location` = ? ORDER BY RAND() LIMIT 8', [$city]));
+    $folk = array_map(fn (int $id): string => "r{$id}", resident_some(8, '`u`.`location` = ?', [$city]));
     $folk = array_values(array_filter($folk, fn (string $id): bool => !isset($gone[$id])));
     if (!$souls && !$folk) {
         return null;

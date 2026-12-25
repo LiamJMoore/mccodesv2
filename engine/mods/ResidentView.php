@@ -150,7 +150,8 @@ function resident_house(array $people, string $name): string
 function resident_strip(string $what, int $city = 0): string
 {
     global $db;
-    $rows = $db->all('SELECT `u`.`userid`, `u`.`username` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `r`.`doing` = ? AND `r`.`did_at` > ?' . ($city > 0 ? ' AND `u`.`location` = ? AND NOT ' . seek_unseen_sql('u', time()) : '') . ' ORDER BY `r`.`did_at` DESC LIMIT 3', [$what, time() - MCC_RESIDENT_LATELY, ...($city > 0 ? [$city] : [])]);
+    // from whoever was here last backwards, until there are three: not through everybody who was
+    $rows = $db->all('SELECT STRAIGHT_JOIN `u`.`userid`, `u`.`username` FROM `v4_residents` AS `r` FORCE INDEX (`busy`) INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `r`.`doing` = ? AND `r`.`did_at` > ?' . ($city > 0 ? ' AND `u`.`location` = ? AND NOT ' . seek_unseen_sql('u', time()) : '') . ' ORDER BY `r`.`did_at` DESC LIMIT 3', [$what, time() - MCC_RESIDENT_LATELY, ...($city > 0 ? [$city] : [])]);
     if (!$rows) {
         return '';
     }

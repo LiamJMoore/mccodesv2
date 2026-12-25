@@ -667,9 +667,8 @@ function blackout_posts(int $night): array
 /** Eight residents who are up for it, four a side: [[number, side], ...]. */
 function blackout_residents(): array
 {
-    global $db;
-    $ids = array_column($db->all('SELECT `r`.`userid` FROM `v4_residents` AS `r` WHERE `r`.`state` = 1 ORDER BY RAND() LIMIT 8'), 'userid');
-    return array_map(fn (int $i, string|int $id): array => [(int)$id, $i % 2], array_keys($ids), $ids);
+    $ids = resident_some(8);
+    return array_map(fn (int $i, int $id): array => [$id, $i % 2], array_keys($ids), $ids);
 }
 
 /**

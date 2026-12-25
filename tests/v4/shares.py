@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools", "dev"))
 from gamelib import Server, Session, sql  # noqa: E402
@@ -67,6 +68,10 @@ def stop_clock():
 
 
 def start_clock(behind):
+    # prices move every quarter of an hour by the clock on the wall: one of those in the middle of a check would be a move nobody had counted on
+    left = 900 - time.time() % 900
+    if left < 30:
+        time.sleep(left + 1)
     sql(f"UPDATE settings SET conf_value = UNIX_TIMESTAMP() DIV 900 - {behind} WHERE conf_name = 'engine_stock_tick'")
 
 

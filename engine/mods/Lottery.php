@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 /**
  * The daily lottery. Tickets cost game money. At midnight (server time) one ticket is drawn and its owner wins the
- * pot: most of what was spent on tickets that day, plus a little from the house. The rest leaves the game.
+ * pot: most of what was spent on tickets that day, plus a little from the house when two players or more are in it.
+ * The rest leaves the game.
  *
  * It is played with game money only, the odds are shown before you buy, and there is a cap on tickets a day, so
  * nobody can buy the draw.
@@ -11,7 +12,7 @@ declare(strict_types=1);
 const MCC_LOTTO_TICKET = 1000;             // game money per ticket
 const MCC_LOTTO_MAX_A_DAY = 25;            // tickets one player may buy for one draw
 const MCC_LOTTO_POT_PERCENT = 80;          // share of ticket money that goes into the pot
-const MCC_LOTTO_HOUSE_ADDS = 10000;        // added to every pot, so an early ticket is still worth buying
+const MCC_LOTTO_HOUSE_ADDS = 10000;        // added to the pot when there are two players in it: one alone would win their own money back and this on top, every night
 
 /** Today's draw so far: ['day', 'tickets' => all, 'players', 'pot', 'mine' => this player's tickets]. */
 function lotto_today(int $userid, ?string $day = null): array
@@ -19,13 +20,13 @@ function lotto_today(int $userid, ?string $day = null): array
     global $db;
     $day ??= date('Y-m-d');
     $t = $db->row('SELECT COALESCE(SUM(`tickets`), 0) AS `tickets`, COUNT(*) AS `players` FROM `v3_lotto_tickets` WHERE `day` = ? AND `tickets` > 0', [$day]);
-    return ['day' => $day, 'tickets' => (int)$t['tickets'], 'players' => (int)$t['players'], 'pot' => lotto_pot((int)$t['tickets']),
+    return ['day' => $day, 'tickets' => (int)$t['tickets'], 'players' => (int)$t['players'], 'pot' => lotto_pot((int)$t['tickets'], (int)$t['players']),
             'mine' => (int)$db->value('SELECT `tickets` FROM `v3_lotto_tickets` WHERE `day` = ? AND `userid` = ?', [$day, $userid], 0)];
 }
 
-function lotto_pot(int $tickets): int
+function lotto_pot(int $tickets, int $players): int
 {
-    return $tickets > 0 ? intdiv($tickets * MCC_LOTTO_TICKET * MCC_LOTTO_POT_PERCENT, 100) + MCC_LOTTO_HOUSE_ADDS : 0;
+    return $tickets > 0 ? intdiv($tickets * MCC_LOTTO_TICKET * MCC_LOTTO_POT_PERCENT, 100) + ($players > 1 ? MCC_LOTTO_HOUSE_ADDS : 0) : 0;
 }
 
 /** Buy tickets for today's draw. Null when bought, or why not. */
@@ -83,7 +84,7 @@ function lotto_settle(?string $today = null, ?callable $pick = null): int
                     break;
                 }
             }
-            $pot = lotto_pot($total);
+            $pot = lotto_pot($total, count($entries));
             // the draw's own row is its receipt: a day is drawn, and paid, once
             if ($db->exec('INSERT IGNORE INTO `v3_lotto_draws` (`day`, `tickets`, `players`, `pot`, `winner`) VALUES (?, ?, ?, ?, ?)', [$day, $total, count($entries), $pot, $winner]) !== 1) {
                 return;

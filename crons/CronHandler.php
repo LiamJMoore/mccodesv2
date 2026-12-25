@@ -127,10 +127,21 @@ class CronHandler
     }
 
     /**
-     * The players' ids cut into ranges of BATCH players, as [first, last] pairs.
+     * The players' ids cut into ranges of BATCH players, as [first, last] pairs. Looked up once for a run, which may have five jobs that ask:
+     * whoever joins in the meantime is new, and has nothing to catch up on.
      * @return Generator
      */
     protected function playerRanges(): Generator
+    {
+        static $ranges = [], $read = 0.0;
+        if (microtime(true) - $read > 20) {
+            $ranges = iterator_to_array($this->lookUpRanges(), false);
+            $read   = microtime(true);
+        }
+        yield from $ranges;
+    }
+
+    private function lookUpRanges(): Generator
     {
         $from = (int)$this->db->value('SELECT MIN(userid) FROM users', [], 0);
         $end  = (int)$this->db->value('SELECT MAX(userid) FROM users', [], -1);
