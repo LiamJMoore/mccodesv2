@@ -318,10 +318,10 @@ function rail_look(string $what, array $guards, string $cargo, Closure $r): arra
 // ---------------------------------------------------------------- reading
 
 /** @return array<string, int> what a player is to the railway */
-function rail_me(int $userid): array
+function rail_me(int $userid, bool $lock = false): array
 {
     global $db;
-    return array_map('intval', $db->row('SELECT `train`, `free_at`, `safe`, `robbed`, `unseen`, `wall_until` FROM `v4_rail_players` WHERE `userid` = ?', [$userid]) ?? ['train' => 0, 'free_at' => 0, 'safe' => 0, 'robbed' => 0, 'unseen' => 0, 'wall_until' => 0]);
+    return array_map('intval', $db->row('SELECT `train`, `free_at`, `safe`, `robbed`, `unseen`, `wall_until` FROM `v4_rail_players` WHERE `userid` = ?' . ($lock ? ' FOR UPDATE' : ''), [$userid]) ?? ['train' => 0, 'free_at' => 0, 'safe' => 0, 'robbed' => 0, 'unseen' => 0, 'wall_until' => 0]);
 }
 
 /**
@@ -507,7 +507,7 @@ function rail_fit(int $userid, string $side): array|string
         return 'Nobody on the railway will talk business with you before level ' . MCC_RAIL_LEVEL . '. You can watch.';
     }
     $db->exec('INSERT IGNORE INTO `v4_rail_players` (`userid`) VALUES (?)', [$userid]);
-    $me = rail_me($userid);
+    $me = rail_me($userid, true);                              // as it is now: the train was read first, and an ordinary look would still see what was true then
     return match (true) {
         $me['train'] > 0 => 'You have a train already. One at a time.',
         $me['free_at'] > time() => 'You have had your train for today. You are fit for another ' . (date('Y-m-d', $me['free_at']) === date('Y-m-d') ? 'at ' : 'tomorrow, at ') . date('H:i', $me['free_at']) . '.',
