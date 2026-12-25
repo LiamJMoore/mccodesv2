@@ -291,6 +291,12 @@ function firm_close(int $id, int $userid, int $ver): array|string
             firm_pay_owed($f);
             $total = $f['till'];
         }
+        $rent = min((int)($f['st']['arrears'] ?? 0), $total);     // then the rent that is behind, as when money is drawn
+        if ($rent > 0) {
+            $total -= $rent;
+            firm_book($f['id'], ['fees' => $rent]);
+        }
+        $f['st']['arrears'] = 0;
         firm_book($f['id'], ['drawn' => $total]);
         firm_note($f['id'], ['The doors closed for the last time.']);
         $f['till'] = 0;
