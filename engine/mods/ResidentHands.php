@@ -8,7 +8,7 @@ declare(strict_types=1);
  * WHAT A COMPANY WANTS. There is work for so many at size 1 (MCC_HANDS), and for more with every size. What they bring in goes by the trade there is, and each one more brings
  *     less than the last (resident_hands_bring()), so an owner takes on as many as pay for themselves, as well as that owner can judge. They are let go when trade falls or a week was bad.
  * WHAT THEY GET. A day's wage out of the till when the day is closed, after the players, the bills and the rent. A company that does well has to pay more, or a rival does. Two days
- *     without pay and half of them walk. Of a good day's profit they have a share (MCC_HANDS_SHARE), which is how the money of a few owners gets about. Nothing is owed to them afterwards, so a city that stood still for a week has no bill waiting for it: each day pays its own.
+ *     without pay and half of them walk. Of a good day's profit they have a share (MCC_HANDS_SHARE), once the bad days before it are made good, which is how the money of a few owners gets about. Nothing is owed to them afterwards, so a city that stood still for a week has no bill waiting for it: each day pays its own.
  * WHERE THE MONEY GOES. Into what they have put by (v4_resident_means, resident_purses()), less what living costs. It is in no pocket and in no bank. No player can mug it, win it, sell to it or
  *     charge it rent, so what a player can get out of residents is what it was before anybody here had a wage. Residents at a post are paid the same way.
  * WHO THEY ARE. Never an owner, somebody at a post, the boss of a gang or whoever runs a city. In bed or in a cell when the day is closed they bring nothing and are paid nothing. Being
@@ -24,6 +24,9 @@ const MCC_HANDS = ['stand' => [2, 450], 'cart' => [2, 480], 'garage' => [5, 700]
 const MCC_HANDS_BRING = 2.2;               // what the first of them brings on an ordinary day, in wages. See resident_hands_bring()
 const MCC_HANDS_PAY = [85, 160];           // percent of that wage: the least anybody pays, and the most
 const MCC_HANDS_SHARE = 45;                // percent of what a good day has left, over and above an ordinary one, that is theirs. The more a company makes, the more of it goes to those who made it
+const MCC_HANDS_BEHIND = 5;                // ordinary days' takings: the most that bad days can leave to be made good before there is a share again
+const MCC_HANDS_RAMP = 5;                  // days an owner takes to fill a payroll at the least, so that there is time to see what the first of them bring
+const MCC_HANDS_LOOK = 1000;               // people looked over in one step of resident_hands_tidy()
 const MCC_HANDS_UNPAID = 2;                // days without all of the wage before half of them walk out
 const MCC_HANDS_LIVING = 3;                // percent of what they have put by that a day costs them
 const MCC_HANDS_NEWS = 12;                 // so many taken on or let go at once is worth a line now and then
@@ -41,6 +44,12 @@ function resident_hands_bring(string $kind, int $size, int $n, float $trade): fl
     $full = max(1, resident_hands_full($kind, $size));
     $x = min(1.0, $n / $full);
     return MCC_HANDS[$kind][1] * $full * MCC_HANDS_BRING * $trade * ($x - $x * $x / 3);
+}
+
+/** The trade a company has, 1 being all that one of its size could wish for: its own pull, and what the others leave of the custom. */
+function resident_hands_trade(array $f, float $crowd): float
+{
+    return min(1.4, $f['pull'] / 100 / firm_scale($f['size']) * $crowd);
 }
 
 /** The number on the payroll and what a day of them costs: [n, wages]. */
@@ -78,7 +87,7 @@ function resident_purses(array $paid): void
 function resident_hands_day(array &$f, array &$r, float $crowd, int $end, bool $open): void
 {
     global $db;
-    $trade = min(1.4, $f['pull'] / 100 / firm_scale($f['size']) * $crowd);
+    $trade = resident_hands_trade($f, $crowd);
     $roll = $f['st']['roll'] ?? ['trade' => $trade, 'pay' => 100, 'short' => 0];
     if ($open) {
         $roll['trade'] = round(0.8 * $roll['trade'] + 0.2 * $trade, 3);
@@ -95,7 +104,10 @@ function resident_hands_day(array &$f, array &$r, float $crowd, int $end, bool $
         $can = max(0, min($bill, $f['till'] - $r['keep'] - (int)(firm_gross($f) * MCC_FIRMS[$f['kind']]['fees'])));
         $part *= $bill > 0 ? $can / $bill : 0;
         $left = $r['sales'] + $r['other'] - $r['goods'] - $r['wages'] - $r['hands'] - $r['running'] - $r['fees'] - $r['upkeep'] - $r['losses'] - $can;
-        $extra = $can < $bill ? 0 : (int)max(0, min(($left - MCC_RESIDENT_FIRM_GAIN * firm_gross($f)) * MCC_HANDS_SHARE / 100, $f['till'] - $r['keep'] - $can));
+        // some trades have nine lean days and a fat one: what the lean ones cost comes off first, or the owner would pay for those alone and share the rest
+        $over = $left - MCC_RESIDENT_FIRM_GAIN * firm_gross($f) + (int)($roll['behind'] ?? 0);
+        $roll['behind'] = (int)max(-MCC_HANDS_BEHIND * firm_gross($f), min(0, $over));
+        $extra = $can < $bill ? 0 : (int)max(0, min($over * MCC_HANDS_SHARE / 100, $f['till'] - $r['keep'] - $can));
         $paid = array_map(fn (int $w): int => (int)($w * $part + $extra * $w / array_sum($wages)), $wages);
         $sum = array_sum($paid);
         $f['till'] -= $sum;
@@ -131,7 +143,10 @@ function resident_hands_leave(int ...$ids): void
 function resident_hands_moved(int $id): void
 {
     global $db;
-    $db->exec('DELETE `h` FROM `v4_resident_hands` AS `h` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `h`.`userid` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `h`.`firm` WHERE `h`.`userid` = ? AND `f`.`city` <> `r`.`home`', [$id]);
+    // looked up first: a DELETE that joined them would hold the company as well, and whoever calls this has people locked already
+    if ($db->value('SELECT 1 FROM `v4_resident_hands` AS `h` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `h`.`userid` INNER JOIN `v4_firms` AS `f` ON `f`.`id` = `h`.`firm` WHERE `h`.`userid` = ? AND `f`.`city` <> `r`.`home`', [$id]) !== null) {
+        resident_hands_leave($id);
+    }
 }
 
 /** Up to $n residents with no company, no post and nothing to run: those of this city who are in no gang first, then of any city, then anybody. Found from a number thrown at random onwards. */
@@ -213,7 +228,8 @@ function resident_hands_look(array &$f): void
 {
     global $db;
     $won = resident_firm_results($f);
-    $f['st']['roll'] ??= ['trade' => 0.8, 'pay' => 100, 'short' => 0];
+    // one that has just opened hopes for the best. One that was here before anybody had hands knows what trade it has
+    $f['st']['roll'] ??= ['trade' => time() - $f['opened'] < 2 * 86400 ? 0.8 : round(resident_hands_trade($f, resident_firm_crowd($f['kind'])), 3), 'pay' => 100, 'short' => 0];
     $was = (int)$f['st']['roll']['pay'];
     $pay = $was + max(-10, min(10, resident_hands_pay($f, $won) - $was));
     $f['st']['roll']['pay'] = $pay;
@@ -234,7 +250,7 @@ function resident_hands_look(array &$f): void
         firm_note($f['id'], [$gone === 1 ? 'One of the hands was let go.' : "{$gone} of the hands were let go."]);
         resident_hands_said($f, $gone, 'has let %d people go at ');
     } elseif ($want > $n) {
-        $more = min($want - $n, max(2, (int)ceil($full / 3)), intdiv(max(0, intdiv($f['till'], 3) - $day), $wage));       // three days of all of them in the till, or they are not asked in
+        $more = min($want - $n, max(2, (int)ceil($full / MCC_HANDS_RAMP)), intdiv(max(0, intdiv($f['till'], 3) - $day), $wage));       // three days of all of them in the till, or they are not asked in
         $came = $more > 0 ? resident_hands_hire($f, $more, $wage) : 0;
         if ($came > 0) {
             firm_note($f['id'], [$came === 1 ? 'Took on another hand.' : "Took on {$came} hands."]);
@@ -251,15 +267,26 @@ function resident_hands_said(array $f, int $n, string $what): void
     }
 }
 
-/** Once a day, whoever was missed: hands of a company that is not there any more, those who are not hands any more, and whoever has a gang or a city to run by now. Returns how many. */
-function resident_hands_tidy(): int
+/**
+ * Once a day, whoever was missed: hands of a company that is not there any more, those who are not hands any more, and whoever has a gang or a city to run by now. So many people at a time (MCC_HANDS_LOOK),
+ * $m['hands'] being where it has got to, 0 when it is through. They are looked up without holding anybody up, and only what has to change is written. Returns how many went.
+ */
+function resident_hands_tidy(array &$m): int
 {
     global $db;
+    $from = max(1, (int)($m['hands'] ?? 1));
+    $to = $from + MCC_HANDS_LOOK - 1;
+    $m['hands'] = $to < (int)$db->value('SELECT GREATEST((SELECT COALESCE(MAX(`userid`), 0) FROM `v4_resident_hands`), (SELECT COALESCE(MAX(`userid`), 0) FROM `v4_resident_means`))') ? $to + 1 : 0;
     // whoever has had no wage for a week has gone on living all the same
-    $db->exec('UPDATE `v4_resident_means` SET `saved` = FLOOR(`saved` * EXP(-' . MCC_HANDS_LIVING / 100 . ' * (? - `at`) / 86400)), `worth` = `saved`, `at` = ? WHERE `next` = ' . MCC_HANDS_NEVER . ' AND `at` < ?', [time(), time(), time() - 7 * 86400]);
-    return $db->exec("DELETE `h` FROM `v4_resident_hands` AS `h` LEFT JOIN `v4_firms` AS `f` ON `f`.`id` = `h`.`firm` AND `f`.`npc` = 1 AND `f`.`state` = 'open' LEFT JOIN `v4_residents` AS `r` ON `r`.`userid` = `h`.`userid` AND `r`.`state` = 1
-        LEFT JOIN `v4_firm_staff` AS `s` ON `s`.`userid` = `h`.`userid` LEFT JOIN `v4_firms` AS `o` ON `o`.`owner` = `h`.`userid` WHERE `f`.`id` IS NULL OR `r`.`userid` IS NULL OR `s`.`userid` IS NOT NULL OR `o`.`id` IS NOT NULL
-        OR `h`.`userid` IN (SELECT `gangPRESIDENT` FROM `gangs`) OR `h`.`userid` IN (SELECT `userid` FROM `v4_hall_terms` WHERE `week` = ? AND `ousted` = 0)", [turf_week()]);
+    $idle = array_column($db->all('SELECT `userid` FROM `v4_resident_means` WHERE `userid` BETWEEN ? AND ? AND `next` = ' . MCC_HANDS_NEVER . ' AND `at` < ?', [$from, $to, time() - 7 * 86400]), 'userid');
+    if ($idle) {
+        $db->exec('UPDATE `v4_resident_means` SET `saved` = FLOOR(`saved` * EXP(-' . MCC_HANDS_LIVING / 100 . ' * GREATEST(0, ? - CAST(`at` AS SIGNED)) / 86400)), `worth` = `saved`, `at` = ? WHERE `userid` IN (' . implode(', ', $idle) . ') AND `next` = ' . MCC_HANDS_NEVER, [time(), time()]);
+    }
+    $gone = array_map('intval', array_column($db->all("SELECT `h`.`userid` FROM `v4_resident_hands` AS `h` LEFT JOIN `v4_firms` AS `f` ON `f`.`id` = `h`.`firm` AND `f`.`npc` = 1 AND `f`.`state` = 'open' LEFT JOIN `v4_residents` AS `r` ON `r`.`userid` = `h`.`userid` AND `r`.`state` = 1
+        LEFT JOIN `v4_firm_staff` AS `s` ON `s`.`userid` = `h`.`userid` WHERE `h`.`userid` BETWEEN ? AND ? AND (`f`.`id` IS NULL OR `r`.`userid` IS NULL OR `s`.`userid` IS NOT NULL OR EXISTS (SELECT 1 FROM `v4_firms` AS `o` WHERE `o`.`owner` = `h`.`userid`)
+        OR `h`.`userid` IN (SELECT `gangPRESIDENT` FROM `gangs`) OR `h`.`userid` IN (SELECT `userid` FROM `v4_hall_terms` WHERE `week` = ? AND `ousted` = 0))", [$from, $to, turf_week()]), 'userid'));
+    resident_hands_leave(...$gone);
+    return count($gone);
 }
 
 /* ---- what is shown ---- */

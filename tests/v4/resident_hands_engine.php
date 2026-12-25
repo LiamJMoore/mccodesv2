@@ -272,7 +272,121 @@ check(firm_get($c)['state'] === 'closed' && $hands($c) === [] && count($hands($d
 $db->exec('INSERT INTO `v4_resident_hands` (`userid`, `firm`, `wage`, `since`) VALUES (?, ?, 100, 0), (?, ?, 100, 0)', [$left[2], $c, (int)firm_get($d)['owner'], $d]);
 $db->exec('UPDATE `v4_resident_means` SET `at` = 1 WHERE `next` = ?', [MCC_HANDS_NEVER]);
 $rest = count($hands($d));
-check(resident_hands_tidy() === 2 && count($hands($d)) === $rest - 1, 'and once a day whoever was missed is found');
+$m = ['hands' => 1];
+$other = new mysqli($_CONFIG['hostname'], $_CONFIG['username'], $_CONFIG['password'], $_CONFIG['database']);
+$other->query('SET innodb_lock_wait_timeout = 1');
+/** Whether somebody else can write this now. */
+$free = function (string $sql) use ($other): bool {
+    try {
+        return (bool)$other->query($sql);
+    } catch (mysqli_sql_exception $e) {
+        return $e->getCode() === 1205 ? false : throw $e;
+    }
+};
+$went = 0;
+$db->transaction(function () use (&$m, &$went, $free, $hands, $d): void {
+    $went = resident_hands_tidy($m);
+    $who = array_key_first($hands($d));
+    check($free("UPDATE `v4_residents` SET `wins` = `wins` + 1 WHERE `userid` = {$who}") && $free("UPDATE `v4_firms` SET `ver` = `ver` + 1 WHERE `id` = {$d}"), 'looking over the payrolls holds up nobody who is on one, nor the company');
+});
+check($went === 2 && count($hands($d)) === $rest - 1 && $m['hands'] === 0, 'and once a day whoever was missed is found', [$went, $m]);
+$db->run('UPDATE `v4_resident_hands` SET `userid` = 900000 + `userid` WHERE `firm` = ?', [$d]);
+$m = ['hands' => 1];
+$n = [resident_hands_tidy($m), $m['hands']];
+for ($i = 0; $i < 2000 && $m['hands'] > 0; $i++) {
+    $n[0] += resident_hands_tidy($m);
+}
+check($n[0] === $rest - 1 && $n[1] === MCC_HANDS_LOOK + 1 && $m['hands'] === 0, 'a part of them at a time, and all of them in the end', $n);
+foreach (resident_hands_find($city, $rest) as $id) {
+    $db->exec('INSERT INTO `v4_resident_hands` (`userid`, `firm`, `wage`, `since`) VALUES (?, ?, 1700, 0)', [$id, $d]);
+}
+
+// the water takes one away, and the company is not held by whoever writes that down
+$id = array_key_last($hands($d));
+$home = (int)$db->value('SELECT `home` FROM `v4_residents` WHERE `userid` = ?', [$id]);
+$db->exec('UPDATE `v4_firms` SET `city` = ? WHERE `id` = ?', [$home, $d]);
+resident_hands_moved($id);
+check(isset($hands($d)[$id]), 'one who has not moved stays');
+$db->transaction(function () use ($db, $id, $home, $d, $free): void {
+    $db->exec('UPDATE `v4_residents` SET `home` = ? WHERE `userid` = ?', [$home === 1 ? 2 : 1, $id]);
+    resident_hands_moved($id);
+    check($free("UPDATE `v4_firms` SET `ver` = `ver` + 1 WHERE `id` = {$d}"), 'a move leaves the company to whoever wants it');
+});
+check(!isset($hands($d)[$id]), 'and takes the hand off its payroll');
+$db->exec('UPDATE `v4_residents` SET `home` = ? WHERE `userid` = ?', [$home, $id]);
+
+// pay that comes in while what somebody has put by is in hand
+$id = array_key_first($hands($d));
+$db->exec('REPLACE INTO `v4_resident_means` (`userid`, `saved`, `worth`, `at`, `next`) VALUES (?, 50000000, 0, ?, 1)', [$id, time()]);
+$db->transaction(function () use ($id, $free): void {
+    resident_means($id, 40);
+    check(!$free("UPDATE `v4_resident_means` SET `saved` = `saved` + 77777 WHERE `userid` = {$id}"), 'a wage waits while the owner of the purse is counting it, and is not written over');
+});
+$db->exec('DELETE FROM `v4_resident_hands` WHERE `userid` = ?', [$id]);
+$at = firm_get($d);
+$db->exec('DELETE FROM `v4_firm_staff` WHERE `firm` = ?', [$d]);
+$db->exec('INSERT INTO `v4_firm_staff` (`userid`, `firm`, `post`, `wage`, `since`) VALUES (?, ?, ?, 40000, ?)', [$id, $d, array_key_first(MCC_FIRMS['ships']['posts']), time() - 9 * 86400]);
+$db->exec('UPDATE `v4_firms` SET `till` = 9000000, `day` = ? WHERE `id` = ?', [firm_today() - 2, $d]);
+$u = $db->row('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `u`.`location`, `r`.`home`, `r`.`trade`, `r`.`starts` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`userid` = ?', [$id]);
+$was = $left = 0;
+$db->transaction(function () use ($id, $u, &$own, &$was, &$left): void {
+    $p = resident_means($id, 40);
+    $was = $p['saved'];
+    $own = resident_firm_found($u, $p, 'stand');
+    resident_means_keep($p);
+    $left = $p['saved'];
+});
+$paid = 9000000 - firm_get($d)['till'];
+check($own > 0 && $paid >= 40000 && $left === $was - MCC_FIRMS['stand']['price'] + $paid && $one('SELECT `saved` FROM `v4_resident_means` WHERE `userid` = ?', [$id]) === $left, 'one who gives up a post to open a company has the last of the pay', [$was, $paid, $left]);
+
+// a till that cannot pay the last of it
+$id = resident_hands_find($city, 1)[0];
+$db->exec('INSERT INTO `v4_firm_staff` (`userid`, `firm`, `post`, `wage`, `since`) VALUES (?, ?, ?, 40000, ?)', [$id, $d, array_key_first(MCC_FIRMS['ships']['posts']), time() - 9 * 86400]);
+$db->exec('UPDATE `v4_firms` SET `till` = 939 WHERE `id` = ?', [$d]);
+$db->exec('DELETE FROM `v4_firm_owed`');
+$pockets = $cash();
+$change($d, function (array &$f) use ($db, $id): void {
+    firm_part($f, $db->row('SELECT * FROM `v4_firm_staff` WHERE `userid` = ?', [$id]));
+});
+check($one('SELECT COUNT(*) FROM `v4_firm_owed`') === 0 && firm_get($d)['till'] === 0, 'a resident who goes has what there is, and nothing is owed');
+$db->exec('INSERT INTO `v4_firm_owed` (`firm`, `userid`, `amount`) VALUES (?, ?, 939)', [$d, $id]);
+$had = $one('SELECT `saved` FROM `v4_resident_means` WHERE `userid` = ?', [$id]);
+$change($d, function (array &$f): void {
+    $f['till'] = 5000;
+    firm_pay_owed($f);
+});
+check($cash() === $pockets && abs($one('SELECT `saved` FROM `v4_resident_means` WHERE `userid` = ?', [$id]) - $had - 939) <= 1 && $one('SELECT COUNT(*) FROM `v4_firm_owed`') === 0, 'and what was owed from before goes where their wages go, not into a pocket');
+
+// who has been here since before there were hands
+$db->exec('UPDATE `v4_firms` SET `pull` = 30, `size` = 1, `opened` = ?, `till` = 9000000 WHERE `id` = ?', [time() - 60 * 86400, $d]);
+$change($d, function (array &$f): void {
+    unset($f['st']['roll']);
+});
+$look($d);
+check(firm_get($d)['st']['roll']['trade'] <= 0.3, 'a company that was here before anybody had hands takes on as many as its own trade is worth', firm_get($d)['st']['roll']);
+
+// bad days before good ones
+$ids = resident_hands_find($city, 5);
+$db->exec('DELETE FROM `v4_resident_hands` WHERE `firm` = ?', [$d]);
+foreach ($ids as $id) {
+    $db->exec('INSERT INTO `v4_resident_hands` (`userid`, `firm`, `wage`, `since`) VALUES (?, ?, 1000, 0)', [$id, $d]);
+}
+$day = function (int $sales, int $losses, int $behind) use ($db, $d): array {
+    $out = [];
+    $db->transaction(function () use ($d, $sales, $losses, $behind, &$out): void {
+        $f = ['till' => 90000000] + firm_get($d, true);
+        $f['st']['roll'] = ['trade' => 0.5, 'pay' => 100, 'short' => 0, 'behind' => $behind];
+        $r = ['sales' => $sales, 'losses' => $losses, 'keep' => 0, 'notes' => []] + array_fill_keys(['other', 'goods', 'wages', 'hands', 'running', 'fees', 'upkeep'], 0);
+        resident_hands_day($f, $r, 0.5, firm_midnight(firm_today() - 1), true);
+        $out = [$r['wages'], $f['st']['roll']['behind']];
+    });
+    return $out;
+};
+$gross = firm_gross(firm_get($d));
+[$bad, $good, $after] = [$day(0, 2 * $gross, 0), $day(3 * $gross, 0, 0), $day(3 * $gross, 0, -2 * $gross)];
+check($bad[0] === 5000 && $bad[1] < -$gross && $good[0] > 5000 + $gross && $good[1] === 0, 'a bad day is the owner\'s, and of a good one they have their share', [$bad, $good, $gross]);
+check(abs(($good[0] - $after[0]) - 2 * $gross * MCC_HANDS_SHARE / 100) < 0.05 * $gross && $day(0, 90 * $gross, 0)[1] === -MCC_HANDS_BEHIND * $gross, 'once the bad ones before it are made good, as far back as that goes', [$good, $after]);
+$db->exec('UPDATE `v4_firms` SET `city` = ? WHERE `id` = ?', [$city, $d]);
 
 // building goes by results
 $heir = array_key_first($hands($d));

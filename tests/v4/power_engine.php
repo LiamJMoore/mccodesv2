@@ -62,6 +62,7 @@ $garage = $firm($ids[7], 'garage', 1, 'Cog & Sons (residents)');
 $players = $firm(2, 'ships', 3, 'Mine');
 $db->insert('v4_firm_staff', ['userid' => $ids[8], 'firm' => $garage, 'post' => 'desk', 'wage' => 10, 'since' => time()]);
 
+$db->exec('INSERT INTO `v4_resident_hands` (`userid`, `firm`, `wage`, `since`) VALUES (?, ?, 5, 0), (?, ?, 5, 0)', [$ids[18], $garage, $ids[19], $garage]);
 $g = power_gangs();
 if (!function_exists('resident_gangs_top')) {
     check(array_keys($g) === [$large, $small], 'gangs by respect', $g);
@@ -69,7 +70,8 @@ if (!function_exists('resident_gangs_top')) {
 check($g[$large]['members'] === 4 && $g[$large]['name'] === "O'Hara & Sons (residents)" && $g[$large]['boss'] === $ids[2] && $g[$large]['turf'] === 0, 'with their number and whoever is in charge', $g[$large]);
 $f = power_firms();
 check(array_keys($f) === [$garage, $stand], 'companies by what has gone into them, and no player\'s among them', $f);
-check($f[$garage]['worth'] === firm_worth($db->row('SELECT * FROM `v4_firms` WHERE `id` = ?', [$garage])) && $f[$garage]['staff'] === 1, 'worth what the company itself says');
+check($f[$garage]['worth'] === firm_worth($db->row('SELECT * FROM `v4_firms` WHERE `id` = ?', [$garage])) && $f[$garage]['staff'] === 3, 'worth what the company itself says, with everybody counted who works there, at a post or on the payroll');
+$db->exec('DELETE FROM `v4_resident_hands`');
 $db->insert('v4_firms', ['owner' => $ids[9], 'class' => 1, 'kind' => 'stand', 'name' => 'Shut', 'state' => 'closed', 'opened' => 1, 'day' => 1, 'tended' => 1, 'st' => '{}']);
 check(!in_array('Shut', array_column(power_firms(), 'name'), true) && power_holds([$ids[9]])[$ids[9]] === [], 'one that has closed counts for nobody');
 

@@ -119,7 +119,7 @@ function power_gangs(int $n = MCC_POWER_TOPS): array
     return $out;
 }
 
-/** The residents' companies that are worth most: [id => ['name', 'kind', 'kind_name', 'city', 'city_name', 'owner', 'owner_name', 'staff', 'size', 'stars', 'worth', 'row' => the company's own]]. */
+/** The residents' companies that are worth most: [id => ['name', 'kind', 'kind_name', 'city', 'city_name', 'owner', 'owner_name', 'staff' (at posts and on the payroll), 'size', 'stars', 'worth', 'row' => the company's own]]. */
 function power_firms(int $n = MCC_POWER_TOPS): array
 {
     global $db;
@@ -127,7 +127,7 @@ function power_firms(int $n = MCC_POWER_TOPS): array
     arsort($base);
     // worth is worked out from the kind, the size and the works (firm_worth), so the dearest are fetched in about the right order and put right here
     $dear = 'ELT(FIELD(`f`.`kind`, ' . implode(', ', array_map(fn (string $k): string => "'{$k}'", array_keys($base))) . '), ' . implode(', ', $base) . ') * (`f`.`size` * 2 + `f`.`wa` + `f`.`wb`)';
-    $rows = $db->all('SELECT `f`.*, `u`.`username`, `c`.`cityname`, (SELECT COUNT(*) FROM `v4_firm_staff` AS `s` WHERE `s`.`firm` = `f`.`id`) AS `staff` FROM `v4_firms` AS `f`
+    $rows = $db->all('SELECT `f`.*, `u`.`username`, `c`.`cityname`, (SELECT COUNT(*) FROM `v4_firm_staff` AS `s` WHERE `s`.`firm` = `f`.`id`) + (SELECT COUNT(*) FROM `v4_resident_hands` AS `h` WHERE `h`.`firm` = `f`.`id`) AS `staff` FROM `v4_firms` AS `f`
         INNER JOIN `users` AS `u` ON `u`.`userid` = `f`.`owner` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `f`.`city` WHERE ' . "`f`.`state` <> 'closed' AND `u`.`user_level` = 0 ORDER BY {$dear} DESC, `f`.`stars` DESC, `f`.`id` LIMIT " . $n * 4);
     $out = [];
     foreach ($rows as $r) {

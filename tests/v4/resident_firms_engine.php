@@ -270,6 +270,37 @@ foreach ($press as $post) {
     check($packed && $shown >= 1 && ($now[4] ?? '') === $post && array_count_values($now) == firm_places('press', 1), "full of residents, and a player who asks to be {$post} gets it with the answer", [$packed, $shown, $now, $said(4)]);
 }
 
+// nor do residents' wages stand in the way: with a till that could never carry all of them and one more, whoever it can carry alone gets any post, full or free
+foreach ([true, false] as $packed) {
+    foreach ($press as $post) {
+        $db->exec('DELETE FROM `v4_firm_staff` WHERE `userid` = 4');
+        $db->exec('UPDATE `v4_firms` SET `till` = 10000000 WHERE `id` = ?', [$c]);
+        $db->transaction(function () use ($c): void {
+            $f = firm_get($c, true);
+            resident_firm_crew($f);
+            firm_save($f);
+        });
+        $packed || $db->exec('DELETE FROM `v4_firm_staff` WHERE `firm` = ? AND `post` = ?', [$c, $post]);
+        $db->exec('UPDATE `v4_firm_staff` SET `since` = ? WHERE `firm` = ?', [time(), $c]);
+        $cheap = min(array_column(MCC_FIRMS['press']['posts'], 4));
+        $pay = max($cheap, resident_post_wage('press', $post, (int)$user(4)['level']));
+        $db->exec('UPDATE `v4_firms` SET `till` = ? WHERE `id` = ?', [3 * $pay + 200, $c]);
+        $bill = firm_reserve($c);
+        $db->transaction(function () use ($c): void {
+            $f = firm_get($c, true);
+            resident_firm_card($f);
+            firm_save($f);
+        });
+        $shown = resident_firm_places('press')['press'][$c]['posts'][$post];
+        $db->exec('UPDATE `users` SET `laston` = ? WHERE `userid` = 4', [time()]);
+        $ask(4, $c, $post);
+        $step();
+        $now = $people($c);
+        check(3 * $bill > 3 * $pay + 200 && $shown >= 1 && ($now[4] ?? '') === $post && 3 * firm_reserve($c) <= firm_get($c)['till'], ($packed ? 'full' : 'one chair empty') . " and little in the till, and a player who asks to be {$post} gets it, while residents the till cannot carry as well go", [$bill, $pay, $shown, $now, firm_get($c)['till'], $said(4)]);
+    }
+}
+$db->exec('UPDATE `v4_firms` SET `till` = 10000000 WHERE `id` = ?', [$c]);
+
 // an empty till promises nothing
 $k = (int)$db->value("SELECT `id` FROM `v4_firms` WHERE `npc` = 1 AND `kind` = 'laundry' LIMIT 1");
 $db->exec('UPDATE `v4_firms` SET `till` = 10 WHERE `id` = ?', [$k]);
