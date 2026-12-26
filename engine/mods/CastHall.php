@@ -111,8 +111,8 @@ function cast_hall_line(array $o): string
     return ($o['don'] > 0 ? ' Don of ' . $at($o['don']) . ' this week.' : '') . ($o['stands'] > 0 ? ' Standing for Don of ' . $at($o['stands']) . '.' : '');
 }
 
-/** The first city, theirs before the others, where one of them could put a poster up now: nobody is in the way and they are of a level to get in. 0: nowhere. */
-function cast_hall_free(array $u, int $now): int
+/** The first city, the one they run ($don) and the one they are in before the others, where one of them could put a poster up now: nobody is in the way and they are of a level to get in. 0: nowhere. */
+function cast_hall_free(array $u, int $don, int $now): int
 {
     global $db;
     $ids = cast_ids();
@@ -122,7 +122,7 @@ function cast_hall_free(array $u, int $now): int
     }
     $here = (int)$u['location'];
     $all = hall_state();
-    foreach (array_unique([$here, ...array_keys($all)]) as $city) {
+    foreach (array_unique([$don, $here, ...array_keys($all)]) as $city) {
         if (isset($all[$city]) && ($city === $here || $all[$city]['min_level'] <= (int)$u['level']) && hall_posters_open($now, $city) && !isset($taken[hall_ahead($city, $now) . "/{$city}"])) {
             return $city;
         }
@@ -170,12 +170,12 @@ function cast_hall_plan(array $c, array $u, int $worth, ?int $now = null): array
         $lines[] = $ask . 'To stand you still need ' . implode(' and ', $short) . '.';
         return ['lines' => $lines, 'need' => 0];
     }
-    $city = cast_hall_free($u, $now);
+    $city = cast_hall_free($u, $o['don'], $now);
     if ($city === 0) {
         $lines[] = $ask . 'There is nowhere to stand today: the posters are closed, or somebody is up in every city you can get into. Look again on Monday.';
         return ['lines' => $lines, 'need' => 0];
     }
-    $lines[] = $ask . ($city !== (int)$u['location'] ? 'Somebody is standing where you are, and nobody is in ' . writer_out(city_name($city)) . ': go there (monorail.php), then stand at cityhall.php' : 'Stand here, at cityhall.php')
+    $lines[] = $ask . ($city !== (int)$u['location'] ? ($city === $o['don'] ? 'Nobody has a poster up yet in your own city, ' : 'Somebody is standing where you are, and nobody is in ') . writer_out(city_name($city)) . ': go there (monorail.php), then stand at cityhall.php' : 'Stand here, at cityhall.php')
         . ', with a pledge of your own in one line. Your policy: ' . MCC_HALL_POLICIES[$w['policy']]['name'] . '.' . ((int)$u['money'] < MCC_HALL_DEPOSIT ? ' Have $' . number_format(MCC_HALL_DEPOSIT) . ' in your pocket first (bank.php).' : '');
     return ['lines' => $lines, 'need' => MCC_HALL_DEPOSIT];
 }
