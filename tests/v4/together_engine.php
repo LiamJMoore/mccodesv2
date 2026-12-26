@@ -3,6 +3,9 @@
  * LMCodes: residents one feature has hold of are left alone by the others: whoever is kept for a player, moved by an act, moved or called up by a war. For tests/v4/together.py.
  */
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 require __DIR__ . '/god_boot.php';
 $city = $one('SELECT `home` FROM `v4_residents` WHERE `state` = 1 GROUP BY `home` ORDER BY COUNT(*) DESC LIMIT 1');
 $free = array_map('intval', array_column($db->all('SELECT `r`.`userid` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `r`.`home` = ? AND ' . MCC_FLOOD_FREE . '
