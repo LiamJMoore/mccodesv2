@@ -96,6 +96,7 @@ return [
     ['underworld|protection|truce|detective|bureau|syndicates', 'underworld', 'The big gangs of residents: who has which city, who pays them, and who is on trial.'],
     ['power|government|clout|pecking order', 'order', 'Who leads the government, the biggest gangs and companies, and who is rising.'],
     ['resident|bot|npc', 'folk', 'Played by the computer, always marked, and by your rules.'],
+    ['chapel|preacher|prophet|sermon|candle|heresy|omen', 'faith', 'What residents believe about whoever is above them, and a seat in one of their chapels.'],
     ['protection|robbery|boom|slump', 'bigmoney', 'What the residents\' gangs and companies do to each other, and why trade is good or bad.'],
     ['medal|achievement|merit', 'medals', 'For having done a lot of something. Most of the older ones give a merit.'],
     ['fame|reputation', 'medals', 'Who has heard of you. It buys nothing.'],

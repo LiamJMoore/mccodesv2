@@ -444,8 +444,9 @@ foreach (MCC_ACTS as $kind => $k) {
             $a = act_get($id);
             $blocks = act_blocks($id);
             $cell = match ($job) { 'build' => (int)array_key_first(act_wants_work($a, $blocks)), 'loot' => (int)array_key_first(act_unlit($a, $blocks)), default => 0 };
-            for ($i = 0; $job === 'loot' && $i < 10 && !act_tills($a, $cell); $i++) {
-                $cell = (int)array_keys(act_unlit($a, $blocks))[$i] ?? $cell;
+            if ($job === 'loot') {                       // a block with a full till that nobody but residents works at
+                $db->exec("UPDATE `v4_firms` SET `till` = 5000000 WHERE `npc` = 1 AND `state` = 'open' AND `city` = 1");
+                $cell = (int)(array_values(array_filter(array_keys(act_unlit($a, $blocks)), fn (int $c): bool => array_filter(act_tills($a, $c), fn (int $f): bool => string_firm_free($f)) !== []))[0] ?? $cell);
             }
             $done = $one("SELECT `amount` FROM `v3_progress` WHERE `userid` = 2 AND `stat` = 'relief'");
             [$had, $all] = [$pocket(), $dollars()];
