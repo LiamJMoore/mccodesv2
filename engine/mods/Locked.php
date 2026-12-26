@@ -48,19 +48,21 @@ function reason_html(?string $reason): string
 function jail_bail(int $userid, int $who): string
 {
     global $db, $ir;
-    $r = $db->row('SELECT `userid`, `jail`, `level`, `username` FROM `users` WHERE `userid` = ?', [$who]);
+    $r = $db->row('SELECT `userid`, `jail`, `level`, `username`, `user_level` FROM `users` WHERE `userid` = ?', [$who]);
     $no = jail_reach($r);
     if ($no !== null) {
         return $no;
     }
     $cost = (int)$r['level'] * MCC_BAIL_PER_LEVEL;
+    $counts = (int)$r['user_level'] === 0 || nw_strangers($userid, $who);         // nobody makes a name by getting their own second account out
     // released only if still inside, and paid only if the money is there: both or neither
-    if (!$db->attempt(function () use ($db, $userid, $who, $cost, $ir): bool {
+    if (!$db->attempt(function () use ($db, $userid, $who, $cost, $ir, $counts): bool {
         players_lock($userid, $who);
         if ($db->exec('UPDATE `users` SET `jail` = 0 WHERE `userid` = ? AND `jail` > 0', [$who]) !== 1 || !wallet_take($userid, 'money', $cost)) {
             return false;
         }
         event_add($who, "<a href='viewuser.php?u={$userid}'>" . e($ir['username']) . '</a> bailed you out of jail.');
+        !$counts || among_did($userid, 'freed');
         return true;
     })) {
         return play_outcome('info', 'No bail', 'Either you do not have enough money (it takes ' . money_formatter($cost) . '), or ' . e($r['username']) . ' is already out.');
@@ -107,6 +109,7 @@ function jail_bust(int $userid, int $who): string
             }
             $db->exec('UPDATE `users` SET `crimexp` = `crimexp` + ? WHERE `userid` = ?', [$learned, $userid]);
             event_add($who, "{$me} busted you out of jail.");
+            (int)$r['user_level'] !== 0 && !nw_strangers($userid, $who) || among_did($userid, 'freed');
             return play_outcome('win', "You successfully busted {$name} out of jail", $learned > 0 ? 'Crime EXP up by ' . $learned . '.' : 'They will remember it. ' . ((int)$r['user_level'] === 0 ? 'You have learned all that residents can teach you today.' : 'You learned nothing new from it.'), ['energy' => -MCC_BUST_ENERGY]);
         }
         $time = arrest_first($userid, min($level * $level, 100));

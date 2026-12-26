@@ -112,7 +112,7 @@ function string_flood_go(int $id, array $args, int $now): array
     $goes = hall_case_sql('`r`.`temper`', ['nervy' => 20, 'kind' => 8, 'sly' => 4, 'hot' => -8, 'proud' => -14]);
     $n = $db->exec("INSERT INTO `v4_string_people` (`string`, `userid`, `from_city`, `gang`, `next`) SELECT {$id}, `r`.`userid`, {$city}, `u`.`gang`, {$now} + 1200 + {$first} * 1800 + {$roll} % 36000 + CRC32(CONCAT(`r`.`userid`, '/{$id}')) % 7200
         FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `r`.`home` = {$city} AND `u`.`location` = {$city} AND `u`.`user_level` = 0 AND `u`.`hospital` = 0 AND `u`.`jail` = 0
-        AND CRC32(CONCAT('goes/{$id}/', `r`.`userid`)) % 100 < " . MCC_FLOOD_GO[0] . " + {$goes} AND NOT EXISTS (SELECT 1 FROM `v3_travel` AS `tr` WHERE `tr`.`userid` = `r`.`userid`) AND " . string_flood_free_sql() . ' ORDER BY CRC32(CONCAT(`r`.`userid`, \'/goes\')) LIMIT ' . MCC_FLOOD_GO[1]);
+        AND CRC32(CONCAT('goes/{$id}/', `r`.`userid`)) % 100 < " . MCC_FLOOD_GO[0] . " + {$goes} AND NOT EXISTS (SELECT 1 FROM `v3_travel` AS `tr` WHERE `tr`.`userid` = `r`.`userid`) AND " . string_flood_free_sql() . ' AND ' . nation_war_free() . ' AND ' . act_unmoved_sql() . ' ORDER BY CRC32(CONCAT(`r`.`userid`, \'/goes\')) LIMIT ' . MCC_FLOOD_GO[1]);
     if ($n < 1) {
         string_no('Everybody who lives there is out of town or has a reason to stay.');
     }
@@ -176,6 +176,7 @@ function string_gate_score(array $s, array $g): array
             'proud' => ['The Don will not be told by a river', -10], 'cold' => ['The Don can wait', -10], default => ['', 0],
         };
         $t['promise'] !== null && $t['promise'] !== $t['policy'] && $why[] = ['The Don has broken a promise already, and the second is easier', -5];
+        array_push($why, ...nation_gate_reasons($g['city'], $s['city']));      // a pact, a shut border, and how the two cities get on (NationTies.php)
     } else {
         $why[] = ['Nobody in particular is in charge, and there is a form for this', 4];
     }
@@ -425,7 +426,7 @@ function string_flood_step(array &$s, int $now): int
 /** Points for a city in the eyes of one of them, or null where they cannot or will not go. */
 function string_flood_wants(array $p, array $g, array $city, array $here, array $mates, int $rival): ?int
 {
-    if ((int)$p['level'] < $city['min_level'] || $g['answer'] === '') {
+    if ((int)$p['level'] < $city['min_level'] || $g['answer'] === '' || act_trouble((int)$g['city'])) {        // nobody runs from the water into a fire or a sickness
         return null;
     }
     $room = $g['let'] < string_gate_most($g);
@@ -438,6 +439,7 @@ function string_flood_wants(array $p, array $g, array $city, array $here, array 
     $n -= $rival === $g['city'] ? 15 : 0;
     $n += $g['answer'] === 'shut' && $p['temper'] === 'sly' ? 15 : 0;
     $n += in_array($g['answer'], ['shut', 'guard'], true) && in_array($p['temper'], ['hot', 'proud'], true) ? 16 : 0;
+    $n -= nation_border_weighs((int)$p['from_city'], (int)$g['city']);         // a rope across the road, or a man with a tin (NationTies.php)
     return $n - intdiv(abs($city['min_level'] - $here['min_level']), 4) + random_int(0, 40);         // word on the road is not always right
 }
 

@@ -21,7 +21,7 @@ const MCC_MEDAL_SHELVES = [
     'trade' => ['Trade', ['trade_profit', 'barrels', 'errands', 'shop_buy'], ['#6B4A1F', '#E9D9A8']],
     'head' => ['Brains', ['courses', 'lessons', 'cases', 'crafted', 'relics', 'votes_cast'], ['#27555C', '#E0A070']],
     'sky' => ['Weather', ['forecasts', 'wonders'], ['#4A6B82', '#E6E2D6']],
-    'friends' => ['Friends in need', ['phone_jobs', 'nights', 'sprung'], ['#7A3B5C', '#E9D9A8']],
+    'friends' => ['Friends in need', ['phone_jobs', 'nights', 'sprung', 'relief'], ['#7A3B5C', '#E9D9A8']],
     'firms' => ['Business', ['firms', 'shifts', 'contracts', 'firm_tens', 'wells'], ['#2E4A2B', '#D9CDB0']],
     'tables' => ['A night out', ['pots', 'tourneys', 'horses_won', 'bouts', 'club_nights'], ['#5B1F4A', '#E3B53A']],
     'quiet' => ['For your eyes only', MCC_QUIET_COUNTERS, ['#17171A', '#5E5B55']],
@@ -32,7 +32,7 @@ const MCC_MEDAL_ICONS = ['crimes' => 'mask', 'crime_money' => 'bank', 'heists' =
     'capers' => 'check', 'encounters' => 'eye', 'cons' => 'chat', 'jobs_beaten' => 'key', 'jobs_drawn' => 'list', 'hunts' => 'ticket', 'travel' => 'plane', 'runs' => 'cart', 'run_profit' => 'chart', 'chases' => 'car',
     'forecasts' => 'compass', 'wonders' => 'storm', 'phone_jobs' => 'phone', 'nights' => 'shield', 'sprung' => 'lock', 'firms' => 'briefcase', 'shifts' => 'clock', 'contracts' => 'check', 'firm_tens' => 'trophy', 'wells' => 'barrel',
     'pots' => 'cards', 'tourneys' => 'trophy', 'horses_won' => 'flag', 'bouts' => 'bell', 'club_nights' => 'moon', 'prowls' => 'moon', 'unmasked' => 'user', 'secrets' => 'lamp',
-    'roads' => 'crate', 'sittings' => 'cards', 'lessons' => 'book', 'insides' => 'briefcase', 'inside_jobs' => 'vault'];
+    'roads' => 'crate', 'sittings' => 'cards', 'lessons' => 'book', 'insides' => 'briefcase', 'inside_jobs' => 'vault', 'relief' => 'heart'];
 /** metal => [its name, face, edge, the mark struck in it] */
 const MCC_MEDAL_METALS = [['Bronze', '#B5753F', '#7C4A22', '#3A1F0B'], ['Silver', '#B9BEC4', '#7C828A', '#2B2F35'], ['Gold', '#E3B53A', '#A67A17', '#3B2904'], ['Black', '#2B2B31', '#E3B53A', '#F2CF6B']];
 

@@ -58,8 +58,8 @@ const MCC_STRING_STRENGTHS = [
 ];
 
 /** Nobody a player is counting on: a lodger of theirs, somebody on their payroll, or either end of a job they have open. `r` is the resident. They are not put in a bed or a cell by any of this. */
-const MCC_STRING_FREE = "NOT EXISTS (SELECT 1 FROM `v4_lodgings` AS `lo` WHERE `lo`.`resident` = `r`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_firm_staff` AS `fs` INNER JOIN `v4_firms` AS `ff` ON `ff`.`id` = `fs`.`firm` WHERE `fs`.`userid` = `r`.`userid` AND `ff`.`npc` = 0)
-    AND NOT EXISTS (SELECT 1 FROM `v4_resident_jobs` AS `rj` WHERE `rj`.`state` = 'open' AND (`rj`.`resident` = `r`.`userid` OR (`rj`.`kind` = 'settle' AND `rj`.`ref` = `r`.`userid`)))";
+const MCC_STRING_FREE = "NOT EXISTS (SELECT 1 FROM `v4_among_kept` AS `ka` WHERE `ka`.`resident` = `r`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_lodgings` AS `lo` WHERE `lo`.`resident` = `r`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_firm_staff` AS `fs` INNER JOIN `v4_firms` AS `ff` ON `ff`.`id` = `fs`.`firm` WHERE `fs`.`userid` = `r`.`userid` AND `ff`.`npc` = 0)
+    AND NOT EXISTS (SELECT 1 FROM `v4_resident_jobs` AS `rj` WHERE `rj`.`state` = 'open' AND `rj`.`resident` = `r`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_resident_jobs` AS `rk` WHERE `rk`.`state` = 'open' AND `rk`.`kind` = 'settle' AND `rk`.`ref` = `r`.`userid`)";
 
 /** Not this one, and why. Whatever was half done is undone. */
 function string_no(string $why): never
@@ -259,6 +259,9 @@ function string_bar(string $kind, array $args, bool $lock = false): ?string
     }
     if (in_array($kind, ['sick', 'flood'], true) && $db->value("SELECT 1 FROM `v4_strings` WHERE `slot` IN ('sick', 'flood') LIMIT 1") !== null) {
         return 'A flood and a sickness at once would be spite. Wait for the other to be over.';
+    }
+    if (in_array($kind, ['sick', 'flood'], true) && isset(acts_known()[$args['city']])) {
+        return 'That city has its hands full already.';
     }
     if (($rest = string_rest($kind, $args)) > 0) {
         return 'They have only just got over the last one. Try again on ' . date('l j F, H:i', $rest) . '.';
@@ -499,7 +502,7 @@ function string_spares(int $city, int $firm): bool
             return !string_firm_free($firm);
         }
     }
-    return big_told_police($city) && !string_firm_free($firm);      // or by a policy the Don was told to have
+    return act_spares($city, $firm) || ((big_told_police($city) || nation_weighs($city) < 0 || nation_slump($city)) && !string_firm_free($firm));      // or by something that came over it (Acts.php), by a policy the Don was told to have, or what cities do to each other (Nation.php)
 }
 
 /** Whether a gang is to be left out of a round of the police that somebody asked for, by a string or by a policy the Don was told to have (big_told_police()): there is a player in it, and its envelopes are theirs too (BigMoney.php). */

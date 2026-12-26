@@ -75,7 +75,7 @@ function resident_ties_gone(int $id): void
 /** Nobody has any business with `r`: what is left to say no to somebody hanging up their coat. */
 function resident_retire_sql(): string
 {
-    return "`u`.`hospital` = 0 AND `u`.`jail` = 0 AND " . MCC_RESIDENT_FREE_SQL . "
+    return "`u`.`hospital` = 0 AND `u`.`jail` = 0 AND " . MCC_RESIDENT_GO_SQL . "
         AND NOT EXISTS (SELECT 1 FROM `v3_bounties` AS `y` WHERE `y`.`status` = 'open' AND (`y`.`target` = `r`.`userid` OR `y`.`placer` = `r`.`userid`)) AND NOT EXISTS (SELECT 1 FROM `v4_resident_ties` AS `t` WHERE `t`.`kind` = 'feud' AND (`t`.`a` = `r`.`userid` OR `t`.`b` = `r`.`userid`))";
 }
 
