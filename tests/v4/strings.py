@@ -103,7 +103,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     n = num(STRINGS)
     flood = {"do": "pull", "kind": "flood", "city": 1}
     body = a.get(P, dict(flood, verf=token(a.get(P)[2], "value='flood'")))[2]
-    check(num(STRINGS) == n and "residents live there" in body and "name='confirm' value='1'" in body, "a flood is looked at first, and nothing has happened yet", page_of(body)[:400])
+    check(num(STRINGS) == n and "residents live there" in body and "name='confirm' value='1'" in body, "a flood is looked at first, and nothing has happened yet", [num(STRINGS) - n, re.findall(r"<[^>]*(?:notice|data-outcome)[^>]*>.*?</", body, re.S)[:3], sql("SELECT id, kind, slot, ended FROM v4_strings WHERE slot IS NOT NULL"), sql("SELECT home, COUNT(*) FROM v4_residents WHERE state = 1 GROUP BY home")])
     for bad in ({"city": 999}, {"city": "1 OR 1=1"}, {"city": ""}, {"city[]": 1}, {"kind": "earthquake"}, {"kind": "gang", "a": 999999, "strength": 3}, {"kind": "gang", "a": 1, "strength": 77}):
         code, _, back = a.get(P, {**flood, "city": 999, **bad, "confirm": 1, "verf": token(a.get(P)[2], "value='flood'")})
         if code != 200 or num(STRINGS) != n or "Warning" in back:
