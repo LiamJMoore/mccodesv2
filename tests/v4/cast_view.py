@@ -110,7 +110,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check("for &#8364;5" in body and "&amp;#8364;" not in body + a.get(STAFF)[2], "with its letters as they were")
     sql(f"UPDATE v4_cast SET due = 1, sitting = 0 WHERE userid = {who}")
     soon = "Next in a moment" in a.get(STAFF)[2]
-    sql("INSERT INTO v4_writer_log (job, at, cost) VALUES ('cast', UNIX_TIMESTAMP(), 900000000)")
+    sql("INSERT INTO v4_writer_log (job, model, at, cost) VALUES ('cast', 'x', UNIX_TIMESTAMP(), 900000000)")
     body = a.get(STAFF)[2]
     sql("DELETE FROM v4_writer_log WHERE cost = 900000000")
     check("Next when there is money for it" in body and "Next in a moment" not in body, "somebody who waits for money is not said to be about to move", soon)
