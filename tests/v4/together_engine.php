@@ -51,7 +51,7 @@ foreach ($doors as $key => $d) {
     check(is_string($said) && is_file($d['page']) && $db->num_queries - $was <= 3, "the door of {$key} opens and says something short", [$said, $d['page'], $db->num_queries - $was]);
 }
 // who turned up is on the page of an act, but nobody who hides
-$db->insert('v4_act_hands', ['act' => 9001, 'userid' => 2, 'job' => 'dig', 'n' => 3]);
+$db->insert('v4_act_hands', ['act' => 9001, 'userid' => 2, 'day' => date('Y-m-d'), 'job' => 'dig', 'n' => 3]);
 $named = fn (int $me): array => array_map(fn (array $r): int => (int)$r['userid'], act_hands_most(9001, $me));
 check($named(3) === [2], 'who did a turn in an act is named', $named(3));
 $db->exec('INSERT INTO `v4_heat` (`userid`, `low_until`) VALUES (2, ?) ON DUPLICATE KEY UPDATE `low_until` = VALUES(`low_until`)', [$now + 3600]);
