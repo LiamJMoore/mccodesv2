@@ -103,20 +103,22 @@ function among_name_panel(array $r, array $view, array $me): string
     return $opens . "<p class='quiet'>What they call you where they live: <a href='known.php?city={$home}'>" . e(lcfirst($is)) . '</a>.</p>';
 }
 
-/** One question (two in a small town, or for a stranger), for a page that has a resident to spare: somebody who is up and about in this city and has heard of the player, and what they say: ['id', 'name', 'says'] plain, or null. $firm: only somebody who works there. */
+/** One question, for a page that has a resident to spare: somebody who is up and about in this city and has heard of the player, and what they say: ['id', 'name', 'says'] plain, or null. $firm: only somebody who works there. */
 function among_name_heard(int $player, int $city, string $you, string $more = '', int $firm = 0): ?array
 {
     global $db;
     $dice = among_name_dice($city, $player, $more);
-    $ask = fn (int $from): array => $db->all('SELECT `r`.`userid`, `r`.`temper`, `r`.`starts`, `u`.`username`, `n`.`trust`, `n`.`fear`, `n`.`at`,
+    $ask = fn (int $far): string => "(SELECT {$far} AS `far`, `r`.`lot`," . ' `r`.`userid`, `r`.`temper`, `r`.`starts`, `u`.`username`, `n`.`trust`, `n`.`fear`, `n`.`at`,
             (SELECT GROUP_CONCAT(`d`.`deed` ORDER BY `d`.`at` DESC) FROM `v4_among_deeds` AS `d` WHERE `d`.`userid` = `n`.`userid` AND `d`.`city` = `n`.`city`) AS `deeds`
         FROM `v4_among_name` AS `n` ' . ($firm > 0 ? 'INNER JOIN `v4_firm_staff` AS `s` ON `s`.`firm` = ? INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `s`.`userid` AND `r`.`state` = 1'
             : 'INNER JOIN `v4_residents` AS `r` ON `r`.`home` = `n`.`city` AND `r`.`lot` >= ? AND `r`.`state` = 1') . '
         INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` AND `u`.`jail` = 0 AND `u`.`hospital` = 0 AND `u`.`location` = `n`.`city`
         WHERE `n`.`userid` = ? AND `n`.`city` = ? AND NOT EXISTS (SELECT 1 FROM `v4_resident_bonds` AS `b` WHERE `b`.`resident` = `r`.`userid` AND `b`.`userid` = `n`.`userid` AND `b`.`standing` <= -2)
-        ORDER BY `r`.`lot` LIMIT 12', [$firm > 0 ? $firm : $from, $player, $city]);
+        ORDER BY `r`.`lot` LIMIT 12)';
     $from = $firm > 0 ? 0 : $dice % intdiv(MCC_AMONG_LOTS, 2);
-    $rows = $ask($from) ?: ($from > 0 ? $ask(0) : []);                  // in a small town nobody may live that far along
+    // from there on, and from the first door in the same question: in a small town nobody may live that far along
+    $rows = $from > 0 ? $db->all($ask(1) . ' UNION ALL ' . $ask(0) . ' ORDER BY `far` DESC, `lot`', [$from, $player, $city, 0, $player, $city]) : $db->all($ask(0), [$firm, $player, $city]);
+    $rows = array_values(array_filter($rows, fn (array $r): bool => $r['far'] === $rows[0]['far']));
     if (!$rows) {
         return null;
     }
@@ -138,7 +140,7 @@ function among_name_heard(int $player, int $city, string $you, string $more = ''
     return ['id' => (int)$r['userid'], 'name' => (string)$r['username'], 'says' => $says];
 }
 
-/** For streets.php, when nothing is happening: once in a while somebody in this district says it as the player goes by. '' on most days, and to a stranger. No query then but on the third day, and two at most. */
+/** For streets.php, when nothing is happening: once in a while somebody in this district says it as the player goes by. '' on most days, and to a stranger. No query then but on the third day, and one at most. */
 function among_name_street(int $player, int $city, string $at, string $you): string
 {
     $dice = among_name_dice($city, $player, "street/{$at}");

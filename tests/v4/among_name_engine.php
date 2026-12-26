@@ -138,7 +138,7 @@ $db->run("INSERT INTO `v4_among_deeds` (`userid`, `city`, `deed`, `n`, `at`) VAL
 city_names();                                                      // read once a page, and not this function's question
 $asked = $db->num_queries;
 $h = among_name_heard(2, 1, 'Marnie', 'x');
-check($h !== null && in_array($h['id'], $ids, true) && $h['says'] !== '' && $db->num_queries - $asked <= 2, 'a page with a resident to spare finds one with a question or two', $h);
+check($h !== null && in_array($h['id'], $ids, true) && $h['says'] !== '' && $db->num_queries - $asked === 1, 'a page with a resident to spare finds one with one question', $h);
 $least = 9;
 $most = 0;
 foreach (range(0, 59) as $n) {                                     // wherever in the street the day's number makes it look first: at somebody, or past the last of them
@@ -146,7 +146,7 @@ foreach (range(0, 59) as $n) {                                     // wherever i
     $h = among_name_heard(2, 1, 'Marnie', "x{$n}");
     [$least, $most] = $h === null ? [0, 9] : [min($least, $db->num_queries - $asked), max($most, $db->num_queries - $asked)];
 }
-check([$least, $most] === [1, 2], 'on whatever day it is', [$least, $most]);
+check([$least, $most] === [1, 1], 'on whatever day it is', [$least, $most]);
 check(among_name_heard(3, 1, 'Tobias', 'x') === null && among_name_heard(2, 5, 'Marnie', 'x') === null, 'but none for a stranger, or in a city that has not heard');
 $street = array_map(fn (string $at): string => among_name_street(2, 1, $at, 'Marnie'), array_map(fn (int $n): string => "d{$n}", range(0, 59)));
 $heard = count(array_filter($street));

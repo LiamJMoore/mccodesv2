@@ -276,13 +276,26 @@ among_on_turn('bad', function (int $p, int $t): void {
 among_on_turn('good', function (int $p, int $t) use (&$came): void {
     $came[] = $p;
 });
+$then = [];
+among_on_turn('slow', function (int $p, int $t) use (&$then): void {
+    $then[] = $p;
+}, true);
+check($GLOBALS['mcc_among_heavy'] === ['trouble' => true, 'slow' => true], 'to look for somebody in trouble is the heavy part', $GLOBALS['mcc_among_heavy']);
 check(among_due(), 'it is somebody\'s time');
 $m = ['keep' => 1];
-for ($i = 0; $i < 2; $i += MCC_AMONG_FEW) {
+among_round($m);
+check($came === [$me] && $then === [] && $m['among_rest'][0] === $me && among_due($m), 'what is heavy is not done with the rest, and is still to come', [$came, $then, $m]);
+$old = ['among_rest' => [$me, $now - 1]];
+$db->exec('UPDATE `v4_among_me` SET `next` = 0 WHERE `userid` = 4');
+check(!among_due($old), 'but not for ever');
+$db->exec('UPDATE `v4_among_me` SET `next` = 1 WHERE `userid` = 4');
+among_round($m);
+check($then === [$me] && !isset($m['among_rest']), 'it is the next round, once', $then);
+for ($i = 0; $i < 9 && among_due($m); $i++) {
     among_round($m);
 }
-check($came === [$me], 'whoever has been about is looked after, whoever has not is left alone, and one part in trouble does not stop the next', $came);
-check($one('SELECT `next` FROM `v4_among_me` WHERE `userid` = 2') >= $now + MCC_AMONG_EVERY && $one('SELECT `next` FROM `v4_among_me` WHERE `userid` = 4') === 0 && !among_due(), 'one in some hours again, the other when they do something');
+check($came === [$me] && $then === [$me], 'whoever has been about is looked after, whoever has not is left alone, and one part in trouble does not stop the next', $came);
+check($one('SELECT `next` FROM `v4_among_me` WHERE `userid` = 2') >= $now + MCC_AMONG_EVERY && $one('SELECT `next` FROM `v4_among_me` WHERE `userid` = 4') === 0 && !among_due($m), 'one in some hours again, the other when they do something');
 check($m['keep'] === 1 && $m['among_tidy'] === date('Y-m-d', $now), 'the marks are kept, and the tidying is once a day', $m);
 $db->exec('UPDATE `v4_among_me` SET `next` = 1');
 for ($p = 1000; $p < 1012; $p++) {

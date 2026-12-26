@@ -43,18 +43,20 @@ const MCC_AMONG_STREETS = 24;
 const MCC_AMONG_BLOCK = 14;                     // people on a block, about
 const MCC_AMONG_AWAY = 3 * 86400;               // not seen for this long: nothing is done for them until they are back
 const MCC_AMONG_EVERY = 6 * 3600;               // between two times that a player is looked after
-const MCC_AMONG_FEW = 1;                        // players a minute. One costs some fifty queries when a trouble is found for them. It is enough for 300 who are about; with more, each has a turn less often
+const MCC_AMONG_FEW = 1;                        // players a time, and two minutes for each: what is heavy waits for the second. It is enough for 180 who are about; with more, each has a turn less often
 const MCC_AMONG_FEE = 2.0;                      // percent of an ordinary day that a resident in trouble can pay for all of it, once a day for one pair of hands
 const MCC_AMONG_KEEP = ['memory' => 150 * 86400, 'news' => 45 * 86400, 'hand' => 3 * 86400, 'over' => 120 * 86400];      // what is old is thrown away after this long
 
 /* ---- what the four parts hang on ---- */
 
 $GLOBALS['mcc_among_turns'] ??= [];
+$GLOBALS['mcc_among_heavy'] ??= [];
 
-/** Something to do for a player when their time comes round, four times a day while they are about: $do(int $player, int $now): void. $key is the part's. */
-function among_on_turn(string $key, callable $do): void
+/** Something to do for a player when their time comes round, four times a day while they are about: $do(int $player, int $now): void. $key is the part's. $heavy: it is done a minute after the others, by itself. */
+function among_on_turn(string $key, callable $do, bool $heavy = false): void
 {
     $GLOBALS['mcc_among_turns'][$key] = $do;
+    $heavy && $GLOBALS['mcc_among_heavy'][$key] = true;
 }
 
 /* ---- the name ---- */
@@ -441,27 +443,39 @@ function among_wake(int $player): void
     $db->run("INSERT INTO `v4_among_me` (`userid`, `next`, `seen`) VALUES (?, ?, '') ON DUPLICATE KEY UPDATE `next` = IF(`next` = 0, VALUES(`next`), `next`)", [$player, time()]);
 }
 
-function among_due(): bool
+/** Is there anything to do? $m: the residents' marks. 'among_rest' in them is who has the heavy half to come, and until when it is worth doing. */
+function among_due(array $m = []): bool
 {
     global $db;
     $now = time();
-    return $db->value('SELECT 1 FROM `v4_among_me` WHERE `next` > 0 AND `next` <= ? LIMIT 1', [$now]) !== null || $db->value('SELECT 1 FROM `v4_among_kept` WHERE `until` <= ? LIMIT 1', [$now]) !== null;
+    return ($m['among_rest'][1] ?? 0) > $now || $db->value('SELECT 1 FROM `v4_among_me` WHERE `next` > 0 AND `next` <= ? LIMIT 1', [$now]) !== null || $db->value('SELECT 1 FROM `v4_among_kept` WHERE `until` <= ? LIMIT 1', [$now]) !== null;
 }
 
-/** Look after whoever has waited longest, MCC_AMONG_FEW at a time, and once a day throw away what is old. */
+/** Look after whoever has waited longest, MCC_AMONG_FEW at a time, and once a day throw away what is old. The heavy half of a player's turn is the next round. */
 function among_round(array &$m): void
 {
     global $db;
     $now = time();
+    // each part by itself: one in trouble takes nothing from the others
+    $turn = function (int $player, array $parts) use ($now): void {
+        foreach ($parts as $do) {
+            resident_quietly(fn () => $do($player, $now));
+        }
+    };
+    [$rest, $until] = $m['among_rest'] ?? [0, 0];
+    unset($m['among_rest']);
+    if ($until > $now) {
+        $turn($rest, array_intersect_key($GLOBALS['mcc_among_turns'], $GLOBALS['mcc_among_heavy']));
+        return;
+    }
     $db->exec('DELETE FROM `v4_among_kept` WHERE `until` <= ? ORDER BY `until` LIMIT 200', [$now]);
     foreach ($db->all('SELECT `m`.`userid`, `u`.`laston` FROM `v4_among_me` AS `m` LEFT JOIN `users` AS `u` ON `u`.`userid` = `m`.`userid` WHERE `m`.`next` > 0 AND `m`.`next` <= ? ORDER BY `m`.`next` LIMIT ' . MCC_AMONG_FEW, [$now]) as $r) {
         $player = (int)$r['userid'];
         $about = (int)$r['laston'] > $now - MCC_AMONG_AWAY;
         $db->exec('UPDATE `v4_among_me` SET `next` = ? WHERE `userid` = ?', [$about ? $now + MCC_AMONG_EVERY + $player % 1800 : 0, $player]);      // before it starts, so that one that goes wrong does not come back every minute
         if ($about) {
-            foreach ($GLOBALS['mcc_among_turns'] as $do) {
-                resident_quietly(fn () => $do($player, $now));          // each by itself: one part in trouble takes nothing from the others
-            }
+            $turn($player, array_diff_key($GLOBALS['mcc_among_turns'], $GLOBALS['mcc_among_heavy']));
+            $m['among_rest'] = [$player, $now + 900];
         }
     }
     if (($m['among_tidy'] ?? '') !== date('Y-m-d', $now)) {
@@ -473,7 +487,7 @@ function among_round(array &$m): void
     }
 }
 
-resident_house_step('among', 60, among_round(...), fn (array $m): bool => among_due());
+resident_house_step('among', 60, among_round(...), among_due(...));
 resident_on_depart(among_gone(...));
 progress_listen(function (int $userid, string $stat, int $added, int $total): void {
     $stat !== 'shifts' || among_did($userid, 'post', 0, $added);

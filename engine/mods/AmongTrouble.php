@@ -569,7 +569,7 @@ function among_trouble_turn(int $player, int $now): void
         event_add($player, among_trouble_link($w['word'][$id % count($w['word'])], (int)$t['resident'], (string)$t['username']) . " <a href='known.php?t={$id}'>Hear them out</a>");
     }
 }
-among_on_turn('trouble', among_trouble_turn(...));
+among_on_turn('trouble', among_trouble_turn(...), true);
 
 /** A line of the city's about somebody, as HTML: {who} is a link to them. */
 function among_trouble_link(string $line, int $who, string $name): string
