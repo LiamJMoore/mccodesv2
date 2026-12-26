@@ -41,7 +41,7 @@ const MCC_CAST_LOG_DAYS = 40;              // how long what they did is kept
 const MCC_CAST_PAGES = [
     // looking round
     'achievements.php' => 'do:past', 'announcements.php' => '', 'back.php' => '', 'bars.php' => '', 'battletent.php' => '', 'books.php' => '', 'bounties.php' => '', 'casino.php' => '', 'cinema.php' => '', 'cityhall.php' => '',
-    'contests.php' => '', 'dynasties.php' => '', 'edge.php' => '', 'events.php' => '', 'explore.php' => '', 'fame.php' => '', 'follow.php' => '', 'founders.php' => '', 'gamerules.php' => '', 'gangwars.php' => '', 'halloffame.php' => '',
+    'contests.php' => '', 'dynasties.php' => '', 'economy.php' => '', 'edge.php' => '', 'events.php' => '', 'explore.php' => '', 'fame.php' => '', 'follow.php' => '', 'founders.php' => '', 'gamerules.php' => '', 'gangwars.php' => '', 'halloffame.php' => '',
     'helptutorial.php' => 'only:guide', 'history.php' => '', 'hub.php' => '', 'index.php' => 'only:guide', 'ladders.php' => '', 'ledger.php' => '', 'loggedin.php' => '', 'nations.php' => '', 'nature.php' => '', 'newspaper.php' => '', 'power.php' => '', 'world.php' => '', 'record.php' => '',
     'search.php' => '', 'searchlocation.php' => '', 'searchname.php' => '', 'stats.php' => '', 'stories.php' => '', 'targets.php' => '', 'thetwelve.php' => '', 'underworld.php' => '', 'userlist.php' => '', 'usersonline.php' => '', 'viewuser.php' => '', 'welcome.php' => '', 'wire.php' => '',
     // work, school and getting stronger

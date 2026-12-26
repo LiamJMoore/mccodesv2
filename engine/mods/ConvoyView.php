@@ -385,7 +385,7 @@ function convoy_choose_html(array $ir, int $from, int $to, string $good): string
         foreach ($towns as $a => $_) {
             foreach ($towns as $b => $_) {
                 if ($a !== $b) {
-                    $all["{$a}|{$b}|{$g}"] = convoy_margin($a, $b, convoy_price($g, $a), convoy_price($g, $b)) * 100 - convoy_minutes(convoy_ways($a, $b)[0]);
+                    $all["{$a}|{$b}|{$g}"] = convoy_margin($a, $b, convoy_price($g, $a), convoy_price($g, $b, true)) * 100 - convoy_minutes(convoy_ways($a, $b)[0]);
                 }
             }
         }
@@ -399,7 +399,7 @@ function convoy_choose_html(array $ir, int $from, int $to, string $good): string
             continue;
         }
         $seen[$g] = $seen["{$a}|{$b}"] = 1;
-        $o .= "<li><a href='convoy.php?see=send&amp;from={$a}&amp;to={$b}&amp;good={$g}'><b>{$goods[$g]}</b> " . e($towns[(int)$a]) . ' to ' . e($towns[(int)$b]) . '<small>' . convoy_margin((int)$a, (int)$b, convoy_price($g, (int)$a), convoy_price($g, (int)$b)) . '% more there, ' . convoy_span(convoy_minutes(convoy_ways((int)$a, (int)$b)[0]) * 60) . ' by the quickest way</small></a></li>';
+        $o .= "<li><a href='convoy.php?see=send&amp;from={$a}&amp;to={$b}&amp;good={$g}'><b>{$goods[$g]}</b> " . e($towns[(int)$a]) . ' to ' . e($towns[(int)$b]) . '<small>' . convoy_margin((int)$a, (int)$b, convoy_price($g, (int)$a), convoy_price($g, (int)$b, true)) . '% more there, ' . convoy_span(convoy_minutes(convoy_ways((int)$a, (int)$b)[0]) * 60) . ' by the quickest way</small></a></li>';
         if (count($seen) >= 8) {
             break;
         }
@@ -415,7 +415,7 @@ function convoy_send_html(array $ir, array $me, string $yard, int $from, int $to
     $level = (int)$ir['level'];
     $ways = convoy_ways($from, $to);
     $goods = convoy_words()['goods'][$good];
-    $margin = convoy_margin($from, $to, convoy_price($good, $from), convoy_price($good, $to));
+    $margin = convoy_margin($from, $to, convoy_price($good, $from), convoy_price($good, $to, true));
     $talk = convoy_talk();
     $list = '';
     foreach ($ways as $i => $way) {

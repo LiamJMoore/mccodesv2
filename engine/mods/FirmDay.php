@@ -157,7 +157,7 @@ function firm_sell_store(array &$f, array &$r, array $env): void
 
 /**
  * One day. $f is the company (its `st` an array), $staff the players in it [['userid', 'post', 'wage', 'q'], ...], and
- * $env ['day', 'dow' => 1 to 7, 'sky' => clear|cloud|rain|fog|storm, 'news' => 0 to 2, 'price' => [good or tide => number], 'crowd' => what is left of the market].
+ * $env ['day', 'dow' => 1 to 7, 'sky' => clear|cloud|rain|fog|storm, 'news' => 0 to 2, 'price' => [good or tide => number], 'crowd' => what is left of the market, and 'fees' => what part of the usual it pays the city, for a company of residents only].
  * Returns [the company, the day's books].
  */
 function firm_day(array $f, array $staff, array $env): array
@@ -203,7 +203,7 @@ function firm_day(array $f, array $staff, array $env): array
     $due = (int)round(firm_hands_pay($f, $taken) * $hands);
     $got = firm_pay($f, $r, 'hands', $due);
     $f['st']['short'] = $got < $due * 0.95 ? min(9, (int)($f['st']['short'] ?? 0) + 1) : 0;
-    $bill = (int)round($gross * $k['fees'] * ($r['rent'] ?? 1)) + (int)($f['st']['arrears'] ?? 0);
+    $bill = (int)round($gross * $k['fees'] * ($r['rent'] ?? 1) * ($env['fees'] ?? 1)) + (int)($f['st']['arrears'] ?? 0);
     $f['st']['arrears'] = $bill - firm_pay($f, $r, 'fees', $bill);
     $away = $day - (int)$f['tended'];
     foreach ([['ads', MCC_FIRM_ADS], ['train', MCC_FIRM_TRAIN], ['cover', MCC_FIRM_COVER], ['upkeep', MCC_FIRM_UPKEEP]] as [$dial, $list]) {

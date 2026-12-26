@@ -138,8 +138,10 @@ function society_back(int $days): void
         foreach ($most as $c => $n) {
             if ($n >= $from) {
                 $db->exec("UPDATE IGNORE `{$t}` SET `{$c}` = `{$c}` - ? WHERE `{$c}` BETWEEN ? AND ? ORDER BY `{$c}`", [$s, $from, $to]);
-            } elseif ($n !== null && preg_match('/day|week|tended/', $c) && $n > $today - 400 && $n < $today + 60) {
+            } elseif ($n !== null && (preg_match('/day|week|tended/', $c) || (str_starts_with($t, 'v4_econ') && in_array($c, ['from', 'until', 'last', 'since'], true))) && $n > $today - 400 && $n < $today + 60) {
                 $db->exec("UPDATE IGNORE `{$t}` SET `{$c}` = `{$c}` - ? WHERE `{$c}` > ? ORDER BY `{$c}`", [$days, $today - 800]);
+            } elseif ($c === 'hour' && $n > ($today - 400) * 24 && $n < ($today + 60) * 24) {      // v4_string_eco: or it would be read as it stood at the end, all the way through
+                $db->exec("UPDATE IGNORE `{$t}` SET `{$c}` = `{$c}` - ? WHERE `{$c}` > ? ORDER BY `{$c}`", [24 * $days, ($today - 800) * 24]);
             }
         }
         foreach ($all as $c => $k) {
@@ -164,6 +166,16 @@ function society_back(int $days): void
             default => society_put_back($v, $days, $week),
         };
         $new === $v || $db->exec('UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = ?', [$new, $k]);
+    }
+    $db->exec("DELETE FROM `settings` WHERE `conf_name` IN ('engine_econ', 'engine_econ_out')");      // what is so today: the first day's work says it again
+    foreach ($db->all('SELECT `id`, `st` FROM `v4_econ_acts`') as $a) {
+        $st = (array)json_decode((string)$a['st'], true);
+        foreach (['back', 'run', 'fell', 'd'] as $k) {
+            if (!empty($st[$k])) {
+                $st[$k] -= $days;
+            }
+        }
+        $db->exec('UPDATE `v4_econ_acts` SET `st` = ? WHERE `id` = ?', [json_encode($st), (int)$a['id']]);
     }
     foreach ($db->all('SELECT `id`, `st` FROM `v4_firms`') as $f) {
         $st = firm_unpack_st((string)$f['st']);
@@ -196,6 +208,7 @@ function society_marks(array $m, int $days, Closure $week): array
         }
     });
     $m['round_tens'] = [];
+    unset($m['econ'], $m['string_eco']);                       // which day the economy has got to, and which hour the count of the cities (engine/mods/EconomyDay.php, StringsEco.php)
     return $m;
 }
 

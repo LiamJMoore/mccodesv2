@@ -60,6 +60,7 @@ return [
     ['spy|traitor', 'spies', 'Somebody in a gang who writes home to another. Put the traces side by side.'],
     ['treaty|pact|alliance', 'spies', 'The game holds the money and writes down who broke their word.'],
     ['bank|interest|savings', 'bank', MCC_BANKS['bankmoney']['year'] . '% a year. You bank for the walls. Opening an account is ' . $m(MCC_BANKS['bankmoney']['open']) . '.'],
+    ['inflation|cost of living|prices|reserve', 'economy', 'What residents pay to live, city by city. You are never charged for any of it.'],
     ['loan|borrow|debt', 'loans', MCC_LOAN_DAILY_PERMILLE / 10 . '% a day of what you borrowed, and ' . MCC_LOAN_TERM_DAYS . ' days to pay.'],
     ['stocks|shares|dividend', 'shares', 'Each trade costs ' . MCC_STOCK_FEE_PERMILLE / 10 . '%. Holding pays a little, mostly in dividends.'],
     ['crypto|coins', 'shares', 'Made-up coins that move by chance alone.'],

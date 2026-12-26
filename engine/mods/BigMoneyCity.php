@@ -78,6 +78,7 @@ function big_reasons(int $city): array
     $rate === null && (int)$f['n'] > 0 && $why[] = ['Nobody is paying to keep their windows', 8];
     big_cracked($city) && $why[] = ['The police are in every doorway, where the customers used to be', -MCC_BIG_POLICE];
     array_push($why, ...string_reasons($city));          // a flood, a sickness, or a season somebody has arranged: Strings.php
+    array_push($why, ...econ_reasons($city));            // what a day of work buys, and who has stopped doing any: EconomyPeople.php
     array_push($why, ...act_reasons($city));             // a fire, a hard winter or a good year: Acts.php
     array_push($why, ...nation_reasons($city));          // what is between this city and the others, and between it and its Don: Nation.php
     $why = array_values(array_filter($why, fn (array $w): bool => $w[1] !== 0));
@@ -136,18 +137,21 @@ function big_pulse_take(int $city): void
     $mood = max(-100, min(100, array_sum(array_column($why, 1))));
     $old = (string)($was['state'] ?? 'even');
     $new = big_times($old, $mood);
-    $kept = (array)firm_unpack_st((string)($was['why'] ?? ''));          // [words, points, 2 => cities did it, 3 => what acts took]
+    $kept = (array)firm_unpack_st((string)($was['why'] ?? ''));          // [words, points, 2 => cities did it, 3 => what acts took, 4 => prices or strikes did it]
     $asked = (big_told_police($city) ? MCC_BIG_POLICE : 0) - ($firms ? intdiv(nation_weighs($city) * 10, 7) : 0);
     if ($new !== 'boom' && big_times($old, $mood + $asked) === 'boom') {
         $new = 'boom';                                   // players are paid more in one: neither police that somebody asked for nor a quarrel between cities takes that from them
     }
     // the same for what came over a city, where a boom was on already: what an act took from trade this time, and what is remembered of what it took before
-    $took = -array_sum(array_map(fn (array $w): int => min(0, (int)$w[1]), $firms ? act_reasons($city) : [])) + (int)round(0.3 * (int)(array_column($kept, 3)[0] ?? 0));
+    $took = -array_sum(array_map(fn (array $w): int => min(0, (int)$w[1]), $firms ? [...act_reasons($city), ...econ_reasons($city)] : [])) + (int)round(0.3 * (int)(array_column($kept, 3)[0] ?? 0));
     if ($new !== 'boom' && $old === 'boom' && $took > 0 && $firms && big_times($old, $mood + $took + $asked) === 'boom') {
         $new = 'boom';
     }
     if ($new === 'slump' && $why && (($firms && nation_weighs($city) < 0) || ($old === 'slump' && !empty($kept[0][2])))) {
         $why[0][2] = 1;                                  // cities did it to each other, and that stays so until the bad times are over: nation_slump()
+    }
+    if ($new === 'slump' && $why && (($firms && min([0, ...array_column(econ_reasons($city), 1)]) < 0) || ($old === 'slump' && !empty($kept[0][4])))) {
+        $why[0][4] = 1;                                  // what a wage buys, or a strike, had a part in it: econ_slump()
     }
     if ($took > 0 && $why) {
         $why[array_key_last($why)][3] = $took;           // for the next time

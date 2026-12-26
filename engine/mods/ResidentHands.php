@@ -16,6 +16,8 @@ declare(strict_types=1);
  *
  * WHAT IT COSTS. Two statements for a company when its day is closed, and a handful when its owner looks in, however many there are. Nothing by the minute, and nothing for each of them.
  *
+ * WHAT A CITY IS LIKE TO LIVE IN (Economy.php) is in all of it: what living costs, what a day's work fetches there, what it brings, and whether they are out on strike. Everything as usual is 1.0, and changes nothing.
+ *
  * THE MONEY MOVES IN: resident_hands_day() (till to purses, and what they bring to the till), resident_purses() (into the purses). Nowhere else.
  */
 /** How many hands a company of size 1 has work for, and what each is paid a day when nothing is out of the ordinary. */
@@ -59,8 +61,8 @@ function resident_hands_of(int $firm): array
     return array_map('intval', array_values($db->row('SELECT COUNT(*) AS `n`, COALESCE(SUM(`wage`), 0) AS `wages` FROM `v4_resident_hands` WHERE `firm` = ?', [$firm])));
 }
 
-/** Wages put by, userid => dollars, for residents only: on top of what living has left of the rest. One write for all of them. Whoever saves for a company of their own (resident_means()) has their living reckoned there. */
-function resident_purses(array $paid): void
+/** Wages put by, userid => dollars, for residents only: on top of what living has left of the rest. One write for all of them. Whoever saves for a company of their own (resident_means()) has their living reckoned there. $living: how dear that is in the city that pays them (econ_living()). */
+function resident_purses(array $paid, float $living = 1.0): void
 {
     global $db;
     $paid = array_filter($paid, fn (int $n): bool => $n > 0);
@@ -76,15 +78,16 @@ function resident_purses(array $paid): void
     $m = '`v4_resident_means`';
     $only = "{$m}.`next` = " . MCC_HANDS_NEVER;
     $db->exec("INSERT INTO {$m} (`userid`, `saved`, `worth`, `at`, `next`) VALUES " . implode(', ', $rows) . " ON DUPLICATE KEY UPDATE
-        `saved` = IF({$only}, FLOOR({$m}.`saved` * EXP(-" . MCC_HANDS_LIVING / 100 . " * GREATEST(0, {$now} - CAST({$m}.`at` AS SIGNED)) / 86400)), {$m}.`saved`) + VALUES(`saved`),
+        `saved` = IF({$only}, FLOOR({$m}.`saved` * EXP(-" . MCC_HANDS_LIVING / 100 * $living . " * GREATEST(0, {$now} - CAST({$m}.`at` AS SIGNED)) / 86400)), {$m}.`saved`) + VALUES(`saved`),
         `worth` = IF({$only}, {$m}.`saved`, {$m}.`worth` + VALUES(`worth`)), `at` = IF({$only}, {$now}, {$m}.`at`)");
 }
 
 /**
  * The hands' part of a day that has just been worked out and is not written down yet: what they brought, and their pay. $f and $r are what firm_day() returned, $crowd what is left of the trade, $end the midnight
- * it ended at. Whoever came after it began is not in it. In the transaction that closes the day, with the company locked.
+ * it ended at. Whoever came after it began is not in it. In the transaction that closes the day, with the company locked. $dear: what things fetch in this city, 1.0 as usual (econ_cost()). $out: they were on strike,
+ * so they brought nothing and are owed nothing; that is not a day without pay, and nobody leaves over it.
  */
-function resident_hands_day(array &$f, array &$r, float $crowd, int $end, bool $open): void
+function resident_hands_day(array &$f, array &$r, float $crowd, int $end, bool $open, float $dear = 1.0, bool $out = false): void
 {
     global $db;
     $trade = resident_hands_trade($f, $crowd);
@@ -93,9 +96,12 @@ function resident_hands_day(array &$f, array &$r, float $crowd, int $end, bool $
         $roll['trade'] = round(0.8 * $roll['trade'] + 0.2 * $trade, 3);
     }
     $there = $db->all('SELECT `h`.`userid`, `h`.`wage` FROM `v4_resident_hands` AS `h` INNER JOIN `users` AS `u` ON `u`.`userid` = `h`.`userid` AND `u`.`hospital` = 0 AND `u`.`jail` = 0 WHERE `h`.`firm` = ? AND `h`.`since` <= ?', [$f['id'], $end - 86400]);
-    if ($there) {
+    if ($there && $out) {
+        resident_book('strike', 0, count($there));
+        $r['notes'][] = 'The hands were out. It was quiet, and it paid like it.';
+    } elseif ($there) {
         $wages = array_map('intval', array_column($there, 'wage', 'userid'));
-        $made = $open ? (int)(resident_hands_bring($f['kind'], $f['size'], count($there), $trade) * random_int(85, 115) / 100) : 0;
+        $made = $open ? (int)(resident_hands_bring($f['kind'], $f['size'], count($there), $trade) * $dear * random_int(85, 115) / 100) : 0;
         $f['till'] += $made;
         $r['sales'] += $made;
         $part = $open ? 1.0 : 0.5;                                       // nobody is needed behind a locked door, and nobody can live on nothing
@@ -112,7 +118,7 @@ function resident_hands_day(array &$f, array &$r, float $crowd, int $end, bool $
         $sum = array_sum($paid);
         $f['till'] -= $sum;
         $r['wages'] += $sum;
-        resident_purses($paid);
+        resident_purses($paid, econ_living($f['city']));
         resident_book('hands', 0, count($there));
         $roll['short'] = $can < $bill * 0.95 ? (int)$roll['short'] + 1 : 0;
         if ($roll['short'] >= MCC_HANDS_UNPAID) {
@@ -217,12 +223,12 @@ function resident_hands_pay(array $f, array $results): int
     return (int)max(MCC_HANDS_PAY[0], min(MCC_HANDS_PAY[1], 100 + $over - (empty($f['st']['slack']) ? 0 : 10)));
 }
 
-/** How many this owner thinks are worth their wage: until one more would not bring it in. A poor head for business is out by up to a third either way, and somebody with drive takes a few on for the look of it. */
+/** How many this owner thinks are worth their wage: until one more would not bring it in. Where wages have gone up as much as prices have, it comes to the same; it is the difference that costs people their work. A poor head for business is out by up to a third either way, and somebody with drive takes a few on for the look of it. */
 function resident_hands_want(array $f, int $pay): int
 {
     $trade = max(0.05, (float)($f['st']['roll']['trade'] ?? 0.8));
     $wrong = (100 - resident_firm_head($f)) / 100 * ((crc32("hands/{$f['id']}/" . intdiv(firm_today(), 7)) & 0x3fffffff) % 67 - 33) / 100;
-    $x = 1.5 * (1 - $pay / 100 / MCC_HANDS_BRING / $trade) + $wrong + (resident_drive((int)$f['owner']) >= 90 ? 0.15 : 0);
+    $x = 1.5 * (1 - $pay * econ_wage((int)$f['city']) / econ_cost((int)$f['city']) / 100 / MCC_HANDS_BRING / $trade) + $wrong + (resident_drive((int)$f['owner']) >= 90 ? 0.15 : 0);
     return max($trade >= 0.5 ? 1 : 0, (int)round(resident_hands_full($f['kind'], $f['size']) * max(0.0, min(1.0, $x))));
 }
 
@@ -230,15 +236,27 @@ function resident_hands_want(array $f, int $pay): int
 function resident_hands_look(array &$f): void
 {
     global $db;
+    if (econ_out($f)) {
+        return;                                                          // nobody is taken on or let go across a picket line
+    }
     $won = resident_firm_results($f);
     // one that has just opened hopes for the best. One that was here before anybody had hands knows what trade it has
     $f['st']['roll'] ??= ['trade' => time() - $f['opened'] < 2 * 86400 ? 0.8 : round(resident_hands_trade($f, resident_firm_crowd($f['kind'])), 3), 'pay' => 100, 'short' => 0];
     $was = (int)$f['st']['roll']['pay'];
     $pay = $was + max(-10, min(10, resident_hands_pay($f, $won) - $was));
     $f['st']['roll']['pay'] = $pay;
-    $wage = max(1, intdiv(MCC_HANDS[$f['kind']][1] * $pay, 100));
+    $wage = econ_hand_wage($f, $pay);
+    $fetch = (int)round(econ_wage($f['city']) * 1000);                    // what a day's work fetches in this city, and what it did when they were last given a rise for it
+    $dearer = $fetch > (int)($f['st']['roll']['fetch'] ?? 1000);
+    [$before, $now] = [max(1000, (int)($f['st']['roll']['fetch'] ?? 1000)), max(1000, $fetch)];
+    if ($now < $before && !string_firm_free($f['id'])) {                 // a player works there: what dear times put on its wages goes again when they do
+        $db->exec('UPDATE `v4_resident_hands` SET `wage` = LEAST(`wage`, GREATEST(?, CEIL(`wage` * ? / ?))) WHERE `firm` = ?', [$wage, $now, $before, $f['id']]);
+    }
+    if ($fetch !== (int)($f['st']['roll']['fetch'] ?? 1000)) {
+        $f['st']['roll']['fetch'] = $fetch;
+    }
     [$n, $bill] = resident_hands_of($f['id']);
-    if ($pay > $was && $n > 0) {                                         // what somebody was promised stays; more is for everybody
+    if (($pay > $was || $dearer) && $n > 0) {                            // what somebody was promised stays; more is for everybody
         $db->exec('UPDATE `v4_resident_hands` SET `wage` = ? WHERE `firm` = ? AND `wage` < ?', [$wage, $f['id'], $wage]);
         $bill = max($bill, $n * $wage);
     }
@@ -283,7 +301,14 @@ function resident_hands_tidy(array &$m): int
     // whoever has had no wage for a week has gone on living all the same
     $idle = array_column($db->all('SELECT `userid` FROM `v4_resident_means` WHERE `userid` BETWEEN ? AND ? AND `next` = ' . MCC_HANDS_NEVER . ' AND `at` < ?', [$from, $to, time() - 7 * 86400]), 'userid');
     if ($idle) {
-        $db->exec('UPDATE `v4_resident_means` SET `saved` = FLOOR(`saved` * EXP(-' . MCC_HANDS_LIVING / 100 . ' * GREATEST(0, ? - CAST(`at` AS SIGNED)) / 86400)), `worth` = `saved`, `at` = ? WHERE `userid` IN (' . implode(', ', $idle) . ') AND `next` = ' . MCC_HANDS_NEVER, [time(), time()]);
+        $by = [];                                                        // who lives where living costs the same: one lot, while everything is as usual
+        $homes = econ_now() === [] ? [] : array_column($db->all('SELECT `userid`, `home` FROM `v4_residents` WHERE `userid` IN (' . implode(', ', $idle) . ')'), 'home', 'userid');
+        foreach ($idle as $id) {
+            $by[(string)(isset($homes[$id]) ? econ_living((int)$homes[$id]) : 1.0)][] = $id;
+        }
+        foreach ($by as $living => $ids) {
+            $db->exec('UPDATE `v4_resident_means` SET `saved` = FLOOR(`saved` * EXP(-' . MCC_HANDS_LIVING / 100 * (float)$living . ' * GREATEST(0, ? - CAST(`at` AS SIGNED)) / 86400)), `worth` = `saved`, `at` = ? WHERE `userid` IN (' . implode(', ', $ids) . ') AND `next` = ' . MCC_HANDS_NEVER, [time(), time()]);
+        }
     }
     $gone = array_map('intval', array_column($db->all("SELECT `h`.`userid` FROM `v4_resident_hands` AS `h` LEFT JOIN `v4_firms` AS `f` ON `f`.`id` = `h`.`firm` AND `f`.`npc` = 1 AND `f`.`state` = 'open' LEFT JOIN `v4_residents` AS `r` ON `r`.`userid` = `h`.`userid` AND `r`.`state` = 1
         LEFT JOIN `v4_firm_staff` AS `s` ON `s`.`userid` = `h`.`userid` WHERE `h`.`userid` BETWEEN ? AND ? AND (`f`.`id` IS NULL OR `r`.`userid` IS NULL OR `s`.`userid` IS NOT NULL OR EXISTS (SELECT 1 FROM `v4_firms` AS `o` WHERE `o`.`owner` = `h`.`userid`)

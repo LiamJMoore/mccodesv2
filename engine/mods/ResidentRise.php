@@ -225,6 +225,7 @@ function resident_club_join(array $r, array $u, array $c, int $city = 0): bool
         }
         crew_seat($g, $id);
         $db->exec('UPDATE `v4_residents` SET `home` = ? WHERE `userid` = ?', [(int)$best['city'], $id]);
+        resident_hands_moved($id);
         $db->exec('UPDATE `v4_resident_gangs` SET `members` = `members` + 1 WHERE `gang` = ?', [$gang]);
         resident_club_set($id, ['paid' => 0]);
         gang_log($gang, gang_player_link($id, (string)$u['username']) . ' was taken in.');
@@ -601,6 +602,7 @@ function resident_gang_merge(int $gang): bool
         [$name, $other] = [gang_plain($gangs[$gang]['gangNAME']), gang_plain($gangs[$into]['gangNAME'])];
         $db->exec("UPDATE `users` SET `gang` = ?, `daysingang` = 0 WHERE `userid` IN ({$ids})", [$into]);
         $db->exec("UPDATE `v4_residents` SET `home` = ? WHERE `userid` IN ({$ids}) AND " . MCC_TROUBLE_STAY, [(int)$to['city']]);
+        array_map(resident_hands_moved(...), array_keys($in));
         $db->exec('UPDATE `v4_resident_gangs` SET `members` = `members` + ? WHERE `gang` = ?', [$n, $into]);
         $who = ($n === 1 ? 'the last of them' : "all {$n} of them");
         gang_log($into, e($name) . " have come in with us, {$who}.");
