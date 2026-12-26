@@ -31,6 +31,7 @@ const MCC_CLUB_ENOUGH = 20;                // a gang has to be worth this much t
 const MCC_CLUB_VOTE = [70, 4, 14 * 86400, 20 * 86400];     // drive it takes to call a vote, days in the gang first, how long a president is left in peace, and how long one who has lost waits
 const MCC_CLUB_AFTER = 30 * 86400;         // before somebody who has lost a gang tries for another
 const MCC_CLUB_WALK = 25;                  // leave together at most: every one of them is a row to lock and a pocket to turn out
+const MCC_CLUB_FULL = 80;                  // nobody goes in with a gang that has so many: whoever was winning in a city used to end up with every small gang in it
 const MCC_CLUB_SMALL = [4, 14 * 86400];    // so few residents, in a gang so old, look round for a bigger one
 
 /** Whether this is a resident who is in the city. */
@@ -546,7 +547,7 @@ function resident_gang_merge(int $gang): bool
         || gang_close_gangs($gang) || $db->value('SELECT 1 FROM `users` WHERE `gang` = ? AND `user_level` <> 0 LIMIT 1', [$gang]) !== null || resident_gang_night($gang)) {
         return false;
     }
-    $to = $db->row('SELECT `y`.`gang`, `y`.`city`, `g`.`gangNAME`, `g`.`gangPRESIDENT` FROM `v4_resident_gangs` AS `y` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `y`.`gang` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `y`.`city` WHERE `y`.`gang` NOT IN (?, ?) AND `y`.`members` > ? AND `g`.`gangCAPACITY` + FLOOR((`y`.`kitty` + ?) / ' . MCC_GANG_ROOM_PRICE . ') >= `y`.`members` + ?
+    $to = $db->row('SELECT `y`.`gang`, `y`.`city`, `g`.`gangNAME`, `g`.`gangPRESIDENT` FROM `v4_resident_gangs` AS `y` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `y`.`gang` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `y`.`city` WHERE `y`.`gang` NOT IN (?, ?) AND `y`.`members` > ? AND `y`.`members` < ' . MCC_CLUB_FULL . ' AND `g`.`gangCAPACITY` + FLOOR((`y`.`kitty` + ?) / ' . MCC_GANG_ROOM_PRICE . ') >= `y`.`members` + ?
         AND `y`.`broke` = 0 AND ABS(CAST(`y`.`near` AS SIGNED) - ?) <= 20 AND COALESCE(`c`.`cityminlevel`, 1) <= (SELECT MIN(`level`) FROM `users` WHERE `gang` = ?) ORDER BY `y`.`city` = ? DESC, `y`.`form` DESC, ABS(CAST(`y`.`near` AS SIGNED) - ?) LIMIT 1',
         [$gang, (int)$x['foe'], (int)$x['members'], (int)$x['kitty'], (int)$x['members'], (int)$x['near'], $gang, (int)$x['city'], (int)$x['near']]);
     if ($to === null) {

@@ -252,6 +252,8 @@ $db->transaction(function () use ($db): void {
     check(resident_wars_most() >= 30, 'a hundred and fifty gangs may have thirty wars', resident_wars_most());
     $db->exec('DELETE FROM `v4_resident_gangs` WHERE `gang` >= 80000');
 });
+$src = (string)file_get_contents('engine/mods/ResidentWars.php');
+check(str_contains($src, 'resident_wars() < $most - intdiv($most, 10)'), 'of which three are kept for whoever has a reason (UnderworldAims.php)');
 check(resident_wars_most() === MCC_RESIDENT_WARS, 'and a handful three');
 
 /* one goes in with another */
@@ -266,6 +268,15 @@ for ($i = 0; $i < 60; $i++) {
 }
 check($x($small) !== null, 'never with a player in it');
 $db->exec('UPDATE `users` SET `gang` = 0 WHERE `userid` = 3');
+$were = array_column($db->all('SELECT `gang`, `members` FROM `v4_resident_gangs`'), 'members', 'gang');
+$db->exec('UPDATE `v4_resident_gangs` SET `members` = IF(`gang` = ?, 2, ?)', [$small, MCC_CLUB_FULL]);          // two, for the last one of all may turn out the light instead
+for ($i = 0; $i < 60; $i++) {
+    resident_gang_merge($small);
+}
+check($x($small) !== null, 'nor with one that has all the people it can know');
+foreach ($were as $id => $n) {
+    $db->exec('UPDATE `v4_resident_gangs` SET `members` = ? WHERE `gang` = ?', [$n, $id]);
+}
 $until(function () use ($db, $small): void {                 // on a round of its own, the way it happens
     $db->exec('UPDATE `v4_resident_gangs` SET `due` = IF(`gang` = ?, 1, ?), `feud` = ?, `rent_at` = ?', [$small, time() + 9999, time() + 9999, time() - 86400 - 5]);
     $m = ['form' => time(), 'fell' => time()];

@@ -282,8 +282,11 @@ function uw_turn(string $step, ?int $now = null): string
     [$what, $id] = $next;
     if ($what === 'clock') {
         $c = $GLOBALS['mcc_uw_clocks'][$id];
-        // before it starts, so that one that goes wrong does not come back every minute
-        $db->run('INSERT INTO `v4_uw_marks` (`key`, `next`, `st`) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE `next` = VALUES(`next`)', [$id, $now + $c['every'], uw_pack([])]);
+        // before it starts, so that one that goes wrong does not come back every minute; and only by one, if two ask at the same moment
+        $db->run('INSERT IGNORE INTO `v4_uw_marks` (`key`, `next`, `st`) VALUES (?, 0, ?)', [$id, uw_pack([])]);
+        if ($db->exec('UPDATE `v4_uw_marks` SET `next` = ? WHERE `key` = ? AND `next` <= ?', [$now + $c['every'], $id, $now]) !== 1) {
+            return '';
+        }
         $st = $was = uw_unpack((string)$db->value('SELECT `st` FROM `v4_uw_marks` WHERE `key` = ?', [$id], ''));
         $at = $c['do']($st, $now);
         if ($at !== null || $st !== $was) {
@@ -291,7 +294,9 @@ function uw_turn(string $step, ?int $now = null): string
         }
         return "clock:{$id}";
     }
-    $db->exec('UPDATE `v4_uw_gangs` SET `next` = ? WHERE `gang` = ?', [$now + random_int(...MCC_UW_THINK), $id]);
+    if ($db->exec('UPDATE `v4_uw_gangs` SET `next` = ? WHERE `gang` = ? AND `next` <= ?', [$now + random_int(...MCC_UW_THINK), $id, $now]) !== 1) {
+        return '';                                                    // somebody else had it first
+    }
     $g = uw_gang($id);
     if ($g === null || $g['boss'] === 0) {
         return "gang:{$id}";                                          // gone, or nobody in the chair: uw_roster() and resident_gang_due() see to that

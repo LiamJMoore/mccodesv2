@@ -9,7 +9,7 @@ declare(strict_types=1);
  *   Going back  A friend with a reason may mean to go back on it (`turn`, `turn_at`): a secret, for a day or three. Then the paper is torn or given notice, and everybody else has seen it.
  *   The table   When there is too much of it, somebody old whom nobody likes to refuse asks them to a table (v4_uw_tables). They are asked one by one, sit down, hear the terms, and sign or walk out. Whoever signs is at
  *               peace with the others who did: their wars are called off and a truce is on. Breaking one costs the trust of all the others.
- *   A city      A gang that is far ahead in a city for days and has most of its shops rules it. The others get together against it, or pay it by the week, or leave it to fall out with itself.
+ *   A city      A gang that is far ahead in a city for days, and has shops there, rules it. The others get together against it, or pay it by the week, or leave it to fall out with itself.
  *
  * NOBODY WHO PLAYS IS IN IT. A gang with a player in it, on its doorstep or behind its president signs nothing, breaks nothing, pays nothing and is not asked to a table (uw_free()); a war it is in goes on. It can still get on
  * with somebody or not: that is an opinion. A players' gang that leads in a city is shown as leading, and nothing is done about it.
@@ -33,7 +33,9 @@ const MCC_UW_TABLE_ASK = [4 * 3600, 7 * 3600];       // from one gang to the nex
 const MCC_UW_TRUCE_DAYS = [7, 10, 14];
 const MCC_UW_PURSE = 20000;                // the most that changes hands at a table for one war
 const MCC_UW_RULE = ['share' => 45, 'lead' => 2.0, 'points' => 300, 'shops' => 3, 'days' => 3];           // to rule a city: percent of its influence, so many times the next one's, at least so much, half of at least so many shops, for so many days
+const MCC_UW_RULE_SHOPS = ['shops' => 2, 'points' => 40, 'lead' => 1.25, 'lost' => 1.05];           // or, for a gang of residents, when its influence and its envelopes are counted together (uw_aim_order()): in a city with fifty gangs nobody has half of the influence, and one of theirs may gather only so much of it in a week (resident_turf_most())
 const MCC_UW_RULE_LOST = ['share' => 35, 'lead' => 1.3, 'looks' => 4];
+const MCC_UW_ALL = 1000;                   // gangs in a city, which is all of them
 const MCC_UW_LEVY = [5, 25000];            // percent of a kitty for whoever rules, once a week, and at most
 const MCC_UW_LOOK = 6 * 3600;              // from one look at the cities to the next
 
@@ -877,9 +879,9 @@ function uw_ready(array $g, array $with, int $elder): array
     $why = [
         'losing' => $g['form'] < 0 ? min(30, -8 * $g['form']) : 0, 'winning' => $g['form'] > 0 ? -min(30, 8 * $g['form']) : 0,
         'kind' => ['kind' => 22, 'nervy' => 18, 'sly' => 6][$g['temper']] ?? 0, 'proud' => ['hot' => -14, 'proud' => -22][$g['temper']] ?? 0,
-        'broke' => $g['broke'] > 0 ? 14 : 0, 'elder' => min(20, intdiv(sway_of($elder), 8)), 'grudge' => max(-25, intdiv($of, 8)),
+        'broke' => $g['broke'] > 0 ? 14 : 0, 'elder' => min(20, intdiv(sway_of($elder), 8)), 'grudge' => max(-18, intdiv($of, 8)),
     ];
-    $n = max(0, min(100, 58 + array_sum($why)));
+    $n = max(0, min(100, 68 + array_sum($why)));
     $up = array_search(max($why), $why, true);
     $down = array_search(min($why), $why, true);
     return [$n, max($why) >= 10 ? $up : '', min($why) <= -10 ? $down : '', $worst];
@@ -1125,7 +1127,12 @@ function uw_covers(): array
  */
 function uw_holds(?int $now = null): array
 {
-    [$shares, $covers, $cities] = [uw_shares(2, $now ?? time()), uw_covers(), uw_cities()];
+    [$shares, $covers, $cities] = [uw_shares(MCC_UW_ALL, $now ?? time()), uw_covers(), uw_cities()];
+    foreach ($shares as $city => $s) {                              // whoever has a city is first in it, though somebody may have more influence and no shops
+        $g = ($cities[$city]['ruled'] ?? 0) > 0 ? $cities[$city]['g'] : 0;
+        $at = $g > 0 ? array_search($g, array_column($s, 0), true) : false;
+        $shares[$city] = array_slice($at ? [$s[$at], ...$s] : $s, 0, 2);
+    }
     $names = uw_named(array_merge(...array_map(fn (array $s): array => array_column($s, 0), array_values($shares))) ?: [0]);
     $out = [];
     foreach ($shares as $city => $s) {
@@ -1137,7 +1144,7 @@ function uw_holds(?int $now = null): array
     return $out;
 }
 
-/** For the map of who looks after whom: city => ['name', 'covers_all', 'blocks_all', 'ruled' (gang, or 0), 'gangs' => [['gang', 'name', 'theirs', 'share', 'covers', 'blocks'], ...] the biggest first and eight at most, 'lines' => sentences]. All of it can be read by anybody. */
+/** For the map of who looks after whom: city => ['name', 'covers_all', 'blocks_all', 'ruled' (gang, or 0), 'gangs' => [['gang', 'name', 'theirs', 'share', 'covers', 'blocks'], ...] whoever has the city, then the biggest, and eight at most, 'lines' => sentences]. Whoever has the city is first. All of it can be read by anybody. */
 function uw_map(): array
 {
     global $db;
@@ -1156,7 +1163,8 @@ function uw_map(): array
     $out = [];
     foreach (city_names() as $city => $name) {
         $gangs = array_filter($rows[$city] ?? [], fn (array $g): bool => isset($names[$g['gang']]));
-        usort($gangs, fn (array $a, array $b): int => [$b['share'], $b['covers'], $b['blocks'], $a['gang']] <=> [$a['share'], $a['covers'], $a['blocks'], $b['gang']]);
+        $has = ($cities[$city]['ruled'] ?? 0) > 0 ? $cities[$city]['g'] : 0;
+        usort($gangs, fn (array $a, array $b): int => [$b['gang'] === $has, $b['share'], $b['covers'], $b['blocks'], $a['gang']] <=> [$a['gang'] === $has, $a['share'], $a['covers'], $a['blocks'], $b['gang']]);
         $gangs = array_map(fn (array $g): array => $g + ['name' => $names[$g['gang']][0], 'theirs' => $names[$g['gang']][1]], array_slice($gangs, 0, 8));
         $ruled = ($cities[$city]['ruled'] ?? 0) > 0 && isset($names[$cities[$city]['g']]) ? $cities[$city]['g'] : 0;
         $lines = $ruled > 0 ? [$names[$ruled][0] . " have all of {$name}."] : [];
@@ -1176,11 +1184,12 @@ uw_clock('city', MCC_UW_LOOK, function (array &$st, int $now): ?int {
         $st['faded'] = $now;
         uw_fade();
     }
-    [$cities, $holds] = [$st['cities'] ?? [], uw_holds($now)];
-    foreach (array_unique([...array_keys($holds), ...array_keys($cities)]) as $city) {
-        [$h, $c] = [$holds[$city] ?? null, $cities[$city] ?? null];
+    [$cities, $holds, $tops] = [$st['cities'] ?? [], uw_holds($now), uw_tops()];
+    foreach (array_unique([...array_keys($holds), ...array_keys($tops), ...array_keys($cities)]) as $city) {
+        [$h, $c, $t] = [$holds[$city] ?? null, $cities[$city] ?? null, $tops[$city] ?? [0, 0, 0, 0]];
         if (($c['ruled'] ?? 0) > 0) {
             $left = $h === null || $h['gang'] !== $c['g'] || $h['share'] < MCC_UW_RULE_LOST['share'] || $h['second_share'] * MCC_UW_RULE_LOST['lead'] > $h['share'];
+            $left = $left && ($t[0] !== $c['g'] || $t[1] < MCC_UW_RULE_SHOPS['lost'] || $t[2] < 1);
             $c['bad'] = $left ? $c['bad'] + 1 : 0;
             if ($c['bad'] >= MCC_UW_RULE_LOST['looks'] || ($c['ours'] && !isset(uw_gangs()[$c['g']]))) {
                 unset($st['cities'][$city]);
@@ -1192,13 +1201,15 @@ uw_clock('city', MCC_UW_LOOK, function (array &$st, int $now): ?int {
             uw_cities_keep($st);
             continue;
         }
-        if ($h === null || !uw_ahead($h)) {
+        $far = $t[1] >= MCC_UW_RULE_SHOPS['lead'] && $t[2] >= MCC_UW_RULE_SHOPS['shops'] && $t[3] >= MCC_UW_RULE_SHOPS['points'] ? $t[0] : 0;
+        $far = $h !== null && uw_ahead($h) ? $h['gang'] : $far;
+        if ($far === 0) {
             unset($st['cities'][$city]);
             continue;
         }
-        $c = ($c['g'] ?? 0) === $h['gang'] ? $c : ['g' => $h['gang'], 'from' => $now, 'ruled' => 0, 'bad' => 0, 'how' => '', 'how_at' => 0, 'next' => 0, 'with' => [], 'ours' => false];
+        $c = ($c['g'] ?? 0) === $far ? $c : ['g' => $far, 'from' => $now, 'ruled' => 0, 'bad' => 0, 'how' => '', 'how_at' => 0, 'next' => 0, 'with' => [], 'ours' => false];
         if ($c['from'] <= $now - MCC_UW_RULE['days'] * 86400) {
-            $c = ['ruled' => $now, 'ours' => $h['theirs'] && isset(uw_gangs()[$h['gang']])] + $c;
+            $c = ['ruled' => $now, 'ours' => isset(uw_gangs()[$far])] + $c;
         }
         $st['cities'][$city] = $c;
         if ($c['ruled'] > 0 && $c['ours']) {
@@ -1219,6 +1230,20 @@ function uw_ahead(array $h): bool
     return $h['share'] >= MCC_UW_RULE['share'] && $h['share'] >= $h['second_share'] * MCC_UW_RULE['lead'] && $h['points'] >= MCC_UW_RULE['points'] && (!$h['theirs'] || ($h['covers_all'] >= MCC_UW_RULE['shops'] && $h['covers'] * 2 > $h['covers_all']));
 }
 
+/** The same with shops counted as well as influence, for gangs of residents only: city => [the first, how many times the next one it counts for, its shops there, what it counts for]. Not where a gang of players is first. */
+function uw_tops(): array
+{
+    $out = [];
+    foreach (uw_aim_towns() as $city => $t) {
+        $all = uw_aim_order($t);
+        if ($all && !uw_aim_players($t)) {
+            [$g, $two] = [array_key_first($all), array_values($all)[1] ?? 0];
+            $out[$city] = [$g, $all[$g] / max(1, $two), $t['covers'][$g] ?? 0, $all[$g]];
+        }
+    }
+    return $out;
+}
+
 /** Written down at once, for whoever is told of it reads it from there. */
 function uw_cities_keep(array $st): void
 {
@@ -1232,6 +1257,7 @@ function uw_fade(): void
     global $db;
     $db->exec('UPDATE `v4_uw_ties` SET `trust` = `trust` - SIGN(`trust`) * GREATEST(1, ROUND(ABS(`trust`) * ' . MCC_UW_FADE . ' / 100)), ' . MCC_UW_KINDS . ' WHERE `trust` <> 0', [time()]);
     $db->exec("DELETE FROM `v4_uw_ties` WHERE `kind` = 'cold' AND `trust` = 0");
+    $db->exec('DELETE FROM `v4_uw_tables` WHERE `ended` BETWEEN 1 AND ? LIMIT 50', [time() - 360 * 86400]);
     $db->exec('DELETE FROM `v4_uw_ties` WHERE NOT EXISTS (SELECT 1 FROM `v4_resident_gangs` AS `x` WHERE `x`.`gang` = `v4_uw_ties`.`a`) OR NOT EXISTS (SELECT 1 FROM `v4_resident_gangs` AS `y` WHERE `y`.`gang` = `v4_uw_ties`.`b`)');
 }
 

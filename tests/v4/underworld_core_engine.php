@@ -30,6 +30,9 @@ try {
 } catch (RuntimeException) {
 }
 check(uw_next('bureau', $now + 2) === null, 'one that goes wrong waits its turn like the others');
+// two at once: what the one saw as due is taken by the other before it has written its own name down (underworld_joined_engine.php does it with two real ones)
+$src = (string)file_get_contents('engine/mods/Underworld.php');
+check(preg_match_all('/SET `next` = \? WHERE `(?:key|gang)` = \? AND `next` <= \?\', \[[^;]+\]\) !== 1/', $src) === 2, 'a turn is taken in one step, and only by whoever finds it still there');
 echo "# what may be done\n";
 $db->exec('DELETE FROM `v4_pacts`');
 check(uw_free([$a, $b]) === null, 'nobody is in the way');

@@ -430,7 +430,7 @@ function uw_plan_start(int $gang, string $aim, array $at, int $now, string $why 
         uw_aim_enter($p, 0, $now);
         $p['why'] = $why !== '' ? $why : uw_line('aims', $reason, (string)$p['id'], uw_aim_names($p));
         $p['st']['hist'][] = [$now, $p['why']];
-        uw_note('plan', uw_name($gang) . ' want something: ' . lcfirst(uw_aim_want($p)), ['gang' => $gang, 'other' => $p['target'], 'city' => $p['city']]);
+        uw_note('plan', ucfirst(uw_aim_want($p)), ['gang' => $gang, 'other' => $p['target'], 'city' => $p['city']]);
         return uw_plan_keep($p);
     });
     return $did ? null : 'They want something already.';
@@ -889,7 +889,7 @@ function uw_aim_arms(array $p, array $g, int $sum, int $rent, int $now): ?string
 /** How many in a hundred of their tries at this gang go well: arms, numbers, somebody inside, a friend, temper, and how it has gone so far. */
 function uw_aim_odds(array $p, array $g, ?array $them): int
 {
-    $odds = 40 + intdiv($g['arms'], 5) + (empty($p['st']['ear']) ? 0 : 8) + (empty($p['st']['friend']) ? 0 : 5) + (MCC_UW_AIM_NERVE[$g['temper']] ?? 0) + intdiv($p['score'] - 50, 5);
+    $odds = 35 + intdiv($g['arms'], 5) + (empty($p['st']['ear']) ? 0 : 8) + (empty($p['st']['friend']) ? 0 : 5) + (MCC_UW_AIM_NERVE[$g['temper']] ?? 0) + intdiv($p['score'] - 50, 5);
     if ($them !== null) {
         $odds += (int)max(-14, min(14, 12 * log(max(1, $g['members'] * $g['near']) / max(1, $them['members'] * $them['near']))));
     }
@@ -1127,7 +1127,7 @@ function uw_step_war(array &$p, array $g, int $now): array
         $p['st']['spoils'] = 3;
         return ['done', 'done_war'];
     }
-    if (!empty($p['st']['nowar']) || (function_exists('uw_truce') && uw_truce($us, $them))) {
+    if (!empty($p['st']['nowar']) || isset(uw_pals($us)[$them])) {                       // a truce, or a friend: whoever means to go back on one does it at the table
         return ['fail', 'fail_war_no'];
     }
     if (!uw_aim_tries($p, $now)) {

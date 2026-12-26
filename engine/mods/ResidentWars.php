@@ -120,7 +120,8 @@ function resident_gang_feud(int $g, int $id): bool
     $x = $db->row('SELECT `x`.`city`, `x`.`members`, `x`.`near`, `x`.`foe`, `x`.`foe_why`, `r`.`rival` FROM `v4_resident_gangs` AS `x` LEFT JOIN `v4_residents` AS `r` ON `r`.`userid` = ? WHERE `x`.`gang` = ?', [$id, $g]) ?? ['city' => 0, 'members' => 0, 'near' => 0, 'foe' => 0, 'foe_why' => '', 'rival' => 0];
     $why = [];
     $hate = implode(', ', array_keys($kin, 'feud', true) ?: [0]);
-    if (resident_wars() < resident_wars_most()) {
+    $most = resident_wars_most();
+    if (resident_wars() < $most - intdiv($most, 10)) {                        // one place in ten is left for whoever goes to war with a reason (uw_war()), or the city would always be full of those who have none
         // those they have a reason for first, then whoever is near their own strength: a hundred and fifty rows at worst, and no more than MCC_RESIDENT_WAR_LOOK of them weighed
         foreach ($db->all("SELECT `g`.`gangID`, `g`.`gangPRESIDENT`, `x`.`city`, `x`.`foe` FROM `gangs` AS `g` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `g`.`gangID` WHERE `g`.`gangID` <> ? AND `g`.`gangRESPECT` >= ? AND {$free}
             ORDER BY `g`.`gangID` = ? DESC, `g`.`gangPRESIDENT` = ? DESC, `g`.`gangID` IN ({$hate}) DESC, ABS(CAST(`x`.`members` * `x`.`near` AS SIGNED) - ?), `g`.`gangID` LIMIT " . MCC_RESIDENT_WAR_LOOK, [$g, MCC_RESIDENT_WAR_FIT, (int)$x['foe'], (int)$x['rival'], (int)$x['members'] * (int)$x['near']]) as $o) {
