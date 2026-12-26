@@ -38,7 +38,7 @@ function eye_put(int $hour, array $rows): void
 }
 
 /** The parts of an hour, in order. Each is a few reads by index; the numbers are of the hour, and how things stand is as it is when they are counted, a few minutes after it. */
-const MCC_EYE_PARTS = ['moves', 'people', 'beds', 'state', 'sum'];
+const MCC_EYE_PARTS = ['clear', 'moves', 'deeds', 'people', 'beds', 'state', 'sum'];
 
 /** One part of the hour $hour (which has ended). */
 function eye_part(int $hour, string $part): void
@@ -51,13 +51,14 @@ function eye_part(int $hour, string $part): void
             $rows[(int)$r['city']][$col] = ($rows[(int)$r['city']][$col] ?? 0) + (int)$r[$n];
         }
     };
-    if ($part === 'moves') {
+    if ($part === 'clear') {
         $old = $hour - MCC_EYE_KEEP * 24;
         $db->exec('DELETE FROM `v4_eye_city` WHERE `hour` < ? ORDER BY `hour` LIMIT 500', [$old]);
         $db->exec('DELETE FROM `v4_eye_route` WHERE `hour` < ? ORDER BY `hour` LIMIT 2000', [$old]);
         $db->exec('DELETE FROM `v4_eye_hour` WHERE `hour` < ?', [$old]);
         $db->exec('DELETE FROM `v4_eye_city` WHERE `hour` = ?', [$hour]);
         $db->exec('DELETE FROM `v4_eye_route` WHERE `hour` = ?', [$hour]);
+    } elseif ($part === 'moves') {
         // residents only: with a handful of players about, a line on the map would be one of them
         $ways = $db->all('SELECT `t`.`origin` AS `a`, `t`.`city`, COUNT(*) AS `n` FROM `v4_travellers` AS `t` FORCE INDEX (`landed`) INNER JOIN `users` AS `u` ON `u`.`userid` = `t`.`userid`
             WHERE `t`.`landed` >= ? AND `t`.`landed` < ? AND `u`.`user_level` = 0 AND `t`.`origin` > 0 AND `t`.`city` > 0 AND `t`.`origin` <> `t`.`city` GROUP BY `t`.`origin`, `t`.`city`', [$from, $until]);
@@ -66,6 +67,7 @@ function eye_part(int $hour, string $part): void
         }
         $put('arrived', $ways);
         $put('fights', $db->all("SELECT `city`, COUNT(*) AS `n` FROM `v4_resident_news` FORCE INDEX (`at`) WHERE `at` >= ? AND `at` < ? AND `kind` = 'fight' GROUP BY `city`", [$from, $until]));
+    } elseif ($part === 'deeds') {
         $put('moved', $db->all('SELECT `city`, SUM(`money`) AS `n` FROM `v4_big_flows` FORCE INDEX (`at`) WHERE `at` >= ? AND `at` < ? GROUP BY `city`', [$from, $until]));
         $firms = $db->all("SELECT `city`, SUM(`kind` = 'opened') AS `o`, SUM(`kind` IN ('closed', 'bankrupt')) AS `c` FROM `v4_power_log` FORCE INDEX (`by_field`) WHERE `field` = 'firm' AND `at` >= ? AND `at` < ? GROUP BY `city`", [$from, $until]);
         $put('opened', $firms, 'o');
