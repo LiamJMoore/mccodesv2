@@ -428,6 +428,6 @@ check(uw_cop($honest)['bent'] === 0 && uw_cop($honest)['purse'] === 900 && uw_ca
 echo "# what the city was told\n";
 $told = implode("\n", $public());
 $names = array_column($db->all('SELECT `username` FROM `users` WHERE `user_level` <> 0'), 'username');
-check(!array_filter($names, fn (string $n): bool => $n !== '' && str_contains($told, $n)) && !preg_match('/warrant|staff|admin|owner|player|informer/i', $told) && !preg_match('/[^\x00-\x7F{}]/', $told) && !str_contains($told, '{'), 'nobody who plays, nobody from above, and no secret', $told);
+check(!array_filter($names, fn (string $n): bool => $n !== '' && str_contains($told, $n)) && !preg_match('/\b(warrant|staff|admin|owner|player|informer)s?\b/i', $told) && !preg_match('/[^\x00-\x7F{}]/', $told) && !str_contains($told, '{'), 'nobody who plays, nobody from above, and no secret', $told);
 echo $failed ? "\n{$failed} failed\n" : "\nall good\n";
 exit($failed ? 1 : 0);

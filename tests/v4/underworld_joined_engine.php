@@ -168,6 +168,7 @@ $news = array_column($db->all("SELECT `text` FROM `v4_resident_news` WHERE `kind
 $open = array_column($db->all('SELECT `line` FROM `v4_uw_log` WHERE `open` > 0 ORDER BY `id`'), 'line');
 $shut = array_column($db->all('SELECT `line` FROM `v4_uw_log` WHERE `open` = 0'), 'line');
 check(count($said) > 5 && $said === $open, 'the record has what the book calls open, and nothing else', [count($said), count($open)]);
+$shut = array_diff($shut, $open);                 // somebody who takes a wing twice may have it told once and kept once, in the same words
 check(!array_intersect([...$said, ...$news], $shut), 'and not one of the things that were kept', array_values(array_intersect([...$said, ...$news], $shut)));
 $secret = "'" . implode("', '", MCC_UW_SECRET) . "'";
 check($one("SELECT COUNT(*) FROM `v4_uw_log` WHERE `open` > 0 AND `kind` IN ({$secret})") === 0, 'no plan, telling, ear, bent hand or coming betrayal was ever open');

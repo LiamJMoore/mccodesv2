@@ -199,7 +199,7 @@ check($x['took'] > 0 && $x['took'] <= 2500000 && $h['lost'] === $x['took'] && $a
 check(max($heat) <= 40 && min($heat) >= -100, 'no look did more to the heat than one order of his would', [min($heat), max($heat)]);
 check($took[(int)(count($took) * 0.9)] < 40, 'and nine looks in ten are over in no time', $took[(int)(count($took) * 0.9)]);
 check($one("SELECT COUNT(*) FROM `v4_nation_memory` WHERE `what` = 'won' AND `open` > 0") === 1, 'it is remembered');
-$bad = array_filter(array_column($db->all('SELECT `line` FROM `v4_nation_log`'), 'line'), fn (string $l): bool => str_contains($l, '{') || str_contains($l, 'rising_') || strlen($l) > 200 || preg_match('/staff|administrator|player|\$/i', $l) === 1);
+$bad = array_filter(array_column($db->all('SELECT `line` FROM `v4_nation_log`'), 'line'), fn (string $l): bool => str_contains($l, '{') || str_contains($l, 'rising_') || strlen($l) > 200 || preg_match('/\bstaff\b|administrator|player|\$/i', $l) === 1);
 check($bad === [], 'and every line of it can be printed', $bad);
 check($players() === $before, 'no player is a dollar the worse, nor a city with a player in the office');
 

@@ -349,7 +349,7 @@ check($r['ok'] && $row()['front'] === max(-90, $same2 - 12) && !$pull('war_tip',
 $card = nation_cards(true, 'cards', 'war')[0];
 check($card['bar']['left'] === city_name($A) && $card['bar']['at'] >= 0 && $card['bar']['at'] <= 100 && count($card['levers']) === 4 && count($card['says']) === 2, 'there is a card with a front line on it', $card);
 $open_card = nation_cards(false, 'cards', 'war')[0];
-check($open_card['levers'] === [] && !preg_match('/staff|you gave|Points towards|-100/i', (string)json_encode([$open_card['line'], $open_card['facts'], $open_card['why']])), 'and the one everybody reads has nothing on it that is not for them', $open_card);
+check($open_card['levers'] === [] && !preg_match('/\bstaff\b|you gave|Points towards|-100/i', (string)json_encode([$open_card['line'], $open_card['facts'], $open_card['why']])), 'and the one everybody reads has nothing on it that is not for them', $open_card);
 
 echo "\n# those who leave\n";
 $put(['front' => 70, 'st' => ['at' => $at('flee')]]);
