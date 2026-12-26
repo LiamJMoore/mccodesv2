@@ -106,6 +106,7 @@ function resident_gang_feud(int $g, int $id): bool
     global $db;
     $next = fn (int $at): int => $db->exec('UPDATE `v4_resident_gangs` SET `feud` = ? WHERE `gang` = ?', [$at, $g]);
     $next(time() + random_int(...MCC_RESIDENT_FEUD));
+    $grudge = $db->exec("UPDATE `v4_resident_gangs` SET `foe_why` = 'lost' WHERE `gang` = ? AND `foe_why` = 'grudge'", [$g]) === 1;          // sooner than it would have been, over somebody of their own (uw_grudge())
     if (gang_close_gangs($g) || (int)$db->value('SELECT `gangRESPECT` FROM `gangs` WHERE `gangID` = ?', [$g], 0) < MCC_RESIDENT_WAR_FIT) {
         return false;
     }
@@ -113,7 +114,7 @@ function resident_gang_feud(int $g, int $id): bool
     $on = $theirs = [];
     $kin = great_gangs($g);                              // engine/mods/ResidentHouses.php
     $pals = uw_pals($g);                                 // engine/mods/UnderworldTable.php
-    if (random_int(1, 3) === 1) {                        // a players' gang that can look after itself
+    if (!$grudge && random_int(1, 3) === 1) {            // a players' gang that can look after itself
         $on = array_column($db->all("SELECT `g`.`gangID` FROM `gangs` AS `g` WHERE `g`.`gangRESPECT` >= ? AND {$free} AND NOT EXISTS (SELECT 1 FROM `v4_resident_gangs` AS `x` WHERE `x`.`gang` = `g`.`gangID`) AND NOT " . MCC_RESIDENT_WAR_LATELY . '
             AND (SELECT COUNT(*) FROM `users` AS `u` WHERE `u`.`gang` = `g`.`gangID` AND `u`.`laston` > ? AND `u`.`level` >= ?) >= 3 ORDER BY RAND() LIMIT 8', [MCC_RESIDENT_FEUD_RESPECT, resident_war_since(), time() - 2 * 86400, MCC_RESIDENT_FAIR_LEVEL]), 'gangID');
     }

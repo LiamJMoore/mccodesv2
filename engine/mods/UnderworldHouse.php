@@ -872,7 +872,7 @@ function uw_ear_plant(int $gang, string $kind, int $for, int $now, int $who = 0)
                 $why = 'cell';
                 $db->exec('UPDATE `users` SET `jail` = CEIL(`jail` / 2) WHERE `userid` = ? AND `user_level` = 0', [$who]);
             }
-            uw_house_keep($gang, fn (array $h): array => ['talk' => [$who => [$why, $now]] + ($h['talk'] ?? [])] + $h);
+            uw_house_keep($gang, fn (array $h): array => ['talk' => array_slice([$who => [$why, $now]] + ($h['talk'] ?? []), 0, 8, true)] + $h);
             return [resident_plain((string)$u['username']), $why, $paid];
         });
     } catch (DomainException $no) {
@@ -904,7 +904,7 @@ function uw_ear_tell(array $e, int $now): string
     return uw_house_at($now, function () use ($db, $e, $now): string {
         [$gang, $who] = [$e['gang'], $e['who']];
         $g = uw_gang($gang);
-        uw_house_keep($gang, fn (array $h): array => ['talk' => [$who => [$e['why'], $now]] + ($h['talk'] ?? [])] + $h);
+        uw_house_keep($gang, fn (array $h): array => ['talk' => array_slice([$who => [$e['why'], $now]] + ($h['talk'] ?? []), 0, 8, true)] + $h);
         if ($g === null || uw_free($e['kind'] === 'gang' ? [$gang, $e['for']] : [$gang]) !== null || uw_house_touch([$who]) !== null) {
             return 'quiet';
         }

@@ -190,6 +190,10 @@ check(uw_ear_plant($d, 'law', 0, $now, $talks[1]) === null && $jail($talks[1]) =
 check(uw_ear_plant($d, 'law', 0, $now, $talks[0]) !== null && uw_ear_plant($d, 'law', 0, $now, $talks[2]) !== null && count(uw_ears($d)) === 2, 'nobody talks twice, and two in one gang is enough');
 $ears = array_column(uw_ears($d), null, 'who');
 check($ears[$talks[0]]['for'] === $b && $ears[$talks[0]]['why'] === 'money' && $ears[$talks[1]]['why'] === 'cell' && $ears[$talks[1]]['kind'] === 'law', 'to whom, and what for', $ears);
+uw_house_keep($d, fn (array $h): array => ['talk' => ($h['talk'] ?? []) + array_fill(700000, 40, ['money', 1])] + $h);          // those who have moved away since
+uw_ear_tell($ears[$talks[1]], $now);
+check(count($house($d)['talk']) <= 8 && isset($house($d)['talk'][$talks[0]], $house($d)['talk'][$talks[1]]), 'whoever has long gone is forgotten in time, and nobody who still talks', count($house($d)['talk']));
+uw_house_keep($d, fn (array $h): array => ['talk' => array_intersect_key($h['talk'], $ears)] + $h);
 $quiet = (int)$db->value("SELECT COUNT(*) FROM `v4_uw_log` WHERE `kind` = 'ear' AND `open` > 0") + (int)$db->value("SELECT COUNT(*) FROM `v4_power_log` WHERE `line` LIKE '%begun to talk%'");
 check($quiet === 0, 'and the city has not heard of it');
 check(uw_ears_turn($now + 3600, 100) === '' && uw_ears_turn($now + 2 * 86400, 100) !== '' && array_sum(array_column($db->all('SELECT `told` FROM `v4_uw_ears`'), 'told')) + count(array_filter($heard, fn (array $h): bool => $h[0] === 'ear_found')) >= 1, 'the one who has waited longest tells something, when it is time');

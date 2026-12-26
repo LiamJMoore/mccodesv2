@@ -488,6 +488,40 @@ uw_gangs(true);
 $x = uw_city_goes(1, ['how' => 'rot'] + $C, $now);
 check($one('SELECT `grip` FROM `v4_uw_gangs` WHERE `gang` = ?', [$a]) < 60 && $x['how'] === 'rot' && uw_city_goes(1, $x, $now + 60) === $x, 'left alone with it they fall out among themselves, a little every day');
 
+echo "# a grudge is between the two of them\n";
+$clean();
+$who = array_map('intval', array_column($db->all('SELECT `userid` FROM `users` WHERE `user_level` <> 0 ORDER BY `userid` LIMIT 3'), 'userid'));
+$three = implode(', ', $who);
+$was = $db->all("SELECT `userid`, `gang`, `level`, `laston` FROM `users` WHERE `userid` IN ({$three})");
+$db->exec("UPDATE `users` SET `gang` = ?, `level` = 120, `laston` = ? WHERE `userid` IN ({$three})", [$theirs, time()]);
+$db->exec('UPDATE `gangs` SET `gangRESPECT` = 5000 WHERE `gangID` = ?', [$theirs]);
+$boss = $one('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?', [$a]);
+$hit = function (bool $grudge) use ($db, $a, $b, $boss, $theirs, $one, $now): int {
+    foreach (['gangwars', 'v4_wars', 'v4_war_asks'] as $t) {
+        $db->exec("DELETE FROM `{$t}`");
+    }
+    $db->exec("UPDATE `v4_resident_gangs` SET `foe` = 0, `foe_why` = '' WHERE `gang` = ?", [$a]);
+    $db->exec('UPDATE `gangs` SET `gangRESPECT` = 5000 WHERE `gangID` IN (?, ?)', [$a, $b]);
+    $grudge && uw_grudge($a, $b, $now);
+    resident_as($db->row('SELECT * FROM `users` WHERE `userid` = ?', [$boss]), fn () => resident_gang_feud($a, $boss));
+    return $one('SELECT COUNT(*) FROM `gangwars` WHERE `warDECLARER` = ? AND `warDECLARED` = ?', [$a, $theirs]);
+};
+for ($i = $n = 0; $i < 400 && $n === 0; $i++) {
+    $n += $hit(false);
+}
+check($n === 1, 'now and then they start on a gang of players, as they always have');
+for ($i = $n = 0; $i < 80; $i++) {
+    $n += $hit(true);
+}
+check($n === 0, 'but one that was hurried by somebody else\'s doing is not a player\'s to bear', $n);
+foreach (['gangwars', 'v4_wars'] as $t) {
+    $db->exec("DELETE FROM `{$t}`");
+}
+foreach ($was as $u) {
+    $db->exec('UPDATE `users` SET `gang` = ?, `level` = ?, `laston` = ? WHERE `userid` = ?', [$u['gang'], $u['level'], $u['laston'], $u['userid']]);
+}
+$clean();
+
 echo "# what it says, and what it costs\n";
 $bank = require 'engine/underworld/table.php';
 $bad = [];
