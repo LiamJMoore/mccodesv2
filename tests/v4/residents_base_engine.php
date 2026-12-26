@@ -75,6 +75,14 @@ for ($i = 0; $i < 20; $i++) {
     $won[] = resident_as($user($ids[0]), fn () => fight_win($user($ids[0]), $ids[1], 'leave'))['exp'];
 }
 check(max($won) <= intdiv(1000, MCC_FIGHT_RESIDENT) && min($won) >= 1, 'a win teaches a resident a fortieth', $won);
+[$GLOBALS['mcc_resident_crowd'], $GLOBALS['mcc_resident_pace']] = [10000, 2.5];
+$won = [];
+for ($i = 0; $i < 20; $i++) {
+    $db->exec('UPDATE `users` SET `hp` = 550, `hospital` = 0 WHERE `userid` = ?', [$ids[1]]);
+    $won[] = resident_as($user($ids[0]), fn () => fight_win($user($ids[0]), $ids[1], 'leave'))['exp'];
+}
+unset($GLOBALS['mcc_resident_crowd'], $GLOBALS['mcc_resident_pace']);
+check(max($won) <= 1000 / MCC_FIGHT_RESIDENT / 2.5 && min($won) >= 1, 'and less of it where they have more fights in a day', $won);
 $db->exec('UPDATE `users` SET `hp` = 550, `hospital` = 0 WHERE `user_level` = 0');
 $db->exec('DELETE FROM `attacklogs`');
 $db->exec('UPDATE `users` SET `level` = 10 WHERE `userid` = 2');
@@ -117,9 +125,9 @@ $db->exec('DELETE FROM `v4_resident_news`');
 foreach ([[50, 1, 0], [51, 2, 0], [52, 2, 40]] as [$n, $big, $days]) {
     $db->insert('v4_resident_news', ['id' => $n, 'at' => time() - $days * 86400, 'kind' => 'fight', 'a' => $ids[0], 'big' => $big, 'text' => 'old']);
 }
-$db->insert('v4_resident_news', ['id' => 19999, 'at' => time(), 'kind' => 'fight', 'a' => $ids[0], 'text' => 'new']);
+$db->insert('v4_resident_news', ['id' => 39999, 'at' => time(), 'kind' => 'fight', 'a' => $ids[0], 'text' => 'new']);
 resident_news('fight', $ids[0], 'the one that turns the page');
-check(array_map('intval', array_column($db->all('SELECT `id` FROM `v4_resident_news` ORDER BY `id`'), 'id')) === [51, 19999, 20000], 'old scuffles go out of the book, and news stays a month');
+check(array_map('intval', array_column($db->all('SELECT `id` FROM `v4_resident_news` ORDER BY `id`'), 'id')) === [51, 39999, 40000], 'old scuffles go out of the book, and news stays a month');
 $db->exec('DELETE FROM `v4_resident_news`');
 $db->exec('UPDATE `users` SET `exp` = 9999999, `level` = 19 WHERE `userid` = ?', [$ids[0]]);
 resident_level($user($ids[0]));

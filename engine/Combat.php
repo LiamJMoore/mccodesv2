@@ -99,7 +99,7 @@ function fight_win(array $me, int $loser_id, string $how, string $log = '', stri
                 $qe = intdiv($qe, MCC_FIGHT_AGAIN);      // a house fighter teaches most of it the first time
             }
             if (resident_named($me['username'])) {
-                $qe = intdiv($qe, MCC_FIGHT_RESIDENT);
+                $qe = (int)($qe / MCC_FIGHT_RESIDENT / resident_quicker(resident_at_war((int)$me['gang'])));      // as with their work (resident_earns()): more fights in a day, and no more learned in it
             }
             $exp = bonus_apply((int)round($share * random_int(intdiv($qe, 2), $qe)), $userid, 'exp_gain');
             $hospital = random_int(...MCC_FIGHT_STAY['leave']);
