@@ -220,7 +220,7 @@ for ($i = 0; $i < 2500; $i++) {                                      // a busy m
 }
 $db->exec('INSERT INTO `v4_uw_log` (`at`, `kind`, `line`) VALUES ' . implode(', ', $fill));
 $old = ['log' => $one('SELECT MAX(`id`) FROM `v4_uw_log`'), 'plans' => $one('SELECT MAX(`id`) FROM `v4_uw_plans`'), 'tables' => $one('SELECT MAX(`id`) FROM `v4_uw_tables`'), 'cases' => $one('SELECT MAX(`id`) FROM `v4_uw_cases`')];
-for ($day = 50; $day <= 400; $day += 25) {
+for ($day = 50; $day <= 450; $day += 25) {         // a table that is laid today is cleared in a day or fifty, and forgotten a year after that
     moved_clock_to($now + $day * 86400);
     $db->exec('UPDATE `v4_resident_gangs` SET `kitty` = GREATEST(`kitty`, 30000), `broke` = 0');
     $leaves('under', 60);
