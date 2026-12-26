@@ -186,7 +186,7 @@ function act_own_sale(int $firm, array $ids, array $each, string $note): int
 function act_own_fight(array $a): bool
 {
     global $db;
-    $all = act_own_folk($a, 16, false, ' AND `u`.`energy` >= `u`.`maxenergy` / 2 AND `u`.`hp` >= `u`.`maxhp` / 2 AND `u`.`gang` = 0');       // a gang would make a war of it
+    $all = act_own_folk($a, 6, false, ' AND `u`.`energy` >= `u`.`maxenergy` / 2 AND `u`.`hp` >= `u`.`maxhp` / 2 AND `u`.`gang` = 0');       // a gang would make a war of it
     uasort($all, fn (array $x, array $y): int => (int)$x['level'] <=> (int)$y['level']);
     $all = array_values($all);
     $two = null;
@@ -406,7 +406,7 @@ function act_cold_reasons(array $a, int $city): array
 function act_cold_plan(array $args): array
 {
     $names = array_column(array_filter(act_cells($args['city']), fn (array $c): bool => in_array($c['sort'], ['tenement', 'lanes'], true)), 'name');
-    return act_own_plan($args, [($names ? 'Pipes will burst in ' . implode(' and in ', $names) . '. ' : '') . 'The river stops, and coal runs short.',
+    return act_own_plan($args, [($names ? 'Pipes will burst in ' . implode(' and in ', $names) . '. Companies there will be damaged, and many of those who live there will have to sleep somewhere else for a while. ' : '') . 'The river stops, and coal runs short.',
         'Up to ' . MCC_ACT_HURT[$args['strength']] . ' residents, those with the least, will be found cold and kept for an hour. Fewer, when somebody carries coal.']);
 }
 

@@ -193,13 +193,16 @@ function acts_stages_html(array $a, ?int $now = null): string
     $o = '';
     $from = $a['began'];
     foreach (MCC_ACTS[$a['kind']]['stages'] as $key => [$name, $hours]) {
+        if ($a['ended'] > 0 && $a['ended'] <= $from) {
+            break;                                       // what never came is not listed, and nobody is told why
+        }
         $to = (int)($a['st']['at'][$key] ?? $from + $hours * 3600);
         $end = $a['ended'] > 0 ? min($a['ended'], $to) : $to;
         $at = $a['ended'] > 0 ? $a['ended'] : $now;
         $done = max(0, min(100, (int)floor(100 * ($at - $from) / max(1, $to - $from))));
         $on = $a['ended'] === 0 && $now >= $from && $now < $to;
         $say = match (true) {
-            $a['ended'] > 0 && $a['ended'] <= $from => 'It never came to that', $on => 'until ' . acts_when($to, $now), $now < $from => 'from ' . acts_when($from, $now), default => 'over by ' . acts_when($end, $now),
+            $on => 'until ' . acts_when($to, $now), $now < $from => 'from ' . acts_when($from, $now), default => 'over by ' . acts_when($end, $now),
         };
         $o .= "<li style='--w:{$hours};--d:{$done}%'" . ($on ? " class='on' aria-current='step'" : ($done >= 100 ? " class='done'" : '')) . '><i></i><b>' . e($name) . '</b><small>' . e($say) . "</small></li>";
         $from = $to;
@@ -356,8 +359,8 @@ function acts_numbers_html(array $a): string
         $o .= "<div class='ac-short" . ($n >= 60 ? ' bad' : '') . "'><p><b>" . e(ucfirst(act_shortage($a)) ?: 'Enough ' . $short) . "</b><span>{$n} in 100 missing</span></p><i aria-hidden='true'><i style='width:{$n}%'></i></i></div>";
     }
     $li = '';
-    foreach (['carried' => 'loads carried', 'watch' => 'turns on watch', 'found' => $a['kind'] === 'gold' ? 'finds in the dirt' : 'people found'] as $k => $what) {
-        $li .= '<li><b>' . number_format($a[$k]) . "</b> {$what}</li>";
+    foreach (['carried' => ['load carried', 'loads carried'], 'watch' => ['turn on watch', 'turns on watch'], 'found' => $a['kind'] === 'gold' ? ['find in the dirt', 'finds in the dirt'] : ['person found', 'people found']] as $k => $what) {
+        $li .= '<li><b>' . number_format($a[$k]) . '</b> ' . $what[$a[$k] === 1 ? 0 : 1] . '</li>';
     }
     return "<div class='ac-numbers'>{$o}<ul class='ac-facts'>{$li}</ul></div>";
 }
@@ -452,7 +455,7 @@ function acts_why_html(array $why, string $title = 'Why'): string
 function acts_towns_html(array $a, array $towns): string
 {
     if (!$towns) {
-        return "<p class='quiet'>" . ($a['ended'] > 0 ? 'Nobody was asked.' : 'The telegrams are out. Nobody has answered yet.') . '</p>';
+        return "<p class='quiet'>" . ($a['ended'] > 0 || (MCC_ACTS[$a['kind']]['good'] && MCC_ACTS[$a['kind']]['short'] === '') ? 'Nobody was asked.' : 'The telegrams are out. Nobody has answered yet.') . '</p>';
     }
     $order = array_flip(['help', 'take', 'sell', 'none', '']);
     usort($towns, fn (array $x, array $y): int => [$order[$x['answer']] ?? 9, -(int)$x['gave'] - (int)$x['made'], -(int)$x['took']] <=> [$order[$y['answer']] ?? 9, -(int)$y['gave'] - (int)$y['made'], -(int)$y['took']]);

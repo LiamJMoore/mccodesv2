@@ -492,7 +492,7 @@ return [
             'If you are in that city you can look for people, carry what is short, stand guard, or help to put a block back. The relief fund pays for a turn while there is money in it. When there is none the turn counts and is not paid, and the page says so first. Anybody can put money in.',
             'You can also go through a window while nobody is looking. The chance of a cell is on the button. It gets worse with every turn that somebody has stood guard, and with every turn of it that you do that day.',
             'The rest is up to the Don, who opens the Hall&#39;s fund or does not, and to the neighbours, who help, or sell. A player who is Don may do either, and is never blamed for not doing it.'],
-        'facts' => ['Turns a day' => MCC_ACT_TURNS . ', ' . MCC_ACT_TIRED . '% of your energy bar each', 'A turn pays' => $m(act_pay(1)) . ' at level 1, ' . $m(act_pay(50)) . ' at level 50'],
+        'facts' => ['Turns a day' => MCC_ACT_TURNS . ', ' . MCC_ACT_TIRED . '% of your energy bar each', 'A turn pays' => 'Up to ' . $m(act_pay(1)) . ' at level 1 and ' . $m(act_pay(50)) . ' at level 50, less when the fund is low'],
         'go' => ['disaster.php' => 'What is on', 'cityhall.php' => 'City Hall']],
     'blackout' => ['group' => 'The city', 'title' => 'The Big Blackout', 'icon' => 'moon', 'page' => 'blackout.php',
         'text' => ['Two nights that everybody plays at once, every couple of weeks, told a day ahead. Nine districts, each lit or dark. The Lamps want them lit and the Dark wants them stripped.',

@@ -169,7 +169,7 @@ function resident_news(string $kind, int $id, string $text, int $city = 0, int $
     $n = $db->insert('v4_resident_news', ['at' => time(), 'kind' => $kind, 'a' => $id, 'b' => $b, 'gang' => $gang, 'city' => $city, 'big' => $big, 'text' => substr($text, 0, 200)]);
     life_heard($kind, $id, $text, $big, $b);                             // it may be a line of their life (engine/mods/ResidentLives.php)
     if ($n % 200 === 0) {
-        $db->exec('DELETE FROM `v4_resident_news` WHERE `id` < ? AND (`big` < 2 OR `at` < ?)', [$n - MCC_RESIDENT_NEWS_KEEP[0], time() - MCC_RESIDENT_NEWS_KEEP[1]]);
+        $db->exec('DELETE FROM `v4_resident_news` WHERE `id` < ? AND (`big` < 2 OR `at` < ?) ORDER BY `id` LIMIT 1000', [$n - MCC_RESIDENT_NEWS_KEEP[0], time() - MCC_RESIDENT_NEWS_KEEP[1]]);
     }
 }
 

@@ -42,11 +42,12 @@ const MCC_ACT_CARRIED_TOLD = [25, 100, 250, 500];
 
 /* ---- the sums ---- */
 
-/** What the relief pays somebody of this level for a turn. */
-function act_pay(int $level): int
+/** What the relief pays somebody of this level for a turn: at most, and with what is in the $fund no more than a twentieth of it, or a newcomer's wage. One big name does not take the soup money. */
+function act_pay(int $level, ?int $fund = null): int
 {
     $level = max(1, min(100, $level));
-    return (int)(round((120 + 12 * $level + 1.1 * $level * $level) / 5) * 5);
+    $pay = (int)(round((120 + 12 * $level + 1.1 * $level * $level) / 5) * 5);
+    return $fund === null ? $pay : min($pay, max(act_pay(5), 5 * intdiv($fund, 100)));
 }
 
 function act_tires(int $maxenergy): int
@@ -344,10 +345,10 @@ function act_turn_build(array $out, array $block): array
 /** What the relief pays for it, or for digging what the ground does. Nothing, when the fund has not got it: the turn is written down. */
 function act_turn_paid(array $out, int $userid): array
 {
-    $pay = act_pay($out['level']);
+    $pay = $full = act_pay($out['level'], $out['a']['fund']);
     if ($out['job'] === 'dig') {
         $pay = act_dug($pay, random_int(1, 100), random_int(0, 100));
-        $out['line'] = $pay === 0 ? 'work_dig_none' : ($pay > act_pay($out['level']) * 1.3 ? 'work_dig_much' : 'work_dig_some');
+        $out['line'] = $pay === 0 ? 'work_dig_none' : ($pay > $full * 1.3 ? 'work_dig_much' : 'work_dig_some');
         if ($pay === 0) {
             return $out;
         }

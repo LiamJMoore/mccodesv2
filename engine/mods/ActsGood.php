@@ -77,11 +77,12 @@ function act_gold_who(array $a, int $n): array
 {
     global $db;
     $got = [];
-    foreach ([act_own_from(), 0] as $from) {
+    $first = act_own_from();
+    foreach ([[$first, 2147483647], [0, $first - 1]] as [$from, $to]) {
         $some = array_column($db->all('SELECT STRAIGHT_JOIN `r`.`userid`, `r`.`home` FROM `v4_residents` AS `r` FORCE INDEX (PRIMARY) INNER JOIN `users` AS `u` FORCE INDEX (PRIMARY) ON `u`.`userid` = `r`.`userid`
-            WHERE `r`.`userid` >= ? AND `r`.`state` = 1 AND `r`.`home` <> ? AND `u`.`location` = `r`.`home` AND `u`.`user_level` = 0 AND `u`.`level` >= ? AND `u`.`gang` = 0 AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND `u`.`money` >= ?
+            WHERE `r`.`userid` BETWEEN ? AND ? AND `r`.`state` = 1 AND `r`.`home` <> ? AND `u`.`location` = `r`.`home` AND `u`.`user_level` = 0 AND `u`.`level` >= ? AND `u`.`gang` = 0 AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND `u`.`money` >= ?
             AND NOT EXISTS (SELECT 1 FROM `v4_act_folk` AS `gf` WHERE `gf`.`userid` = `r`.`userid` AND (`gf`.`act` = ? OR `gf`.`state` IN (1, 2, 6))) AND NOT EXISTS (SELECT 1 FROM `v4_string_people` AS `gp` WHERE `gp`.`userid` = `r`.`userid` AND `gp`.`state` < 5)
-            ORDER BY `r`.`userid` LIMIT ' . 4 * $n, [$from, $a['city'], hall_state()[$a['city']]['min_level'], MCC_ACT_GOLD_LEAST, $a['id']]), null, 'userid');
+            ORDER BY `r`.`userid` LIMIT ' . 4 * $n, [$from, $to, $a['city'], hall_state()[$a['city']]['min_level'] ?? 1, MCC_ACT_GOLD_LEAST, $a['id']]), null, 'userid');
         $got += array_intersect_key($some, array_flip(act_town_may(array_keys($some), true)));
         if (count($got) >= $n) {
             break;

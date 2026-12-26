@@ -88,8 +88,8 @@ if ($live) {
     $blocks = acts_blocks_of($live);
     echo "<section class='sa-live'><h4>On now</h4>";
     foreach (array_reverse($live, true) as $id => $x) {
-        echo "<article class='sa-on'><a class='sa-map' href='staff_acts.php?a={$id}' aria-label='" . e("The whole picture of {$x['title']}") . "'>" . acts_map_html($x, $blocks[$id]) . '</a><div>' . acts_card($x, "staff_acts.php?a={$id}", $stop($x), $now) . acts_stages_html($x, $now) . acts_numbers_html($x)
-            . "<ul class='ac-facts'><li><b>" . money_formatter($x['fund']) . '</b> in the relief fund</li>' . (MCC_ACTS[$x['kind']]['harm'] ? '<li><b>' . count(array_filter($blocks[$id], fn (array $b): bool => $b['harm'] > 0)) . '</b> blocks broken</li>' : '') . "</ul><p><a class='btn ghost' href='staff_acts.php?a={$id}'>The whole picture</a></p></div></article>";
+        echo "<article class='sa-on'><a class='sa-map' href='staff_acts.php?a={$id}' aria-label='" . e("The whole picture of {$x['title']}") . "'>" . (count($live) > 1 ? acts_art($x['kind']) : acts_map_html($x, $blocks[$id])) . '</a><div>' . acts_card($x, "staff_acts.php?a={$id}", $stop($x), $now) . acts_stages_html($x, $now) . acts_numbers_html($x)
+            . "<ul class='ac-facts'><li><b>" . money_formatter($x['fund']) . '</b> in the relief fund</li>' . (MCC_ACTS[$x['kind']]['harm'] ? '<li><b>' . ($n = count(array_filter($blocks[$id], fn (array $b): bool => $b['harm'] > 0))) . '</b> ' . ($n === 1 ? 'block' : 'blocks') . ' broken</li>' : '') . "</ul><p><a class='btn ghost' href='staff_acts.php?a={$id}'>The whole picture</a></p></div></article>";
     }
     echo '</section>';
 } elseif ($look === null) {

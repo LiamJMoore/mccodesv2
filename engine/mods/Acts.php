@@ -75,11 +75,11 @@ function act_words(): array
     return $words ??= require dirname(__DIR__) . '/acts/words.php';
 }
 
-/** One of several lines, always the same one for the same $seed, with {names} put in. A key that has no lines is nothing said. */
+/** One of several lines, always the same one for the same $seed (and in turn for seeds that end in 1, 2, 3 after something else), with {names} put in. A key that has no lines is nothing said. */
 function act_line(string $key, string $seed, array $with = []): string
 {
     $all = act_words()['lines'][$key] ?? [];
-    return $all ? strtr($all[crc32($seed) % count($all)], array_combine(array_map(fn (string $k): string => "{{$k}}", array_keys($with)), array_map(strval(...), $with))) : '';
+    return $all ? strtr($all[(preg_match('~^(.*\D)(\d+)$~', $seed, $m) ? crc32($m[1]) + (int)$m[2] : crc32($seed)) % count($all)], array_combine(array_map(fn (string $k): string => "{{$k}}", array_keys($with)), array_map(strval(...), $with))) : '';
 }
 
 /** On the record, and from $weight 3 up in the residents' own news too, which is how the Wire gets it. $line may be '', and then nothing is said. */
@@ -336,13 +336,37 @@ function act_parts(array $a, string $what): array
     return array_values(array_filter(["act_{$a['kind']}_{$what}", "act_town_{$what}", "act_relief_{$what}"], 'function_exists'));
 }
 
+/** What went wrong is a row somebody holds, and will be right in a minute. */
+function act_held(Throwable $e): bool
+{
+    return str_starts_with($e->getMessage(), '1205') || str_starts_with($e->getMessage(), '1213');
+}
+
+/** Each part has its moment, by itself: one that goes wrong is undone and written down, and does not keep the others from theirs, or an act from ending. A held row undoes them all, and it is tried again. */
+function act_each(array &$a, string $what, mixed ...$with): void
+{
+    global $db;
+    foreach (act_parts($a, $what) as $do) {
+        $was = $a;
+        try {
+            $db->transaction(function () use (&$a, $do, $with): void {
+                $do($a, ...$with);
+            });
+        } catch (Throwable $e) {
+            if (act_held($e)) {
+                throw $e;
+            }
+            $a = $was;
+            error_log("Residents: acts: {$do}: " . $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine());
+        }
+    }
+}
+
 /** It goes into a stage: act_{kind}_stage(array &$a, string $stage, int $now), and then the same for the town and the relief, and trade there is worked out again. */
 function act_turned(array &$a, string $stage, int $now): void
 {
     $a['stage'] = $stage;
-    foreach (act_parts($a, 'stage') as $do) {
-        $do($a, $stage, $now);
-    }
+    act_each($a, 'stage', $stage, $now);
     string_pulse_again($a['city']);
 }
 
@@ -374,9 +398,7 @@ function act_close(int $id, string $how): bool
         if ($a === null || $a['ended'] > 0) {
             return false;
         }
-        foreach (act_parts($a, 'over') as $over) {
-            $over($a, $how);
-        }
+        act_each($a, 'over', $how);
         $db->exec('UPDATE `v4_act` SET `ended` = ?, `slot` = NULL, `stage` = ?, `how` = ?, `st` = ? WHERE `id` = ?', [time(), 'over', substr($how, 0, 12), firm_pack($a['st']), $id]);
         string_pulse_again($a['city']);
         return true;
@@ -420,8 +442,21 @@ function act_step(array &$m = [], ?int $now = null, float $ms = MCC_ACT_MS): int
                 }
                 $more = false;
                 foreach (act_parts($a, 'piece') as $piece) {
-                    if ($piece($a, $now)) {
-                        $more = true;
+                    if (($a['st']['off'][$piece] ?? 0) > $now) {
+                        continue;
+                    }
+                    $before = $a;
+                    try {
+                        $more = $piece($a, $now);
+                    } catch (Throwable $e) {             // this one waits for half an hour, and the others do not wait for it
+                        if (act_held($e)) {
+                            throw $e;
+                        }
+                        error_log("Residents: acts: {$piece}: " . $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine());
+                        $a = $before;
+                        $a['st']['off'][$piece] = $now + 1800;
+                    }
+                    if ($more) {
                         break;
                     }
                 }
@@ -429,7 +464,7 @@ function act_step(array &$m = [], ?int $now = null, float $ms = MCC_ACT_MS): int
                 act_keep($a);
             } catch (Throwable $e) {
                 $a = $was;
-                $held = str_starts_with($e->getMessage(), '1205') || str_starts_with($e->getMessage(), '1213');
+                $held = act_held($e);
                 if (!$held) {
                     error_log('Residents: acts: ' . $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine());
                 }
@@ -460,7 +495,7 @@ resident_house_step('acts', MCC_ACT_EVERY, function (array &$m): void {
 function act_tidy(int $now): void
 {
     global $db;
-    $before = (int)$db->value('SELECT MIN(`id`) FROM `v4_act` WHERE `ended` = 0 OR `ended` >= ?', [$now - MCC_ACT_KEEP], (int)$db->value('SELECT MAX(`id`) FROM `v4_act`', [], 0) + 1);
+    $before = (int)($db->value('SELECT MIN(`id`) FROM `v4_act` WHERE `ended` = 0 OR `ended` >= ?', [$now - MCC_ACT_KEEP]) ?? (int)$db->value('SELECT MAX(`id`) FROM `v4_act`') + 1);
     foreach (['v4_act_folk', 'v4_act_hands', 'v4_act_money', 'v4_act_blocks', 'v4_act_towns'] as $t) {
         $db->exec("DELETE FROM `{$t}` WHERE `act` < ? ORDER BY `act` LIMIT 1000", [$before]);
     }
@@ -486,9 +521,8 @@ function act_reasons(int $city): array
     return $why;
 }
 
-/** Whether a company is to be left out of the bad times in its city, because they are an act's and a player works there. */
+/** Whether a company is to be left out of the bad times in its city: something is on, which may be why they are bad, and a player works there. */
 function act_spares(int $city, int $firm): bool
 {
-    $a = act_here($city);
-    return $a !== null && !MCC_ACTS[$a['kind']]['good'] && !string_firm_free($firm);
+    return acts_known() !== [] && !string_firm_free($firm);      // wherever it is: a comet, or gold next door, takes from trade too
 }

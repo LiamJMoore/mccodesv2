@@ -39,6 +39,10 @@ if (($argv[1] ?? '') === 'work') {
     echo json_encode(act_work((int)$argv[2], (int)$argv[3], $argv[4], 0, (int)$argv[5]));
     exit(0);
 }
+if (($argv[1] ?? '') === 'sign') {
+    echo json_encode([act_player_don((int)$argv[2], (int)$argv[3], 'open', 10)]);
+    exit(0);
+}
 $failed = 0;
 function check(bool $ok, string $what, mixed $detail = ''): void
 {
@@ -330,7 +334,22 @@ check(($signed['had'] ?? 0) === 120000 && !in_array(null, $signed['no'], true), 
 check($signed['yes'] === null && $signed['has'] === 90000 && $signed['twice'] !== null, 'they can open a quarter of it, once a day', $signed);
 check($w['stages'] === array_keys(MCC_ACTS['quake']['stages']) && $w['act']['don'] === 0 && $w['act']['verdict'] === 0 && empty($w['act']['st']['verdict']) && $w['lost'] === [] && $w['book'] === 0, 'it runs its course, and nobody judges them for it', [$w['act']['don'], $w['lost']]);
 check($unlike($before, $players()) === [] && $one("SELECT COUNT(*) FROM `v4_act_money` WHERE `act` = ? AND `way` = 'hall'", [$w['id']]) === 1, 'and they have lost nothing', $unlike($before, $players()));
+$id = act_send('fire', ['city' => 3, 'strength' => 2], 1)['id'];
+$db->exec('UPDATE `v4_hall_fund` SET `balance` = 100000 WHERE `city` = 3');
+$said = $together(...array_fill(0, 5, ['sign', 4, 3]));
+check(count(array_filter($said, fn (?array $r): bool => $r === [null])) === 1 && $one('SELECT `balance` FROM `v4_hall_fund` WHERE `city` = 3') === 90000, 'five signatures at the same moment are one', $said);
+act_stop($id);
 $db->exec('UPDATE `users` SET `location` = 1 WHERE `userid` = 4');
+$forget();
+$id = act_send('fire', ['city' => 3, 'strength' => 2], 1)['id'];
+$a = act_get($id);
+$a['st']['don'] = ['id' => 0, 'name' => '', 'player' => 0, 'times' => 0, 'at' => time() - 60, 'share' => 25] + $a['st']['don'];      // as if the caretaker had been about to open it when the player came in
+$had = $one('SELECT `balance` FROM `v4_hall_fund` WHERE `city` = 3');
+for ($i = 0; $i < 8; $i++) {
+    act_relief_piece($a, time());
+}
+check($had > 0 && $one("SELECT COUNT(*) FROM `v4_act_money` WHERE `act` = ? AND `way` = 'hall'", [$id]) === 0 && $one('SELECT `balance` FROM `v4_hall_fund` WHERE `city` = 3') >= $had, 'and what the last one had in mind does not open the Hall of a player who has just come in');
+act_stop($id);
 
 echo "\n# a game that stood still\n";
 $forget();
@@ -381,7 +400,7 @@ $had = $one('SELECT `balance` FROM `v4_hall_fund` WHERE `city` = 1');
 check($n > 0 && $left > 0 && act_stop($r['id']) === null && $one('SELECT COUNT(*) FROM `v4_act_folk` WHERE `act` = ? AND `state` IN (1, 2, 3)', [$r['id']]) === 0, "one that is ended early leaves nobody in between ({$n} were)");
 $x = act_get($r['id']);
 check($x['how'] === 'stopped' && $x['fund'] === 0 && $one('SELECT `balance` FROM `v4_hall_fund` WHERE `city` = 1') === $had + $left && $book($r['id']) === 0 && $x['don'] === 0, 'what was in the fund is in the Hall, and nobody is judged for the first half of something', [$x['how'], $x['fund'], $x['don']]);
-check($one("SELECT COUNT(*) FROM `stafflog` WHERE `action` LIKE 'Ended an act of God:%'") === 4 && $turn($a['ends'] + 99) === 0, 'the staff log has it, and the step has nothing more to do');
+check($one("SELECT COUNT(*) FROM `stafflog` WHERE `action` LIKE 'Ended an act of God:%'") === 6 && $turn($a['ends'] + 99) === 0, 'the staff log has it, and the step has nothing more to do');
 check($one('SELECT COUNT(*) FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `r`.`home` <> `u`.`location`') === 0, 'and everybody is where they live');
 
 echo "\n# what a player can do\n";
@@ -440,8 +459,8 @@ foreach (MCC_ACTS as $kind => $k) {
             $jobs++;
             $right = $did['ok'] && $got === ($did['gains']['money'] ?? -1) && act_turns_today(2) === [$job => 1] && $b['fund'] === $book($id) && $dollars() - $all === ($job === 'loot' ? 0 : $medal($done + 1))
                 && $one('SELECT `maxenergy` - `energy` FROM `users` WHERE `userid` = 2') === act_tires($one('SELECT `maxenergy` FROM `users` WHERE `userid` = 2')) && match ($job) {
-                    'haul' => $b['short'] === 27 && $b['carried'] === $a['carried'] + 1 && $got === act_pay(40), 'guard' => $b['watch'] === 1 && $got === act_pay(40), 'rescue' => $b['found'] <= $a['found'] + 1 && $got === act_pay(40),
-                    'build' => $got === act_pay(40) && (act_boards($a) || act_blocks($id)[$cell]['done'] > $blocks[$cell]['done'] && act_blocks($id)[$cell]['harm'] < $blocks[$cell]['harm']), 'dig' => $got >= 0 && $a['fund'] - $b['fund'] === $got, 'loot' => $b['fund'] === $a['fund'],
+                    'haul' => $b['short'] === 27 && $b['carried'] === $a['carried'] + 1 && $got === act_pay(40, $a['fund']), 'guard' => $b['watch'] === 1 && $got === act_pay(40, $a['fund']), 'rescue' => $b['found'] <= $a['found'] + 1 && $got === act_pay(40, $a['fund']),
+                    'build' => $got === act_pay(40, $a['fund']) && (act_boards($a) || act_blocks($id)[$cell]['done'] > $blocks[$cell]['done'] && act_blocks($id)[$cell]['harm'] < $blocks[$cell]['harm']), 'dig' => $got >= 0 && $a['fund'] - $b['fund'] === $got, 'loot' => $b['fund'] === $a['fund'],
                 };
             $right || $bad[] = [$kind, $stage, $job, $did, $got, act_pay(40), $a['short'], $b['short']];
         }
@@ -500,7 +519,7 @@ $fill($id, 50000);
 $fresh();
 $db->exec("UPDATE `v3_progress` SET `amount` = 5 WHERE `userid` = 2 AND `stat` = 'relief'");
 $said = $together(...array_fill(0, 4, ['work', 2, $id, 'guard', 0]));
-check(count(array_filter($said, fn (?array $r): bool => !empty($r['ok']))) === 1 && act_turns_today(2) === ['guard' => 1] && $pocket() === $cash + act_pay(40) && act_get($id)['fund'] === $book($id), 'four presses at once are one turn, and one wage', $said);
+check(count(array_filter($said, fn (?array $r): bool => !empty($r['ok']))) === 1 && act_turns_today(2) === ['guard' => 1] && $pocket() === $cash + act_pay(40, 50000) && act_get($id)['fund'] === $book($id), 'four presses at once are one turn, and one wage', $said);
 
 $tills = fn (): int => $one('SELECT SUM(`till`) FROM `v4_firms`');
 $cond = $db->all('SELECT `id`, `till` FROM `v4_firms` WHERE `npc` = 0 OR `id` IN (' . implode(', ', $spared) . ') ORDER BY `id`');
@@ -572,12 +591,36 @@ echo "\n# trade\n";
 $home();
 $id = act_send('good', ['city' => 1, 'strength' => 3], 1)['id'];
 $here = array_sum(array_column(act_reasons(1), 1));
-check($here > 10 && array_sum(array_column(act_reasons(2), 1)) < $here && !act_spares(1, $atPost), 'a good year is good for trade there, and a little next door', act_reasons(1));
+check($here > 10 && array_sum(array_column(act_reasons(2), 1)) < $here && act_spares(1, $atPost) && !act_spares(1, $shops[5]), 'a good year is good for trade there, and a little next door', act_reasons(1));
 act_stop($id);
 $id = act_send('cold', ['city' => 1, 'strength' => 3], 1)['id'];
-check(array_sum(array_column(act_reasons(1), 1)) < -10 && act_spares(1, $atPost) && !act_spares(1, $shops[5]) && !act_spares(2, $atPost), 'a hard winter is not, and passes over the company where a player works');
+check(array_sum(array_column(act_reasons(1), 1)) < -10 && act_spares(1, $atPost) && !act_spares(1, $shops[5]), 'a hard winter is not, and passes over the company where a player works');
+check(array_sum(array_column(act_reasons(1), 1)) < 0 && act_spares(2, $atPost), 'nor next door, where it takes from trade as well');
 act_stop($id);
 check(act_reasons(1) === [], 'and when it is over so is that');
+
+echo "\n# one that is cut short, and one that goes wrong\n";
+$forget();
+$id = act_send('gold', ['city' => 1, 'strength' => 1], 1)['id'];
+$whole = substr_count(acts_stages_html(act_get($id)), '<li');
+act_stop($id);
+$cut = acts_stages_html(act_get($id));
+check($whole === count(MCC_ACTS['gold']['stages']) && substr_count($cut, '<li') <= 1 && !str_contains($cut, 'never'), 'what never came is not listed', $cut);
+$a = ['kind' => 'broken', 'st' => []];
+if (!function_exists('act_broken_over')) {
+    function act_broken_over(array &$a, string $how): void
+    {
+        $a['st']['half'] = 1;
+        $GLOBALS['db']->exec("UPDATE `settings` SET `conf_value` = 'half' WHERE `conf_name` = 'resident_target'");
+        throw new RuntimeException('meant to');
+    }
+}
+ini_set('error_log', '/dev/null');
+$target = $db->value("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'resident_target'");
+act_each($a, 'over', 'over');
+ini_set('error_log', $errors);
+check(empty($a['st']['half']) && $db->value("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'resident_target'") === $target, 'a part that goes wrong is undone, and the rest goes on', $a);
+check(act_pay(50, 1000000) === act_pay(50) && act_pay(50, 10000) === 500 && act_pay(50, 0) === act_pay(5) && act_pay(1, 0) === act_pay(1), 'nobody takes more than a twentieth of the relief for one turn, and a newcomer has a newcomer\'s wage');
 
 echo "\n# what comes by itself\n";
 $fits = [];
@@ -640,6 +683,10 @@ $none = [act_home(['location' => 1]), acts_on(), act_here(1), act_spares(1, $atP
 check($none === ['', [], null, false] && $db->num_queries === $q0, 'and it costs a page nothing');
 $forget();
 act_tidy(time() + 90 * 86400);
+$db->exec('UPDATE `v4_act` SET `ended` = 5 WHERE `ended` > 0');
+$db->exec('INSERT INTO `v4_act_money` (`act`, `way`, `amount`, `at`) VALUES (1, \'gift\', 1, 5)');
+act_tidy(time());
+check($one('SELECT COUNT(*) FROM `v4_act_money` WHERE `act` = 1') === 0, 'also when nothing has happened for a long time');
 check($one('SELECT COUNT(*) FROM `v4_act_folk`') === 0 && $one('SELECT COUNT(*) FROM `v4_act`') > 10, 'the small print of what is long over goes, and the thing itself stays', $one('SELECT COUNT(*) FROM `v4_act_folk`'));
 
 $door = $GLOBALS['mcc_god_doors']['acts'] ?? [];

@@ -21,6 +21,7 @@ declare(strict_types=1);
  * TIME. One small thing every MCC_RELIEF_TICK seconds, by the clock: st.r.k is the last one that was done. A game that stood still does not do more than MCC_RELIEF_LATE of those it missed.
  */
 const MCC_RELIEF_TICK = 450;                     // seconds: building, buying, the watch and giving take turns, so each of them is due every half hour
+const MCC_RELIEF_EARLY = 8 * 3600;         // hired hands would be done this long before it is over
 const MCC_RELIEF_LATE = 16;                      // ticks made up for when the game stood still
 const MCC_RELIEF_WAGE = 120;                     // to a resident, for a turn of building...
 const MCC_RELIEF_TIMBER = 60;                    // ...and to whoever sold the timber for it
@@ -193,6 +194,9 @@ function act_relief_tell(array &$a, string $key, array $with = [], int $weight =
 /** What can be spent on this now: a part of the fund is kept for what the Don puts first. */
 function act_relief_spare(array $a, string $for): int
 {
+    if ($a['kind'] === 'gold' && $for !== 'guard') {     // half of what came in is for those who dig: that is what a claim is paid for
+        return max(0, $a['fund'] - intdiv((int)($a['st']['r']['top'] ?? 0), 2));
+    }
     return ($a['st']['don']['first'] ?? '') === $for ? $a['fund'] : max(0, $a['fund'] - min(MCC_RELIEF_KEEP[1], intdiv((int)($a['st']['r']['top'] ?? 0) * MCC_RELIEF_KEEP[0], 100)));
 }
 
@@ -276,7 +280,7 @@ function act_relief_piece(array &$a, int $now): bool
         return false;
     }
     $don = $a['st']['don'];
-    if ($don['player'] === 0 && $don['times'] === 0 && $don['at'] <= $now) {
+    if ($don['player'] === 0 && $don['times'] === 0 && $don['at'] <= $now && act_don($a)['id'] === $don['id']) {     // whoever has just come in decides for themselves (act_relief_watch())
         return act_relief_do($a, fn (array &$a): bool => act_relief_open($a, $now));
     }
     $town = $db->row('SELECT * FROM `v4_act_towns` WHERE `act` = ? AND `next` <= ? ORDER BY `next`, `city` LIMIT 1', [$a['id'], $now]);
@@ -494,6 +498,12 @@ function act_relief_build(array &$a, int $k): void
     $b = reset($todo);
     $each = MCC_RELIEF_WAGE + MCC_RELIEF_TIMBER;
     $n = min(MCC_RELIEF_HANDS, 1 + intdiv($left, 40) + ($a['st']['don']['first'] === 'build' ? 1 : 0), intdiv(act_relief_spare($a, 'build'), $each));
+    // hired hands are done some hours before it is over, and not sooner: what is left for that long is for whoever turns up
+    $ticks = max(1, intdiv($a['ends'] - MCC_RELIEF_EARLY - $a['began'], 4 * MCC_RELIEF_TICK) - intdiv($k, 4));
+    if ($n >= 1 && $left < $ticks && intdiv($k, 4) % intdiv($ticks, $left) !== 0) {
+        return;
+    }
+    $n = min($n, (int)ceil($left / $ticks));
     if ($n < 1) {
         if (intdiv($k, 4) % MCC_RELIEF_CRAWL === 0) {
             act_relief_mended($a, $b, act_rebuild($a, $b['cell'], 1));
@@ -586,7 +596,7 @@ function act_relief_buy(array &$a, int $k): void
     asort($sells);
     $city = (int)array_key_first($sells);
     $each = intdiv($fair * $sells[$city], 100);
-    $n = min(3, intdiv(act_relief_spare($a, 'blankets'), 8 * $each) + ($a['fund'] >= 4 * $each ? 1 : 0));         // not all of it at once
+    $n = min(3, intdiv(act_relief_spare($a, 'blankets'), 8 * $each) + ($a['kind'] !== 'gold' && $a['fund'] >= 4 * $each ? 1 : 0));         // not all of it at once
     if ($n < 1 || !act_relief_spend($a, $n * $each, 'buy', ucfirst($short) . ' from ' . city_name($city) . ", at {$sells[$city]} percent", 0, $city)) {
         return;
     }
@@ -811,7 +821,7 @@ function act_relief_town(array &$a, int $city, int $now): bool
     $with = ['city' => (string)($c['name'] ?? ''), 'to' => city_name($a['city']), 'don' => (string)($c['don_name'] ?? ''), 'short' => MCC_ACTS[$a['kind']]['short'], 'sum' => money_formatter((int)($set['gave'] ?? 0) - (int)$g['gave']), 'price' => $a['st']['price'][$city] ?? 100];
     if ($answer !== $was && !$player && $c !== null) {
         $key = $answer === 'none' && !empty($set['busy']) ? 'town_busy' : ($c['don'] > 0 ? 'town_' : 'town_form_') . $answer;
-        $line = act_line($key, "{$a['st']['seed']}/{$city}", $with);
+        $line = act_line($key, "{$a['st']['seed']}/{$key}/" . count(array_keys($a['st']['ans'] ?? [], $answer, true)), $with);
         $set['said'] = substr($line, 0, 255);
         $say = $was === '' ? $line : act_line('town_turn', "{$a['st']['seed']}/{$city}", ['was' => $was === 'take' ? 'beds' : ($was === 'sell' ? $with['short'] . ', for a price' : ($was === 'none' ? 'nothing' : $was)),
             'now' => $answer === 'take' ? 'beds' : ($answer === 'sell' ? $with['short'] . ', for a price' : ($answer === 'none' ? 'nothing' : $answer)), 'don' => $c['don_name'] ?: 'The caretaker'] + $with);
@@ -928,7 +938,7 @@ function act_relief_judge(array $a, array $don): array
     }
     // who they thought of first, and whether they were right
     if ($don['first'] === 'guard') {
-        $why[] = $short !== null && $short > 30 ? ['They paid for guards while people queued', -2] : ($looted <= 5 ? ['They put guards out, and the tills stayed shut', 1] : ['', 0]);
+        $why[] = $short !== null && $short > 30 ? ['They paid for guards while people queued', -2] : ($looted <= 5 ? [$looted === 0 ? 'They put guards out, and the tills stayed shut' : 'They put guards out, and most of the tills stayed shut', 1] : ['', 0]);
     } elseif ($don['first'] === 'blankets') {
         $why[] = $looted > 15 ? ['They thought of blankets, and thieves thought of tills', -1] : ['They thought of blankets first', 1];
     } else {
@@ -955,7 +965,7 @@ function act_relief_over(array &$a, string $how): void
     // one that was cut short in its first half says nothing about anybody
     if ($don !== null && $don['player'] === 0 && resident_is($don['id']) && 2 * ($end - $a['began']) >= $a['ends'] - $a['began']) {
         [$score, $why] = act_relief_judge($a, $don);
-        $clout = (int)round(1.5 * $score);
+        $clout = $score < 0 && string_backed([$don['id']]) ? 0 : (int)round(1.5 * $score);      // the word of a player who stands behind them would fall with them
         $a['st']['verdict'] = ['id' => $don['id'], 'name' => $don['name'], 'score' => $score, 'clout' => $clout, 'why' => $why];
         $a['don'] = $don['id'];
         $a['verdict'] = $score;
@@ -990,6 +1000,9 @@ function act_votes(int $don, ?int $now = null): array
     }
     $votes = [];
     foreach ($said[$don] ?? [] as $score) {
+        if ($score < 0 && string_backed([$don])) {
+            continue;
+        }
         foreach (MCC_RELIEF_VOTES as [$from, $points]) {
             if ($score >= $from) {
                 foreach ($points as $temper => $n) {
@@ -1028,9 +1041,10 @@ function act_player_don(int $userid, int $city, string $what, int $percent): ?st
     if (!in_array($percent, [10, 25, 50], true) || !isset(MCC_RELIEF_SAYS[$what])) {
         return 'The clerk has a form for ten, twenty-five and fifty percent, and for nothing else.';
     }
+    $id = (int)$db->value('SELECT `id` FROM `v4_act` WHERE `slot` = ?', ["city:{$city}"], 0);      // before the transaction, so that everything in it is read as of the lock
     try {
-        return $db->transaction(function () use ($db, $userid, $city, $what, $percent): ?string {
-            $a = act_get((int)$db->value('SELECT `id` FROM `v4_act` WHERE `slot` = ?', ["city:{$city}"], 0), true);
+        return $db->transaction(function () use ($db, $userid, $city, $what, $percent, $id): ?string {
+            $a = act_get($id, true);
             if ($a === null || $a['ended'] > 0) {
                 act_no('There is no relief in that city, because there is nothing the matter with it.');
             }

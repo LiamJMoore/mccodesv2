@@ -81,7 +81,7 @@ echo "<p class='dz-line'>{$kind['line']}</p>" . acts_stages_html($a, $now);
 // ---- what somebody can do
 if ($is_on) {
     $cost = act_tires((int)$ir['maxenergy']);
-    $pay = act_pay($level);
+    $pay = act_pay($level, $a['fund']);
     $can = $a['fund'] >= $pay;
     $why = match (true) {
         !$there => '', (int)$ir['hospital'] > 0 => 'You are in hospital, and can see some of it from the window.', (int)$ir['jail'] > 0 => 'You are in a cell. They will have to manage.',
@@ -123,14 +123,14 @@ if ($is_on) {
             }
             $field = "<label>Which block<select name='cell'>{$list}</select></label>";
         } elseif ($job === 'dig') {
-            $gets = 'Nothing, to ' . money_formatter(intdiv($pay * max(array_column(MCC_ACT_DIG, 1)), 100));
+            $gets = 'Nothing, to ' . money_formatter(min($a['fund'], intdiv($pay * max(array_column(MCC_ACT_DIG, 1)), 100)));
             $does .= ' About one time in three there is nothing at all.' . ($a['fund'] > 0 ? '' : ' There is nobody with money to buy it off you just now.');
         } elseif ($job === 'loot') {
             if (!$dark) {
                 continue;
             }
             $risk = act_risk($a, $today['loot'] ?? 0);
-            $most = intdiv($pay * MCC_ACT_POCKET[1], 100);
+            $most = intdiv(act_pay($level) * MCC_ACT_POCKET[1], 100);
             $gets = 'Up to ' . money_formatter($most);
             $list = '';
             foreach ($dark as $c => $n) {
@@ -165,14 +165,15 @@ echo "<section class='dz-sec' id='don'><h4>The Don</h4>" . acts_don_html($a, $do
 if ($is_on && !empty($don['player']) && (int)$don['id'] === $id) {
     $have = hall_state()[$a['city']]['fund'];
     $give = '';
+    $signed = $db->value("SELECT 1 FROM `v4_act_money` WHERE `act` = ? AND `way` = 'hall' AND `who` = ? AND `at` >= ? LIMIT 1", [$a['id'], $id, (int)strtotime(date('Y-m-d') . ' 00:00:00')]) !== null;
     foreach ([10, 25, 50] as $n) {
-        $give .= "<button class='ghost' name='percent' value='{$n}'" . ($have < 10 ? ' disabled' : '') . ">{$n}% <small>" . money_formatter(intdiv($have * $n, 100)) . '</small></button>';
+        $give .= "<button class='ghost' name='percent' value='{$n}'" . ($have < 10 || $signed ? ' disabled' : '') . ">{$n}% <small>" . money_formatter(intdiv($have * $n, 100)) . '</small></button>';
     }
     $first = '';
     foreach (['open' => 'Whatever the clerks think best'] + MCC_RELIEF_FIRST as $k => $word) {
         $first .= "<option value='{$k}'>{$word}</option>";
     }
-    echo $form('don', "<p>There is <b>" . money_formatter($have) . "</b> in the Hall's own fund, and you may open some of it for the relief, once a day.</p><label>What comes first<select name='first'>{$first}</select></label><div class='dz-pick'>{$give}</div><small>It is the city's money and not yours. Nobody judges you for it either way.</small>", ['city' => $a['city']], 'dz-desk');
+    echo $form('don', "<p>There is <b>" . money_formatter($have) . "</b> in the Hall's own fund. " . ($signed ? 'You have signed for today.' : 'You may open some of it for the relief, once a day.') . "</p><label>What comes first<select name='first'>{$first}</select></label><div class='dz-pick'>{$give}</div><small>It is the city's money and not yours. Nobody judges you for it either way.</small>", ['city' => $a['city']], 'dz-desk');
 }
 echo '</section>';
 
