@@ -63,6 +63,14 @@ $file = uw_case($a);
 check($file !== null && count($file['st']['pieces']) === 1 && $file['st']['pieces'][0]['kind'] === 'tip' && $file['evidence'] > 0, 'with what was said on the telephone in it', $file);
 check(!preg_match('/call box|no name/', json_encode(uw_case_shown($file, false))), 'which is not for the city to know');
 $not(fn () => uw_hand_tip($a, 1), 'two calls in a day are one too many', 'today');
+uw_bureau_with($file['id'], time(), function (array &$c): void {
+    $c['st']['pieces'][0]['at'] -= 2 * 86400;
+});
+$does(fn () => uw_hand_tip($a, 1), 'two days after it they answer again', 0);
+check(array_column(uw_case($a)['st']['pieces'], 'kind') === ['tip', 'tip'], 'and there are two calls in the file', uw_case($a)['st']['pieces']);
+uw_bureau_with($file['id'], time(), function (array &$c): void {
+    array_pop($c['st']['pieces']);                      // as it was, for what comes after
+});
 $db->exec("UPDATE `v4_uw_cases` SET `st` = REPLACE(`st`, '\"tip\"', '\"job\"') WHERE `slot` = ?", [$a]);
 $does(fn () => uw_hand_tip($a, 1), 'with a file open it goes in the file, and nobody hears of it', 0);
 check(count(uw_case($a)['st']['pieces']) === 2, 'where there are two things now');
