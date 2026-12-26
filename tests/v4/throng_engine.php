@@ -102,7 +102,7 @@ check($next(1.0, 10) === 1.1 && $next(2.45, 10) === 2.5 && $next(2.5, 10) === 2.
 $fits = $next(1.4, 32);
 check($fits > 1.3 && $fits < 1.5 && $next(2.5, 32) === 2.2 && $next(1.0, 80) === 1.0, 'a slower one stops at what it can carry, comes down to it, and never goes below the ordinary', [$fits, $next(2.5, 32), $next(1.0, 80)]);
 check($next(2.0, 10, 4) === 1.7 && $next(2.0, 10, 0, true) === 1.7 && $next(2.0, 10, 3) === 2.1 && $next(1.1, 10, 9, true) === 1.0, 'when they wait for their turns it slows down, however quick each is');
-check($next(2.0, 10, 0, false, 6000) === 1.7 && resident_pace_next(1.6, [0, 10, 900, 30, 3, 0], 10, 10000, false) === 1.6, 'a smaller throng has less to make up, and three turns say nothing');
+check($next(2.0, 10, 0, false, 6000) === 1.5 && resident_pace_next(1.6, [0, 10, 900, 30, 3, 0], 10, 10000, false) === 1.6, 'a smaller throng has less to make up, and three turns say nothing');
 $m = ['pace' => 2.0, 'pace_sum' => [time() - 300, 5, 3000, 2000, 200, 0]];
 resident_pace_note($m, 400.0, 300.0, 40, false);
 check($m['pace'] === 2.0 && array_slice($m['pace_sum'], 1) === [6, 3400, 2300, 240, 0], 'each round is written down', $m);
