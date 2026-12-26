@@ -196,7 +196,7 @@ if ($mine_at > 0) {
 echo acts_towns_html($a, $all['towns']) . '</section>';
 
 // ---- who turned up
-$most = act_hands_most($a['id']);
+$most = act_hands_most($a['id'], (int)$userid);
 echo "<section class='dz-sec' id='you'><h4>Who turned up</h4>";
 if ($mine['turns'] > 0) {
     $did = [];
@@ -214,7 +214,7 @@ if ($most) {
     }
     echo '</ol>';
 } else {
-    echo "<p class='quiet'>" . ($is_on ? 'No player has done a turn yet. The people who live there have not waited.' : 'No player did a turn. The people who live there did it by themselves.') . '</p>';
+    echo "<p class='quiet'>" . ($is_on ? 'No player has put their name to a turn yet. The people who live there have not waited.' : 'No player put their name to it. The people who live there did it by themselves.') . '</p>';
 }
 echo '</section>';
 

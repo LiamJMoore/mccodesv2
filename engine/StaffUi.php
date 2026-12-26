@@ -180,10 +180,13 @@ function staff_may_touch(int $target): bool
     return $place === 0 || ($place < staff_place((int)$userid) && !array_diff_key(staff_permissions($target), staff_permissions((int)$userid)));
 }
 
-/** Which lines of the staff log (`s`) somebody who is not an administrator may read: a condition for SQL. What is done from Old Man Harrow's room, and by The Hand, is for those who may go in, and so is that there is one. */
+/** How the lines of what is done to the world from above begin: a page that lets an administrator play god writes its lines so, and puts its beginning here. No quotes, % or _ in them. */
+const MCC_STAFF_LOG_ABOVE = ['Old Man Harrow:', 'The Hand:', 'Acts of God:', 'Sent an act of God:', 'Ended an act of God:', 'Nations:', 'Pulled a string:', 'Ended a string:', 'Called off the war between'];
+
+/** Which lines of the staff log (`s`) somebody who is not an administrator may read: a condition for SQL. What is done from Old Man Harrow's room, by The Hand and so on is for those who may go in, and so is that there is anybody in it: a war somebody asked for is not to be known as one. */
 function staff_log_sees(): string
 {
-    return staff_can('administrator') ? '1 = 1' : "`s`.`action` NOT LIKE 'Old Man Harrow:%' AND `s`.`action` NOT LIKE 'The Hand:%'";
+    return staff_can('administrator') ? '1 = 1' : implode(' AND ', array_map(fn (string $begins): string => "`s`.`action` NOT LIKE '{$begins}%'", MCC_STAFF_LOG_ABOVE));
 }
 
 /** Write to the staff log. $text is plain text: it is made safe and cut to fit here. */
