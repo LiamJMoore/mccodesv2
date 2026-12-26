@@ -26,6 +26,8 @@ def php(*args):
 c = dict(re.findall(r"['\"](hostname|username|password|database)['\"]\s*=>\s*['\"]([^'\"]*)", open(os.path.join(ROOT, "config.php")).read()))
 r = php("tools/dev/setup.php", f"--host={c['hostname']}", f"--user={c['username']}", f"--pass={c['password']}", f"--db={c['database']}", "--force", "--world")
 sql("UPDATE settings SET conf_value = '4000000000' WHERE conf_name = 'engine_resident_due'")
+sql("DELETE FROM settings WHERE conf_name = 'engine_acts_alone'")
+sql("INSERT INTO settings (conf_name, conf_value, data_type) VALUES ('engine_acts_alone', '0', 'string')")        # no fire of its own accord in the weeks this plays through: a city that burns cannot be flooded
 sql("UPDATE cron_times SET last_run = NOW() + INTERVAL 1 DAY")
 check(r.returncode == 0, "a whole world, with fourteen cities", r.stdout[-300:] + r.stderr[-300:])
 r = php("tests/v4/strings_engine.php")

@@ -13,7 +13,7 @@ declare(strict_types=1);
  * something about the election. Most weeks that comes to about 25 points with the crowd that is theirs. A player can do 56.
  *
  * VOTING. Everybody who lives in the city, in one statement for each city (hall_poll_city): what the policy means to their trade and temper, their own party, somebody
- * from their gang, one of their own great house or a house of kin, and never mind one it has a feud with (great_sides()), the way the wind blows for a party this week, whoever pays their wages, how they get on with a player who is standing, a candidate's name in the city and how they behaved in the office, never their rival, gladly their rival's rival, and a mood of their own.
+ * from their gang, one of their own great house or a house of kin, and never mind one it has a feud with (great_sides()), whoever sits in the same chapel (faith_sides()), the way the wind blows for a party this week, whoever pays their wages, how they get on with a player who is standing, a candidate's name in the city and how they behaved in the office, never their rival, gladly their rival's rival, and a mood of their own.
  * More of them make up their minds each day. It is counted afresh about four times a day until Monday.
  *
  * IN OFFICE. One look at each Don every hour or so (hall_resident_rule): a cut that suits party and temper, a public work when the fund has it, a promise kept or, by temper, broken
@@ -208,6 +208,10 @@ function hall_poll_city(int $city, ?int $now = null): array
     if ($sides) {
         $joins[] = 'LEFT JOIN `v4_lives` AS `l` ON `l`.`userid` = `r`.`userid`';
     }
+    $pews = faith_sides($ids, (bool)array_filter($names, fn (array $p): bool => !$p['resident'] && $p['soul'] === ''));      // engine/mods/FaithChapels.php: nothing of it with a player on the ballot
+    if ($pews) {
+        $joins[] = 'LEFT JOIN `v4_believers` AS `fb` ON `fb`.`userid` = `r`.`userid`';
+    }
     $folk = array_column(hall_words()['folk'], 'n');
     $folk = array_combine(array_keys(hall_words()['folk']), $folk);
     $trades = array_keys(resident_words()['trades']);
@@ -238,6 +242,9 @@ function hall_poll_city(int $city, ?int $now = null): array
             }
             if (isset($sides[$id])) {                                    // family, and those the family does not speak to
                 $sum[] = $sides[$id];
+            }
+            if (isset($pews[$id])) {                                     // somebody from the same pew, or from across the road
+                $sum[] = $pews[$id];
             }
             if ($k['firms'] !== null) {                                  // whoever pays the wages
                 $sum[] = '6 * COALESCE(`j`.`firm` IN (' . implode(', ', array_map(intval(...), explode(',', (string)$k['firms']))) . '), 0)';
