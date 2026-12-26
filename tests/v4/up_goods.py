@@ -116,7 +116,9 @@ def upgrade(srv, w):
     check(item("Cheeky Kebab") == 0 and len(before["shops"]) == len(fresh["shops"]) - len(w["shops"]) and "390" not in one("SELECT conf_value FROM settings WHERE conf_name = 'engine_schema_steps'").split(","), "a game from before the step has none of it", (len(before["shops"]), len(fresh["shops"])))
     pages = at_once(*[lambda x=x: x.get("/index.php") for x in six])
     after = everything()
-    check(all(p[0] == 200 for p in pages) and changed(fresh, after) == {}, "six people arrive at once: the game brings itself up to date, once, and is what a new one is", [p[0] for p in pages] + [changed(fresh, after)])
+    # on a slow machine those who wait longer than MCC_SCHEMA_WAIT are asked to come back, and nobody gets half a game
+    check(any(p[0] == 200 for p in pages) and all(p[0] == 200 or (p[0] == 503 and "Nearly ready" in p[2]) for p in pages) and changed(fresh, after) == {}, "six people arrive at once: the game brings itself up to date, once, and is what a new one is", [p[0] for p in pages] + [changed(fresh, after)])
+    check(all(x.get("/index.php")[0] == 200 for x in six), "and whoever was asked to come back gets in")
     check(num("SELECT COUNT(*) FROM settings WHERE conf_name = 'engine_schema_steps'") == 1 and one("SELECT conf_value FROM settings WHERE conf_name = 'engine_schema_steps'").split(",").count("390") == 1, "and remembers that it has")
     said = tool("step")
     check(said == "" and changed(after, everything()) == {}, "started a second time it does nothing", (said, changed(after, everything())))

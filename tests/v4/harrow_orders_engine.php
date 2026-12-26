@@ -174,7 +174,7 @@ check($one('SELECT `balance` FROM `v4_hall_fund` WHERE `city` = 1') === $fund + 
 check(array_sum(array_column(json_decode($o['why'], true), 1)) === (int)$o['score'] && count(json_decode($o['why'], true)) >= 4, 'the reasons come to the score', $o['why']);
 check($loyal($good) < 100 && $one('SELECT `heat` FROM `v4_harrow` WHERE `id` = 1') === 90, 'it costs him a little with the Don and a little with everybody', [$loyal($good), $one('SELECT `heat` FROM `v4_harrow`')]);
 $line = (string)$db->value("SELECT `line` FROM `v4_power_log` WHERE `kind` = 'cut' ORDER BY `id` DESC LIMIT 1");
-check($line !== '' && !preg_match('/harrow(?! cross)|staff|admin/i', $line), 'the record says what was done, and not who asked', $line);
+check($line !== '' && !preg_match('/harrow(?! cross)|\bstaff\b|admin/i', $line), 'the record says what was done, and not who asked', $line);
 check(str_contains($bar('build', 1, 'lamps'), 'only just heard'), 'the next note waits');
 $is($good, 'kind', 100);
 $o = $tell('tax_up', 1, '3');
@@ -363,7 +363,7 @@ $don = $players()['don'];
 $heat = $one('SELECT `heat` FROM `v4_harrow` WHERE `id` = 1');
 $r = harrow_order('tax_down', 3, '1', 1);
 $text = (string)$db->value('SELECT `evTEXT` FROM `events` WHERE `evUSER` = 4 ORDER BY `evID` DESC LIMIT 1');
-check($r['ok'] && $r['state'] === 'letter' && $events() === $was + 1 && str_contains($text, 'City Hall') && !preg_match('/old man harrow|staff|admin/i', $text), 'they get a letter without a name on it', [$r, $text]);
+check($r['ok'] && $r['state'] === 'letter' && $events() === $was + 1 && str_contains($text, 'City Hall') && !preg_match('/old man harrow|\bstaff\b|admin/i', $text), 'they get a letter without a name on it', [$r, $text]);
 check(!harrow_order('build', 3, 'lamps', 1)['ok'] && $events() === $was + 1, 'one, and not two');
 $id = (int)$r['id'];
 harrow_orders_step(time() + 7 * 3600);

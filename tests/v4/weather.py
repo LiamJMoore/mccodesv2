@@ -245,8 +245,8 @@ with Server(port) as srv:
 
     # ---- the Wire hears of a real one, once, from whoever comes by
     setting("engine_weather", "")
-    r = ask("$n=intdiv(intdiv(time(),3600),40);$r=null;while($r===null){$r=weather_rare_of($n++);if($r['to']<=time())$r=null;}weather_tick($r['from']+60);weather_tick($r['from']+120);weather_tick($r['to']+60);weather_tick($r['to']+120);"
-            "echo $db->value(\"SELECT COUNT(*) FROM v4_wire WHERE text LIKE CONCAT('%', ?, '%') OR text LIKE '%has left%'\",[MCC_WEATHER_RARE[$r['key']]['wire']]);")
+    r = ask("$n=intdiv(intdiv(time(),3600),40);$r=null;while($r===null){$r=weather_rare_of($n++);if($r['to']<=time())$r=null;}$was=(int)$db->value('SELECT MAX(id) FROM v4_wire');weather_tick($r['from']+60);weather_tick($r['from']+120);weather_tick($r['to']+60);weather_tick($r['to']+120);"
+            "echo $db->value(\"SELECT COUNT(*) FROM v4_wire WHERE id > ? AND (text LIKE CONCAT('%', ?, '%') OR text LIKE CONCAT('%', ?, '%'))\",[$was,city_name($r['city']).': '.MCC_WEATHER_RARE[$r['key']]['wire'],MCC_WEATHER_RARE[$r['key']]['name'].' has left '.city_name($r['city']).'.']);")
     check(r == "2", "the Wire says when rare weather comes and when it goes, once each", r)
 
     # ---- encounters that need the sky

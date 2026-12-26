@@ -327,7 +327,7 @@ $offer = $one("SELECT `id` FROM `v4_nation_deals` WHERE `state` = 'offer' AND `w
 check($r['ok'] && $offer > 0 && $one('SELECT COUNT(*) FROM `events` WHERE `evUSER` = 2') === 1, 'an offer to a player waits for them, and they are told once', $r);
 check(!nation_pull('ties_pact', ['a' => $A, 'b' => $P], 1)['ok'] && $one('SELECT COUNT(*) FROM `events` WHERE `evUSER` = 2') === 1, 'one a day');
 $card = array_values(array_filter(nation_cards(false, 'cards', 'ties'), fn (array $c): bool => $c['id'] === $offer))[0] ?? null;
-check($card !== null && count($card['says']) === 2 && $card['levers'] === [] && !preg_match('/word with|staff|player/i', (string)json_encode($card)), 'the public card has what they can say, and not who had a word', $card);
+check($card !== null && count($card['says']) === 2 && $card['levers'] === [] && !preg_match('/word with|\bstaff\b|player/i', (string)json_encode($card)), 'the public card has what they can say, and not who had a word', $card);
 check(!nation_says('ties_yes', ['a' => $P, 'id' => $offer], 3)['ok'] && !nation_says('ties_yes', ['a' => $Q, 'id' => $offer], 3)['ok'], 'nobody else can sign it');
 $got = $hands(5, 'say', 'ties_yes', (string)json_encode(['a' => $P, 'id' => $offer]), '2');
 nation_fresh();

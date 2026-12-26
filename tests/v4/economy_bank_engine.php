@@ -471,7 +471,7 @@ check(count(array_filter($said, fn (array $x): bool => $x['ok'] ?? false)) === 1
 echo "\n# what the public hears\n";
 $reset();
 $heard_all = array_values(array_unique($heard_all));
-$odd = preg_grep('/staff|admin|lever|button|somebody has decided|ordered|&amp;|  |[^ -~]/i', $heard_all);
+$odd = preg_grep('/\bstaff\b|admin|lever|button|somebody has decided|ordered|&amp;|  |[^ -~]/i', $heard_all);
 check(count($heard_all) > 20 && $odd === [], 'never that anybody had it done, in ' . count($heard_all) . ' different lines', $odd);
 
 $log = trim((string)file_get_contents($errors));

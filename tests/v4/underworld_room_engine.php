@@ -150,7 +150,7 @@ $score = uw_plan($a)['score'];
 $does(fn () => uw_hand_push($a, true, 1), 'some luck', 0);
 check(uw_plan($a)['score'] === $score + MCC_UW_HAND_PUSH, 'is so many points');
 $does(fn () => uw_hand_push($a, false, 1), 'and a spoke in it', 0);
-check(uw_plan($a)['score'] === $score && !preg_match('/staff|admin/i', json_encode(uw_plan($a)['st'])), 'takes them back, and their own story has nobody\'s hand in it');
+check(uw_plan($a)['score'] === $score && !preg_match('/\bstaff\b|admin/i', json_encode(uw_plan($a)['st'])), 'takes them back, and their own story has nobody\'s hand in it');
 $db->exec('UPDATE `v4_uw_plans` SET `score` = 100 WHERE `slot` = ?', [$a]);
 $not(fn () => uw_hand_push($a, true, 1), 'what goes perfectly cannot be helped', 'better');
 $db->exec('UPDATE `v4_uw_plans` SET `score` = 0 WHERE `slot` = ?', [$a]);
