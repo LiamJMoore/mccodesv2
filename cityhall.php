@@ -188,7 +188,8 @@ foreach ($ballot as $p) {
     $mine = $counted && (int)$my_vote['candidate'] === ($soul !== '' ? -hall_folk($soul)['n'] : $id);
     $def = hall_policy((string)$p['policy']);
     echo "<article class='poster" . ($soul !== '' ? ' folk' : '') . "'>" . ($soul !== '' ? souls_face($soul, 132) . '<h5>' . e($p['username']) . "</h5><p class='own'>" . e(hall_folk($soul)['trade']) . '. One of the city&rsquo;s own, not a player.</p>'
-        : art_face_img($id, 132, 'mug') . "<h5><a href='viewuser.php?u={$id}'>" . str_replace('_', '_<wbr>', e($p['username'])) . '</a></h5>' . (($p['party'] ?? '') !== '' ? "<p class='own'>" . e(hall_party((string)$p['party'])['name']) . '</p>' : ''))
+        : art_face_img($id, 132, 'mug') . "<h5><a href='viewuser.php?u={$id}'>" . str_replace('_', '_<wbr>', e($p['username'])) . '</a></h5>' . (($p['party'] ?? '') !== '' ? "<p class='own'>" . e(hall_party((string)$p['party'])['name']) . '</p>' : '')
+            . (cast_named($p['username']) ? "<p class='own'>Played by an AI. Steps aside when a player stands.</p>" : ''))
         . '<blockquote>' . e($p['pledge']) . '</blockquote>' . ($soul !== '' ? "<p class='past'>" . e(hall_folk($soul)['past']) . ($been[$soul] ?? '') . '</p>' : '') . "<div class='promise'><b>" . e($def['name']) . '</b>' . hall_effects_html($def['does']) . '</div>';
     if ($counted) {
         echo "<div class='tally'><span class='ink' style='--v:" . round($v / $most * 100) . "%'></span><b>{$v}</b> " . ($new ? 'at the count, ' : ($v === 1 ? 'vote, ' : 'votes, ')) . round($v / $sum * 100) . '%' . ($new ? '<small>' . ucfirst(hall_backers($p['votes'], count($p['crowds']), $p['polled'])) . '</small>' : '') . '</div>';
@@ -204,8 +205,9 @@ if ($my_poster === null && $open && $city === $here) {
     foreach (MCC_HALL_POLICIES as $k => $p) {
         $opts .= "<option value='{$k}'>" . e($p['name']) . '</option>';
     }
+    $ai = array_filter(array_column($ballot, 'username'), cast_named(...));
     echo "<div class='poster blank'>" . ($why !== '' ? "<h5>Room for one more</h5><p>{$why}</p>" : '<h5>Your name here</h5>' . $form('stand', "<input type='hidden' name='ballot' value='{$next}' /><label for='pledge'>Your pledge</label><textarea id='pledge' name='pledge' rows='3' maxlength='" . MCC_HALL_PLEDGE_LENGTH . "' required></textarea>
-<label for='policy'>The policy you promise</label><select id='policy' name='policy'>{$opts}</select><button>Stand for Don</button><small>" . money_formatter(MCC_HALL_DEPOSIT) . ' deposit. You get it back with ' . MCC_HALL_KEEP_PERCENT . '% of ' . ($new ? 'the count' : 'the votes') . '; otherwise the city keeps it.</small>')) . '</div>';
+<label for='policy'>The policy you promise</label><select id='policy' name='policy'>{$opts}</select><button>Stand for Don</button><small>" . money_formatter(MCC_HALL_DEPOSIT) . ' deposit. You get it back with ' . MCC_HALL_KEEP_PERCENT . '% of ' . ($new ? 'the count' : 'the votes') . '; otherwise the city keeps it.' . ($ai ? ' If you stand, ' . e(implode(' and ', $ai)) . ' steps aside.' : '') . '</small>')) . '</div>';
 } elseif (!$ballot) {
     echo "<p class='quiet'>" . ($open ? 'The wall is bare. A caretaker will run the city next week unless somebody here stands.' : 'Nobody stood. A caretaker runs the city next week.') . '</p>';
 }
@@ -222,7 +224,8 @@ if ($new) {
     echo "<details class='policies'><summary>How the count works</summary><p>A player&rsquo;s vote counts " . MCC_HALL_VOTE . '. A crowd counts ' . MCC_HALL_CROWD[0][1] . ' while fewer than ' . MCC_HALL_CROWD[0][0] . ' people have voted here, ' . MCC_HALL_CROWD[1][1] . ' until ' . MCC_HALL_CROWD[1][0] . ' have, and nothing after that.</p>
 <p>A crowd goes to whoever has done most for it in this city since ' . ($snap !== null ? 'the election was called' : 'Monday') . ', up to ' . MCC_HALL_FAVOUR_DAY . ' points a day from one player. If nobody has done anything, it stays at home. Whoever wins needs two behind them, voters or crowds, so nobody gets in on their own vote. If the first has not, it is the next who has.</p>
 <p>The city&rsquo;s own people stand when players do not. One steps back when a player stands, and the other when three are standing and ' . MCC_HALL_FOLK_BOW . ' people have voted. They take no cut of street crime.</p>
-<p>Residents stand by the same rules and vote for their own reasons, but all of them in a city together count ' . MCC_HALL_BLOC . ', as much as one player, shared out as they voted. Where no player stands or votes it is their own affair, and they count ' . MCC_HALL_BLOC_ALONE . '. A tie goes to whoever more players voted for, and then to a player.</p></details>';
+<p>Residents stand by the same rules and vote for their own reasons, but all of them in a city together count ' . MCC_HALL_BLOC . ', as much as one player, shared out as they voted. Where no player stands or votes it is their own affair, and they count ' . MCC_HALL_BLOC_ALONE . '. A tie goes to whoever more players voted for, and then to a player.</p>
+<p>One of <a href="thetwelve.php">the Twelve</a>, who are played by an AI, may stand where no player does. They do not vote, and theirs comes down when a player&rsquo;s goes up.</p></details>';
 } else {
     echo "<p class='quiet'>From the next election on, two of the city&rsquo;s own people stand as well, and the crowds of the city have a say. This one finishes by the rules it began with.</p>";
 }

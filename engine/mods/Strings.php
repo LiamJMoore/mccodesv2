@@ -830,7 +830,7 @@ function string_government(bool $lock = false): ?array
 /** Whether a player heads the government or has a seat behind it. */
 function string_player_governs(?array $gov): bool
 {
-    return $gov !== null && (bool)array_filter($gov['in'], fn (array $s): bool => !$s['resident']);
+    return $gov !== null && (bool)array_filter($gov['in'], fn (array $s): bool => !$s['resident'] && !cast_named($s['called']));
 }
 
 function string_hall_bar(array $args, bool $lock = false): ?string

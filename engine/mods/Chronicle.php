@@ -71,7 +71,7 @@ function chronicle_add(string $kind, int $who, array $data = [], ?int $at = null
     $once = strlen($once) > 60 ? substr($kind, 0, 12) . ':' . md5($once) : $once;
     if ($who > 0 && !isset($k['any'])) {
         $name = $db->row('SELECT `username`, `user_level` FROM `users` WHERE `userid` = ?', [$who]);
-        if ($name === null || (int)$name['user_level'] === 0 || resident_named($name['username']) || (in_array($k['sort'], ['firsts', 'records'], true) && chronicle_off_boards($who))) {
+        if ($name === null || (int)$name['user_level'] === 0 || resident_named($name['username']) || (in_array($k['sort'], ['firsts', 'records'], true) && (cast_is($who) || chronicle_off_boards($who)))) {
             return false;
         }
     }
@@ -171,7 +171,7 @@ function chronicle_best(string $board, int $value, int $who, array $data = [], ?
     }
     if ($who > 0) {
         $name = $db->row('SELECT `username`, `user_level` FROM `users` WHERE `userid` = ?', [$who]);
-        if ($name === null || (int)$name['user_level'] === 0 || resident_named($name['username']) || chronicle_off_boards($who)) {
+        if ($name === null || (int)$name['user_level'] === 0 || resident_named($name['username']) || cast_is($who) || chronicle_off_boards($who)) {
             return false;
         }
     }
