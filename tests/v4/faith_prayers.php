@@ -570,7 +570,7 @@ if ($have < 10000) {
     }
     $has = array_column($db->all('SHOW COLUMNS FROM `users`'), 'Field');
     $db->exec("INSERT INTO `users` (`userid`, `username`" . (in_array('login_name', $has, true) ? ', `login_name`' : '') . (in_array('email', $has, true) ? ', `email`' : '') . ", {$names}) SELECT {$top} + `n`, CONCAT('Extra ', `n`, ' (resident)')" . (in_array('login_name', $has, true) ? ", CONCAT('extra', `n`)" : '') . (in_array('email', $has, true) ? ", CONCAT('e', `n`, '@example.invalid')" : '') . ", {$names} FROM `tp_n` INNER JOIN `users` ON `userid` = {$ids[250]}");
-    $cols = array_diff(array_column($db->all('SHOW COLUMNS FROM `v4_residents`'), 'Field'), ['userid']);
+    $cols = array_diff(array_column(array_filter($db->all('SHOW COLUMNS FROM `v4_residents`'), fn (array $c): bool => !str_contains((string)$c['Extra'], 'GENERATED')), 'Field'), ['userid']);
     $names = '`' . implode('`, `', $cols) . '`';
     $db->exec("INSERT INTO `v4_residents` (`userid`, {$names}) SELECT {$top} + `n`, {$names} FROM `tp_n` INNER JOIN `v4_residents` ON `userid` = {$ids[250]}");
     $db->exec('UPDATE `v4_residents` SET `home` = 1 + `userid` % 14 WHERE `userid` > ?', [$top]);
