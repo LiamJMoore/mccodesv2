@@ -3,11 +3,12 @@ declare(strict_types=1);
 
 /**
  * How another module gives the residents something to do, without a line in theirs. engine/mods/Residents.php says what
- * each of the three promises. It is loaded before any module, so a file in engine/mods/ can call them as it loads.
+ * each of them promises. It is loaded before any module, so a file in engine/mods/ can call them as it loads.
  */
 $GLOBALS['mcc_resident_does'] ??= [];
 $GLOBALS['mcc_resident_steps'] ??= [];
 $GLOBALS['mcc_resident_departs'] ??= [];
+$GLOBALS['mcc_resident_leads'] ??= [];
 
 /**
  * One more thing a resident may do with a turn. $what: two to twelve small letters, and none of their own trades' words. $odds: a number, or one for each
@@ -29,6 +30,15 @@ function resident_does(string $what, int|array $odds, callable $do, string $word
 function resident_house_step(string $key, int $every, callable $do, ?callable $due = null): void
 {
     $GLOBALS['mcc_resident_steps'][$key] = ['every' => max(1, $every), 'do' => $do, 'due' => $due];
+}
+
+/**
+ * Something one of them has in mind before their turn is drawn: $do(array $r, array $u, array $marks): string, what it was that they did, by the name resident_does() or the turn has for it, or ''
+ * for nothing, and the draw goes on. Asked at every turn of everybody: one read by key at most.
+ */
+function resident_lead(callable $do): void
+{
+    $GLOBALS['mcc_resident_leads'][] = $do;
 }
 
 /** Something to clear up when a resident leaves the city: $do(int $id): void. */

@@ -137,7 +137,7 @@ function eye_odd_lines(int $hour): array
 }
 
 /** The numbers a line of the record accounts for. */
-const MCC_EYE_WHY = ['war' => ['fights', 'hits', 'ward'], 'won' => ['fights', 'hits'], 'sick' => ['sick', 'ward'], 'flood' => ['folk', 'arrived', 'ward', 'mood'], 'boom' => ['mood', 'opened'], 'slump' => ['mood', 'closed'], 'raid' => ['cells']];
+const MCC_EYE_WHY = ['war' => ['fights', 'hits', 'ward'], 'won' => ['fights', 'hits'], 'sick' => ['sick', 'ward'], 'flood' => ['folk', 'arrived', 'ward', 'mood'], 'boom' => ['mood', 'opened'], 'slump' => ['mood', 'closed'], 'raid' => ['cells'], 'act' => ['folk', 'arrived', 'ward', 'cells', 'mood', 'fights']];
 
 /** The list, the most unusual first: twice as many as are shown, because everybody sees fewer of them. No more than three of one city and three of one kind. Utf-8, as JSON wants it. */
 function eye_odd(int $hour): array

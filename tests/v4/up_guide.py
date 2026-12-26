@@ -117,10 +117,11 @@ def the_medals():
     plain = [k for k, g in m["goals"].items() if g.startswith(m["labels"][m["all"][k]["stat"]] + ":")]
     check(plain == [] and all(m["drawn"].values()) and not m["icons"] and len(set(a["name"] for a in m["all"].values())) == len(m["all"]), "each says what it asks, has a shelf and a picture that exists, and a name of its own", (plain, [k for k, v in m["drawn"].items() if not v], m["icons"]))
     new = {k: a for k, a in m["all"].items() if a.get("merit") is False}
-    check(len(new) == 57 and len(m["merit"]) == len(m["all"]) - 57 == 66 and all(a["crystals"] == 0 for a in new.values()) and sum(a["money"] for a in new.values()) <= MOST_MONEY,
+    check(len(new) == 60 and len(m["merit"]) == len(m["all"]) - 60 == 66 and all(a["crystals"] == 0 for a in new.values()) and sum(a["money"] for a in new.values()) <= MOST_MONEY,
           "the new ones pay a little money, no gold and no merit, and merits are as many as they were", sum(a["money"] for a in new.values()))
     past = {k: (st, int(n)) for k, st, n in re.findall(r"`userid`, '(\w+)', UNIX.*?`stat` = '(\w+)' AND `p`\.`amount` >= (\d+)", "\n".join(m["steps"]))}
-    check(past == {k: (a["stat"], a["target"]) for k, a in new.items()}, "what is given for the past is what the medals ask for", set(past) ^ set(new))
+    # nobody had done a turn in a disaster before there were any (ActsWork.php), so there is no past to pay for
+    check(past == {k: (a["stat"], a["target"]) for k, a in new.items() if a["stat"] != "relief"}, "what is given for the past is what the medals ask for", set(past) ^ set(new))
     check(not set(m["quiet"]) & set(m["fame"]) and not {"crime_money", "heist_money", "trade_profit", "run_profit", "travel", "shop_buy", "firms"} & set(m["fame"]) and list(m["fame"])[:6] == ["fights_won", "bounties", "missions", "crimes", "crafted", "daily"],
           "fame gives nothing for money, for what money buys, or away what is private")
     return m

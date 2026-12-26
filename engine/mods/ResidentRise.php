@@ -163,6 +163,18 @@ function resident_club_save(array $u, array $c): bool
 
 /* ---- in and out ---- */
 
+/** What a shut border or a toll between their home and a gang's city takes off each of these gangs (NationTies.php): gang => points. Nothing that cities do to each other keeps anybody out of one with a player in it. */
+function resident_club_far(int $home, array $open): array
+{
+    global $db;
+    $far = array_map(fn (array $g): int => nation_border_weighs($home, (int)$g['city']), array_column($open, null, 'gang'));
+    $some = array_map(intval(...), array_keys(array_filter($far)));
+    foreach ($some ? $db->all('SELECT DISTINCT `gang` FROM `users` WHERE `user_level` <> 0 AND `gang` IN (' . implode(', ', $some) . ')') : [] as $p) {
+        $far[(int)$p['gang']] = 0;
+    }
+    return $far;
+}
+
 /** The gang that suits them best, and in. $city: only one that has its home there. */
 function resident_club_join(array $r, array $u, array $c, int $city = 0): bool
 {
@@ -170,6 +182,12 @@ function resident_club_join(array $r, array $u, array $c, int $city = 0): bool
     [$id, $level] = [(int)$u['userid'], (int)$u['level']];
     if ($c['rest'] > time() && random_int(1, 5) > 1) {
         return false;                                                    // somebody who has just come out of one is in no hurry
+    }
+    if ($city !== (int)$r['home'] && $db->value('SELECT 1 FROM `v4_among_kept` WHERE `resident` = ? LIMIT 1', [$id]) !== null) {
+        if ($city > 0) {
+            return false;
+        }
+        $city = (int)$r['home'];                                         // a player was promised that they stay where they are (among_keep()): one round the corner will have to do
     }
     $open = $db->all('SELECT `x`.`gang`, `x`.`charter`, `x`.`city`, `x`.`members`, `x`.`near`, `x`.`form`, `x`.`broke`, `g`.`gangRESPECT`, `g`.`gangPRESIDENT`, `p`.`username` AS `boss`, COALESCE(`c`.`cityminlevel`, 1) AS `least` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang`
         INNER JOIN `users` AS `p` ON `p`.`userid` = `g`.`gangPRESIDENT` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `x`.`city` WHERE `g`.`gangCAPACITY` > `x`.`members` + ' . MCC_RESIDENT_GANG_KEEP . ' AND `x`.`gang` <> ?' . ($city > 0 ? " AND `x`.`city` = {$city}" : ''), [$c['was']]);
@@ -182,12 +200,13 @@ function resident_club_join(array $r, array $u, array $c, int $city = 0): bool
     $family = resident_surname((string)$u['username']);
     $house = great_backs($id, array_column($open, 'gangPRESIDENT'));      // 3 for their own great house, 2 for kin, -2 for one they do not speak to
     [$best, $most] = [null, (float)MCC_CLUB_ENOUGH];
+    $far = resident_club_far((int)$r['home'], $open);
     foreach ($open as $g) {
         $charter = resident_charter((string)$g['charter']);
         if ($level < (int)$g['least'] || $level < (int)($charter[4] ?? 0) || ($rival > 0 && (int)$g['gangPRESIDENT'] === $rival)) {
             continue;
         }
-        $worth = random_int(0, 25) + ((int)$g['city'] === (int)$r['home'] ? 14 : 0) - min(35, abs($level - (int)$g['near'])) + (($charter[6] ?? '') === resident_club_manner((string)$r['temper']) ? 8 : 0)
+        $worth = random_int(0, 25) + ((int)$g['city'] === (int)$r['home'] ? 14 : 0) - $far[(int)$g['gang']] - min(35, abs($level - (int)$g['near'])) + (($charter[6] ?? '') === resident_club_manner((string)$r['temper']) ? 8 : 0)
             + 4 * log(max(1, (int)$g['members']), 2) + max(-12, min(15, 3 * (int)$g['form'])) + min(12, ((int)$g['gangRESPECT'] - MCC_GANG_START_RESPECT) / 15) - min(20, 4 * (int)$g['broke'])
             + max(resident_surname((string)$g['boss']) === $family ? 20 : 0, 10 * ($house[(int)$g['gangPRESIDENT']] ?? 0)) + min(0, 10 * ($house[(int)$g['gangPRESIDENT']] ?? 0)) - ($theirs === (int)$g['gang'] ? 25 : 0) + (in_array((int)$g['gang'], $against, true) ? 12 : 0);
         if ($worth > $most) {
@@ -579,7 +598,7 @@ function resident_gang_merge(int $gang): bool
         $boss = (int)$x['gangPRESIDENT'];
         [$name, $other] = [gang_plain($gangs[$gang]['gangNAME']), gang_plain($gangs[$into]['gangNAME'])];
         $db->exec("UPDATE `users` SET `gang` = ?, `daysingang` = 0 WHERE `userid` IN ({$ids})", [$into]);
-        $db->exec("UPDATE `v4_residents` SET `home` = ? WHERE `userid` IN ({$ids})", [(int)$to['city']]);
+        $db->exec("UPDATE `v4_residents` SET `home` = ? WHERE `userid` IN ({$ids}) AND " . MCC_TROUBLE_STAY, [(int)$to['city']]);
         $db->exec('UPDATE `v4_resident_gangs` SET `members` = `members` + ? WHERE `gang` = ?', [$n, $into]);
         $who = ($n === 1 ? 'the last of them' : "all {$n} of them");
         gang_log($into, e($name) . " have come in with us, {$who}.");

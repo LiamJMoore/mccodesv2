@@ -50,6 +50,7 @@ const MCC_PROGRESS = [
     'travel' => 'Trips to another city',
     'forecasts' => 'Days of weather called right',
     'wonders' => 'Rare weather gone out in',
+    'relief' => 'Turns done when a city needed them',
     'club_nights' => 'Nights at your own club',
     'pots' => 'Pots won at the card rooms',
     'tourneys' => 'Card tournaments won',

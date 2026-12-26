@@ -98,6 +98,7 @@ function courier_picture(array $s): string
     };
     $office = fn (): string => firm_scene(['id' => 3, 'kind' => 'press', 'name' => strtoupper((string)preg_replace('/^The /', '', courier_name())), 'size' => 4, 'wa' => 3, 'wb' => 3, 'state' => 'open', 'pull' => 400, 'wash' => 0, 'st' => firm_state_new('press', 4)], 'clear', 'day');
     $svg = match ($s['t']) {
+        'act' => act_paper_picture($pic),
         'don', 'ousted', 'standing', 'head', 'fallen' => hall_building($city, 0, 60, true, 1767265200),
         'war', 'broken' => story_picture(9),
         'warwon', 'racket' => syn_scene('plain', 'away', 4, ''),

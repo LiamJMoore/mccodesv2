@@ -426,6 +426,7 @@ function deluser(): void
                 }
                 door_forget($id);
                 king_forget($id);
+                among_forget($id);
                 cast_forget($id);
                 return true;
             });

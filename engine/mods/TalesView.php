@@ -6,6 +6,7 @@ const MCC_TALE_PAGE = 12;                     // stories on a page of the list
 /** What the list can be narrowed to: [title, kinds]. */
 const MCC_TALE_SHELVES = [
     'hall' => ['City Hall', ['night', 'elected', 'ousted', 'standing', 'law', 'hallrow', 'r_hall']], 'gangs' => ['Gangs', ['coup', 'founded', 'folded', 'feud', 'settled', 'moved', 'r_gang']], 'firms' => ['Business', ['opened', 'broke', 'notice', 'takeover', 'boom', 'sacked', 'r_firm']],
+    'city' => ['The city', MCC_ACT_PAPER_KINDS],
     'people' => ['People', ['climb', 'retired', 'scandal', 'priced', 'any', 'r_city', 'profile']], 'columns' => ['The columns', ['gossip', 'leader']],
 ];
 
@@ -81,13 +82,16 @@ function tale_article(array $s, array $names, array $mine, int $me, array $far =
     }
     return "<article class='st-story st-{$s['kind']}'>" . tale_over($s) . '<h3>' . tale_html((string)$s['head'], $names, false) . "</h3><div class='st-body'>{$body}</div>"
         . ((string)$s['watch'] !== '' ? "<p class='st-watch'><b>What to watch.</b> " . tale_html((string)$s['watch'], $names) . '</p>' : '')
-        . tale_buttons($s, $names, $mine, $me) . ($before !== '' ? "<section class='st-far'><h4>The story so far</h4><ol>{$before}</ol></section>" : '')
+        . ($s['src'] === 'e' ? act_paper_go($s) : '') . tale_buttons($s, $names, $mine, $me) . ($before !== '' ? "<section class='st-far'><h4>The story so far</h4><ol>{$before}</ol></section>" : '')
         . ($editor ? talk_form('stories.php', "<button class='btn ghost'>Take this story out</button>", ['do' => 'drop', 'id' => $s['id']], 'fo') : '') . '</article>';
 }
 
 /** Earlier stories about anybody or anything in this one, the latest first. One query, or none. */
 function tale_before(array $s, int $most = 5): array
 {
+    if ($s['src'] === 'e') {
+        return act_paper_before($s, $most);
+    }
     $where = [];
     foreach (tale_about($s) as $k) {
         $id = (int)substr($k, 1);

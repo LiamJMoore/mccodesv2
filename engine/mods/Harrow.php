@@ -155,7 +155,7 @@ function harrow_street(int $city, int $over): void
     if ($rate < 1 || $over < 20) {
         return;
     }
-    $pays = harrow_street_pays();
+    $pays = intdiv(harrow_street_pays() * nation_street($city), 100);
     harrow_in('street', $city, intdiv($over * $rate * $pays, 10000));
     $c = hall_state()[$city] ?? null;
     if ($c !== null && $c['tax'] > 0) {

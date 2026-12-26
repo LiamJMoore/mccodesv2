@@ -416,7 +416,7 @@ function strings_flows_html(array $flows): string
 {
     $names = MCC_RESIDENT_BOOK;
     $o = '';
-    foreach (['Made' => ['in', ['wages', 'crimes', 'contracts', 'shares', 'arrived']], 'Spent and gone' => ['out', ['gear', 'stock', 'living', 'medicine', 'fines', 'prices']], 'To players, less what was taken' => ['ply', [...MCC_RESIDENT_TO_PLAYERS, 'mugged']], 'Moved from one pocket to another' => ['mid', ['firms', 'savings', 'dues', 'deposit', 'toll']]] as $title => [$class, $kinds]) {
+    foreach (['Made' => ['in', ['wages', 'crimes', 'contracts', 'shares', 'arrived']], 'Spent and gone' => ['out', ['gear', 'stock', 'living', 'medicine', 'fines', 'prices']], 'To players, less what was taken' => ['ply', [...MCC_RESIDENT_TO_PLAYERS, 'mugged']], 'Moved from one pocket to another' => ['mid', ['firms', 'savings', 'dues', 'deposit', 'toll', 'relief']]] as $title => [$class, $kinds]) {
         $has = [];
         foreach ($kinds as $k) {
             ($flows[$k][1] ?? 0) !== 0 && $has[$k] = $flows[$k][1];

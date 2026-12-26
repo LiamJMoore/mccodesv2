@@ -31,13 +31,19 @@ const MCC_LIFE_OLD = [70, 45];             // whoever has a chair, a company or 
 
 /* ---- the record ---- */
 
+/** What somebody has done, and what they did, where it is not the same word. */
+const MCC_LIFE_PAST = ['been to see' => 'went to see', 'taken' => 'took', 'done' => 'did', 'shaken' => 'shook', 'become' => 'became', 'fallen' => 'fell', 'broken' => 'broke', 'begun' => 'began', 'chosen' => 'chose', 'driven' => 'drove', 'eaten' => 'ate', 'forgotten' => 'forgot', 'grown' => 'grew', 'no' => 'had no', 'risen' => 'rose', 'seen' => 'saw',
+    'spoken' => 'spoke', 'stolen' => 'stole', 'sworn' => 'swore', 'thrown' => 'threw', 'worn' => 'wore', 'written' => 'wrote'];
+
 /** A story from the residents' book, as a line of somebody's life: "has settled things with Ada" is what they did, not what they have done. */
 function life_past(string $text): string
 {
     $text = preg_replace('/ \(residents?\)/', '', $text);
     $text = preg_replace('/^and (.+?) have a feud on\b.*$/s', 'fell out with $1 for good', $text);
     $text = strtr((string)$text, ['has their name over' => 'got their name over', 'is known for their' => 'came to be known for their', ', and leaving the trade to others' => ', and left the trade to others', ', and is looking for people' => '', '. It stands at ' => '. It stood at ', 'has been to the end of every line and come back' => 'went to the end of every line and came back', 'says the dividends will do' => 'said the dividends would do', 'is somebody to step aside for now: level' => 'became somebody to step aside for, at level']);
-    $text = preg_replace(['/^has beaten /', '/^has put an? /', '/^has gone /', '/^has been /', '/^has given /', '/^has /', '/^is closing /', '/^is (.+?) now, with /', '/^is no longer /', '/^is (.+?) no longer\b.*$/s', '/^is out in /', '/^is still /', '/^says that /', '/^is wanted /', '/^is in a cell /', '/^was /'], ['beat ', 'put an ', 'went ', 'was ', 'gave ', '', 'closed ', 'became $1, with ', 'stopped being ', 'stopped being $1', 'was out in ', 'was still ', 'said that ', 'was wanted ', 'went to a cell ', 'was '], $text);
+    $text = preg_replace('/^and (.+?) are not speaking, and are\b/', 'stopped speaking to $1, and is', $text);
+    $text = preg_replace_callback('/^has (' . implode('|', array_keys(MCC_LIFE_PAST)) . ') /', fn (array $m): string => MCC_LIFE_PAST[$m[1]] . ' ', (string)$text);
+    $text = preg_replace(['/^has beaten /', '/^has put an? /', '/^has gone /', '/^has been /', '/^has come /', '/^has given /', '/^has /', '/^is closing /', '/^is (.+?) now, with /', '/^is no longer /', '/^is (.+?) no longer\b.*$/s', '/^is out in /', '/^is still /', '/^says that /', '/^is wanted /', '/^is in a cell /', '/^was /'], ['beat ', 'put an ', 'went ', 'was ', 'came ', 'gave ', '', 'closed ', 'became $1, with ', 'stopped being ', 'stopped being $1', 'was out in ', 'was still ', 'said that ', 'was wanted ', 'went to a cell ', 'was '], $text);
     return rtrim((string)$text, '. ');
 }
 
@@ -270,6 +276,7 @@ function life_wed(int $a, int $b): bool
     life_apart($a);
     life_apart($b);
     $db->exec('UPDATE `v4_lives` SET `spouse` = IF(`userid` = ?, ?, ?), `wed` = ?, `met` = ?, `warmth` = 3 WHERE `userid` IN (?, ?)', [$a, $b, $a, $now, $now, $a, $b]);
+    among_moves_in($a, $b);                                              // and has their door (engine/mods/Among.php)
     $db->exec("UPDATE `v4_lives` SET `kin` = 'kin' WHERE `userid` IN (?, ?) AND `kin` = 'wed'", [$a, $b]);      // that was by an earlier marriage: they are simply of the family by now
     resident_pay($a, -min(MCC_RING_PRICE, max(0, intdiv((int)$two[$a]['money'], MCC_LIFE_RING[1]))), 'living');
     [$how, $house] = great_wedding($two[$a], $two[$b]);
@@ -293,6 +300,7 @@ function life_part(int $id, string $why = ''): bool
     }
     life_apart($id);
     life_apart($b);
+    among_moves_out($id, $b);
     [$x, $y] = [resident_plain((string)$two[$id]['username']), resident_plain((string)$two[$b]['username'])];
     $words = ['feud' => ', after one fight too many', 'war' => ', their gangs being at war'][$why] ?? '';
     $sore = $why !== '' || in_array($two[$id]['temper'], ['hot', 'proud'], true) || in_array($two[$b]['temper'], ['hot', 'proud'], true);
@@ -401,7 +409,7 @@ function life_hand_over(int $id, string $only = ''): array
             if ((int)$two[$heir]['gang'] === 0 && (int)$n['all'] < (int)$g['gangCAPACITY'] && (int)$n['npc'] >= 2 && (int)$two[$heir]['level'] >= $least) {
                 crew_seat($g, $heir);
                 $db->exec('UPDATE `v4_resident_gangs` SET `members` = `members` + 1 WHERE `gang` = ?', [$has['gang']]);
-                $city > 0 && $db->exec('UPDATE `v4_residents` SET `home` = ? WHERE `userid` = ?', [$city, $heir]);
+                $city > 0 && $db->exec('UPDATE `v4_residents` SET `home` = ? WHERE `userid` = ? AND ' . MCC_TROUBLE_STAY, [$city, $heir]);
                 $two[$heir]['gang'] = $has['gang'];
                 $n['npc']++;
             }

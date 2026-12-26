@@ -1,0 +1,39 @@
+<?php
+/**
+ * What is said of a war between two cities (engine/mods/NationWar.php). The people who fight or have to leave are not the joke; the letters, the maps and the officials are.
+ * Plain ASCII, under 190 letters with the names in. {a} sent the letter and {b} got it, except where a line says {win} and {lose}. 'war_cause' has no full stop: it goes after "The matter is".
+ */
+return [
+    'war_cause' => ['a boundary stone that has moved in the night', 'a bridge, and which end of it is the front', 'the name of a street that both of them have', 'eleven crates that were signed for twice', 'something a mayor is said to have said at dinner', 'a clock that is wrong on purpose'],
+    'war_begins' => ['{a} has sent {b} a letter with a date in it. The matter is {why}. It asks for {demand}.', 'A letter from {a} was read out in {b}, slowly. The matter is {why}. They want {demand}.', '{a} would like {demand} from {b}, and has stopped saying please. The matter is {why}.'],
+    'war_gave' => ['{b} has thought it over and given {a} what it asked for: {demand}. Everybody is calling it a gesture.', '{b} has given in to {a}. It cost {demand}, and nobody had to find their boots.', 'There will be no war. {b} has sent {demand}, and {a} has sent a receipt.'],
+    'war_opens' => ['{b} has not answered the letter, and {a} has stopped waiting. The two cities are at war.', '{a} and {b} are at war. Volunteers are being asked to bring their own sandwiches.', 'It is war between {a} and {b}. Both say it will be over by the weekend, and neither says which.'],
+    'war_muster' => ['{n} people in {city} have put their names down. Most of them can spell it.', '{n} volunteers have reported in {city}. They have been given an armband and a view of a ditch.', '{city} has {n} people on the front, and one drum between them.'],
+    'war_none' => ['Nobody in {city} has put their name down. The drum has been put away.', '{city} asked for volunteers and got a letter of support.'],
+    'war_front' => ['{lead} has pushed {back} back as far as {place}. There is a new line on the map, in pencil.', '{lead} has {place} now. {back} says it never cared for the place.', '{back} has left {place} in good order, it says, and rather quickly, say the neighbours. {lead} has moved in.'],
+    'war_even' => ['The front is back where it began, and the same people are standing on it.', 'Neither {a} nor {b} has a street more than it started with.', 'The front between {a} and {b} runs down the middle again. The cafe there serves both.'],
+    'war_places' => ['the tram sheds', 'the old brickworks', 'the second bridge', 'the allotments', 'the goods yard', 'the bottom of Station Road', 'the waterworks', 'the football ground'],
+    'war_fight' => ['{win} got the better of {lose} at {place}. It lasted as long as such things do.', 'At {place}, {win} of {city} met {lose}. Only one of them walked home.', '{lose} was carried away from {place}. {win} held the door.'],
+    'war_buys' => ['{city} has bought blankets, lamp oil and {money} worth of other things nobody will admit to ordering.', '{city} has spent {money} on supplies for the front. The invoice says catering.', '{money} has gone from the fund of {city} into boots, bandages and tea.'],
+    'war_bare' => ['Nobody in {city} has found any supplies to buy. The front has been sent a kind word.', '{city} has sent the front an empty lorry and an apology.'],
+    'war_flee' => ['People are leaving {city} with what they can carry. {host} has let the first of them in.', 'The trains out of {city} are full, and the trains in are not. Some of them have got as far as {host}, and been given soup.'],
+    'war_no_host' => ['People who want to leave {city} are finding every gate shut. They have been asked to come back when it is over.', 'Nobody will have the people who want to leave {city}. Several cities have expressed concern, through a window.'],
+    'war_full' => ['{host} has taken in more people from {city} than it has beds. The Hall there has formed a committee about blankets.', 'There are not enough beds in {host} for the people from {city}, and too many people counting them.'],
+    'war_host' => ['The Don of {city} has offered a table, a room and a pot of tea to {a} and {b}. Both are looking into it.', '{city} has offered to have {a} and {b} round to talk. The chairs have been counted, and there are two.'],
+    'war_boots' => ['Somebody in {city} has found four hundred pairs of boots in a cellar. The front has noticed.', 'A bridge that {other} was counting on has turned out to be painted on the map. {city} is making the most of it.', 'The fog came down on the side of {city} this morning, and has been thanked.'],
+    'war_letter' => ['{a} and {b} have both found a form of words on the doormat. They are reading it, and pretending not to.', 'There is talk of talk between {a} and {b}. The flags have been taken in to be washed.'],
+    'war_gates' => ['{city} has opened its gates to the people the war has moved. The clerk who had the key says he always meant to.', 'There are beds in the school in {city} for anybody the war has put on the road.'],
+    'war_won' => ['It is over. {win} has beaten {lose}, and the terms were signed on the bonnet of a car.', '{lose} has asked {win} what it wants. The war is over, and the list is being typed.', '{win} has won its war with {lose}. There was a parade, and nearly everybody in it was needed elsewhere.'],
+    'war_tired' => ['The war between {win} and {lose} has stopped because nobody could remember the way to the front. {win} was ahead at the time, and says so.', '{win} and {lose} are both tired of it. {win} is slightly less tired, and that has been put in writing.'],
+    'war_truce' => ['{a} and {b} have signed something. Neither got what it wanted, and both have hung it on the wall.', 'There is peace between {a} and {b}, on terms so even that nobody can say what the war was for.', '{a} and {b} have shaken hands, and then counted their fingers. The war is over.'],
+    'war_player' => ['There is peace between {a} and {b}, on even terms and with effect from this minute.', 'The war between {a} and {b} is over. Nobody owes anybody anything, and the drums have gone back to the school.'],
+    'war_nobody' => ['{a} and {b} have stopped fighting, because there is nobody in one of the two offices to go on with it.'],
+    'war_flood' => ['{a} and {b} have stopped fighting. There is a city under water, and both of them know somebody in it.'],
+    'war_stop' => ['The war between {a} and {b} is off. Everybody has been sent home, and most of them were on the way.', '{a} and {b} have called it off, in a note of nine words. Two of them were sorry.'],
+    'war_calm' => ['{a} has taken back its letter to {b}. It says it was a draft.', 'The letter from {a} to {b} has been put down to the heat. There will be no war.'],
+    'war_debt' => ['{lose} owes {win} for the war, and has not got it on it.', '{lose} has asked {win} whether the rest of the bill for the war can wait. It can, but not for long.'],
+    'war_sulk' => ['{lose} has shut its border to {win}, and says it is for repairs.', 'There is a pole across the road from {win} to {lose}. It is painted, and it is not up.'],
+    'war_deal' => ['{b} has signed a trade deal rather than fight about it. {a} brought the pen.', '{a} and {b} have a trade deal, on terms that {a} wrote and {b} has read.'],
+    'war_home' => ['Not everybody who left {city} in the war has gone back. Of those who stay away there are {n}, and there is talk of a good baker.', 'The war is over, and not everybody is going back to {city}. Staying where they are: {n}.'],
+    'war_all_home' => ['Everybody who left {city} in the war is home again, and has a word for the state of the garden.', 'The last of the people who left {city} are back. The kettles were where they had left them.'],
+];
