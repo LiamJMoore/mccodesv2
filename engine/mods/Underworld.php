@@ -317,8 +317,9 @@ function uw_roster(int $now): void
     global $db;
     $gone = array_map('intval', array_column($db->all('SELECT `w`.`gang` FROM `v4_uw_gangs` AS `w` LEFT JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `w`.`gang` WHERE `x`.`gang` IS NULL OR `x`.`members` < ?', [intdiv(MCC_UW_LEAST, 2)]), 'gang'));
     foreach ($gone as $g) {
-        $db->exec('DELETE FROM `v4_uw_gangs` WHERE `gang` = ?', [$g]);
+        $db->exec('UPDATE `v4_uw_gangs` SET `next` = ? WHERE `gang` = ?', [$now + MCC_UW_ROSTER, $g]);          // they do not think of anything new meanwhile
         uw_happened('gone', ['gang' => $g]);
+        $db->exec('DELETE FROM `v4_uw_gangs` WHERE `gang` = ?', [$g]);          // last: whoever was not told because something went wrong is told the next time
     }
     $free = MCC_UW_MOST - (int)$db->value('SELECT COUNT(*) FROM `v4_uw_gangs`', [], 0);
     foreach ($free > 0 ? $db->all('SELECT `x`.`gang`, `g`.`gangPRESIDENT` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` LEFT JOIN `v4_uw_gangs` AS `w` ON `w`.`gang` = `x`.`gang`

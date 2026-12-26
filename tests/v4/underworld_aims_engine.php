@@ -218,6 +218,29 @@ $GLOBALS['mcc_uw_dice'] = 1;
 until($a, 'none', 8);
 check(last_plan($a)['how'] === 'won' && covers($a) > $before && in_array(['plan_won', $a, 0], $heard, true), 'they win it, and one or two of the shops come with it', [last_plan($a), covers($a)]);
 check(!isset(uw_gang($a)['st']['aim']['hurt']), 'and it is settled');
+// they went to war over something and lost it. Nobody may declare on the same gang again for a fortnight, and whoever wants to pay it back waits for that
+clean();
+$db->exec("INSERT INTO `v4_wars` (`a`, `b`, `a_name`, `b_name`, `state`, `how`, `started`, `ends`, `ended`) VALUES (?, ?, 'x', 'y', 'b', 'time', ?, ?, ?)", [$a, $b, time() - 9 * 86400, time() - 4 * 86400, time() - 4 * 86400]);
+uw_plan_start($a, 'revenge', ['target' => $b], time());
+at($a, 'war', ['vault' => 'no'], 1);
+for ($i = 0; $i < 4; $i++) {
+    think($a);
+}
+$p = uw_plan($a);
+$p !== null && uw_aim_turn(uw_gang($a), time());
+$p = uw_plan($a);
+check($p !== null && uw_aim_stage($p) === 'war' && $p['tries'] === 1 && $p['due'] > time() + 10 * 86400 && $p['due'] <= time() + 12 * 86400, 'whoever lost the war they began waits until they may begin another, and no longer', $p ?? last_plan($a));
+$db->exec("UPDATE `v4_wars` SET `ended` = `ended` - 11 * 86400, `started` = `started` - 11 * 86400");
+think($a);
+check((int)$db->value('SELECT COUNT(*) FROM `gangwars` WHERE `warDECLARER` = ? AND `warDECLARED` = ?', [$a, $b]) === 1, 'and then does', uw_plan($a));
+// two of their shops, and a war that cannot be had: that is not less than no shops at all
+clean();
+uw_plan_start($a, 'revenge', ['target' => $b], time());
+at($a, 'lean', ['hurt' => 2], 1);
+$db->exec('UPDATE `gangs` SET `gangMONEY` = 60000 WHERE `gangID` = ?', [$b]);
+think($a);
+$j = uw_plan($a)['st']['job'] ?? 0;
+check($j > 0 && $db->value('SELECT `kind` FROM `v4_big_jobs` WHERE `id` = ?', [$j]) === 'vault', 'whoever has had two of their shops thinks of the vault too, the second time', uw_plan($a));
 clean();
 $db->exec("UPDATE `v4_resident_gangs` SET `foe` = ?, `foe_why` = 'gate' WHERE `gang` = ?", [$b, $c]);
 uw_gangs(true);
@@ -386,6 +409,13 @@ $db->exec('UPDATE `v4_firms` SET `npc` = 1');
 clean();
 turf_add(1, $theirs, 500);
 check(uw_plan_start($a, 'city', ['city' => 1], time()) !== null, 'and a city that players have is not wanted');
+$ago = turf_week(time() - 7 * 86400);
+$db->exec('UPDATE `v3_turf` SET `week` = ?, `points` = 40000000 WHERE `gang` = ?', [$ago, $theirs]);
+[$least, $x] = [(int)round(40000000 * turf_week_left() / (7 * 86400)), uw_aim_towns(1)[1]['players']];
+check($x > 0 && abs($x - $least) < 9000, 'what they did last week counts for them as it does for residents, or every Monday it would be nobody\'s', [$x, $least]);
+clean();
+turf_add(1, 987654, 500);
+check(uw_aim_towns(1)[1]['players'] === 0 && ($no = uw_plan_start($a, 'city', ['city' => 1], time())) === null, 'one that a gang had which is no more is not theirs', $no ?? '');
 
 echo "# what is refused\n";
 clean();
@@ -399,6 +429,18 @@ check(count(uw_plans()) === 1 && uw_plans()[$a]['st']['hist'][1][1] === 'It is g
 uw_plan_push($a, -25, '');
 think($a);
 check(last_plan($a)['how'] === 'lost' && $heard === [['plan_lost', $a, 0]], 'they lose heart', $heard);
+
+echo "# a site that was down\n";
+clean();
+uw_plan_start($a, 'name', [], time());
+$p = uw_plan($a);
+$p['st'] = ['seen' => time() - 40 * 86400, 'from' => time() - 39 * 86400] + $p['st'];
+uw_plan_keep($p);
+$db->exec('UPDATE `v4_uw_plans` SET `began` = ?, `due` = ? WHERE `id` = ?', [time() - 41 * 86400, time() - 39 * 86400, $p['id']]);
+uw_aim_turn(uw_gang($a), time());
+$one = uw_plan($a) !== null;
+uw_aim_turn(uw_gang($a), time() + 7200);
+check($one && uw_plan($a) !== null, 'forty days that nobody lived through do not count, at the first look or at the second', last_plan($a));
 
 echo "# what happens to them\n";
 clean();

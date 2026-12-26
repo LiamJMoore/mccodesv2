@@ -220,6 +220,9 @@ for ($i = 0; $i < 2500; $i++) {                                      // a busy m
 }
 $db->exec('INSERT INTO `v4_uw_log` (`at`, `kind`, `line`) VALUES ' . implode(', ', $fill));
 $old = ['log' => $one('SELECT MAX(`id`) FROM `v4_uw_log`'), 'plans' => $one('SELECT MAX(`id`) FROM `v4_uw_plans`'), 'tables' => $one('SELECT MAX(`id`) FROM `v4_uw_tables`'), 'cases' => $one('SELECT MAX(`id`) FROM `v4_uw_cases`')];
+foreach (uw_plans() as $g => $_) {                                   // the first week's are over with the first week: days that nobody lived through do not wear out a plan
+    uw_plan_end($g, 'left', 'enough', time());
+}
 for ($day = 50; $day <= 450; $day += 25) {         // a table that is laid today is cleared in a day or fifty, and forgotten a year after that
     moved_clock_to($now + $day * 86400);
     $db->exec('UPDATE `v4_resident_gangs` SET `kitty` = GREATEST(`kitty`, 30000), `broke` = 0');

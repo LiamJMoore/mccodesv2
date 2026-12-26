@@ -434,11 +434,11 @@ function uw_turn_now(int $gang, int $friend, int $now): ?string
     return null;
 }
 
-/** One gang has a score to settle with another: where ResidentWars.php looks first when they next want a war, which may be soon, unless they have promised somebody to keep quiet. */
+/** One gang has a score to settle with another: where ResidentWars.php looks first when they next want a war, which may be soon, unless they have promised somebody to keep quiet. 'grudge' tells it that it is this and nothing else: a gang of players is not looked at that time. */
 function uw_grudge(int $gang, int $with, int $now): void
 {
     global $db;
-    $db->exec("UPDATE `v4_resident_gangs` SET `foe` = ?, `foe_why` = 'lost', `feud` = IF(EXISTS (SELECT 1 FROM `v4_uw_ties` WHERE `kind` = 'truce' AND `until` > ? AND (`a` = ? OR `b` = ?)), `feud`, LEAST(`feud`, ?)) WHERE `gang` = ?", [$with, $now, $gang, $gang, $now + random_int(12, 48) * 3600, $gang]);
+    $db->exec("UPDATE `v4_resident_gangs` SET `foe` = ?, `foe_why` = 'grudge', `feud` = IF(EXISTS (SELECT 1 FROM `v4_uw_ties` WHERE `kind` = 'truce' AND `until` > ? AND (`a` = ? OR `b` = ?)), `feud`, LEAST(`feud`, ?)) WHERE `gang` = ?", [$with, $now, $gang, $gang, $now + random_int(12, 48) * 3600, $gang]);
 }
 
 /* ---- a gang's turn ---- */

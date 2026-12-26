@@ -64,5 +64,19 @@ uw_heard('gone', function (array $x) use (&$seen): void { $seen[] = $x['gang']; 
 $db->exec('DELETE FROM `v4_resident_gangs` WHERE `gang` = ?', [$c]);
 uw_roster($now);
 check($seen === [$c] && uw_gang($c) === null, 'a gang that has gone is taken off, and the others are told', $seen);
+// the one who tells them is stopped halfway: a lock that is not to be had is enough
+$GLOBALS['mcc_uw_think'] = [];
+uw_plan_start($b, 'name', [], $now);
+$stop = true;
+uw_heard('gone', function (array $x) use (&$stop): void { $stop && throw new RuntimeException('no'); });
+array_unshift($GLOBALS['mcc_uw_heard']['gone'], array_pop($GLOBALS['mcc_uw_heard']['gone']));
+$db->exec('DELETE FROM `v4_resident_gangs` WHERE `gang` = ?', [$b]);
+try {
+    uw_roster($now);
+} catch (RuntimeException) {
+}
+$stop = false;
+uw_roster($now);
+check($db->value('SELECT 1 FROM `v4_uw_plans` WHERE `slot` = ?', [$b]) === null && uw_gang($b) === null, 'and if that goes wrong they are told the next time, and nothing of it stays for ever', uw_plan($b));
 echo $failed ? "\n{$failed} failed\n" : "\nall good\n";
 exit($failed ? 1 : 0);

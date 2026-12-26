@@ -82,8 +82,8 @@ function uw_plan_keep(array $p): bool
             return false;
         }
         $p['st']['hist'] = array_slice($p['st']['hist'], -40);
-        $db->exec('UPDATE `v4_uw_plans` SET `aim` = ?, `city` = ?, `target` = ?, `trade` = ?, `stage` = ?, `tries` = ?, `due` = ?, `why` = ?, `st` = ? WHERE `id` = ?',
-            [$p['aim'], $p['city'], $p['target'], $p['trade'], $p['stage'], min(200, $p['tries']), $p['due'], substr($p['why'], 0, 250), uw_pack($p['st']), $p['id']]);
+        $db->exec('UPDATE `v4_uw_plans` SET `aim` = ?, `city` = ?, `target` = ?, `trade` = ?, `stage` = ?, `tries` = ?, `began` = ?, `due` = ?, `why` = ?, `st` = ? WHERE `id` = ?',
+            [$p['aim'], $p['city'], $p['target'], $p['trade'], $p['stage'], min(200, $p['tries']), $p['began'], $p['due'], substr($p['why'], 0, 250), uw_pack($p['st']), $p['id']]);
         return true;
     });
 }
@@ -158,20 +158,22 @@ function uw_aim_dice(int $odds): bool
 
 /* ---- how things stand ---- */
 
-/** The influence and the envelopes of each city, or of one: city => ['turf' => [gang => n], 'covers' => [gang => n], 'players' => the most a players' gang has there this week]. Last week counts for less as this one goes on. Two queries. */
+/** The influence and the envelopes of each city, or of one: city => ['turf' => [gang => n], 'covers' => [gang => n], 'players' => the most a players' gang has there]. Last week counts for less as this one goes on, and a gang that is no more for nothing. Two queries. */
 function uw_aim_towns(int $city = 0): array
 {
     global $db;
-    $out = [];
+    $out = $theirs = [];
     $none = ['turf' => [], 'covers' => [], 'players' => 0];
     [$week, $last, $left] = [turf_week(), turf_week(time() - 7 * 86400), turf_week_left() / (7 * 86400)];
-    foreach ($db->all('SELECT `t`.`city`, `t`.`gang`, `t`.`week`, `t`.`points`, `x`.`gang` IS NULL AS `players` FROM `v3_turf` AS `t` LEFT JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `t`.`gang` WHERE `t`.`week` IN (?, ?)' . ($city > 0 ? ' AND `t`.`city` = ' . $city : ''), [$week, $last]) as $r) {
+    foreach ($db->all('SELECT `t`.`city`, `t`.`gang`, `t`.`week`, `t`.`points`, `x`.`gang` IS NULL AS `players` FROM `v3_turf` AS `t` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `t`.`gang` LEFT JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `t`.`gang` WHERE `t`.`week` IN (?, ?)' . ($city > 0 ? ' AND `t`.`city` = ' . $city : ''), [$week, $last]) as $r) {
         [$c, $g] = [(int)$r['city'], (int)$r['gang']];
         $out[$c] ??= $none;
+        $n = (int)round((int)$r['points'] * ($r['week'] === $week ? 1 : $left));
         if ((int)$r['players'] === 1) {
-            $r['week'] === $week && $out[$c]['players'] = max($out[$c]['players'], (int)$r['points']);
+            $theirs[$c][$g] = ($theirs[$c][$g] ?? 0) + $n;
+            $out[$c]['players'] = max($out[$c]['players'], $theirs[$c][$g]);
         } else {
-            $out[$c]['turf'][$g] = ($out[$c]['turf'][$g] ?? 0) + (int)round((int)$r['points'] * ($r['week'] === $week ? 1 : $left));
+            $out[$c]['turf'][$g] = ($out[$c]['turf'][$g] ?? 0) + $n;
         }
     }
     foreach ($db->all('SELECT `city`, `gang`, COUNT(*) AS `n` FROM `v4_big_covers`' . ($city > 0 ? " WHERE `city` = {$city}" : '') . ' GROUP BY `city`, `gang`') as $r) {
@@ -1005,7 +1007,7 @@ function uw_step_lean(array &$p, array $g, int $now): array
         }
         $enough = array_key_first(uw_aim_order($town)) === $us;
     } else {
-        $enough = $p['aim'] === 'trade' ? (uw_aim_trade($p['trade'])['by'][$us] ?? 0) >= $p['st']['goal'] : ($p['st']['hurt'] ?? 0) >= 2;
+        $enough = $p['aim'] === 'trade' ? (uw_aim_trade($p['trade'])['by'][$us] ?? 0) >= $p['st']['goal'] : ($p['st']['hurt'] ?? 0) >= ($p['tries'] > 0 && empty($p['st']['vault']) ? 3 : 2);       // two shops, and the second time their vault as well
     }
     if ($enough) {
         if (!uw_aim_ripe($p, $now)) {
@@ -1130,11 +1132,19 @@ function uw_step_war(array &$p, array $g, int $now): array
     if (!empty($p['st']['nowar']) || isset(uw_pals($us)[$them])) {                       // a truce, or a friend: whoever means to go back on one does it at the table
         return ['fail', 'fail_war_no'];
     }
-    if (!uw_aim_tries($p, $now)) {
-        return ['wait', 'fail_war_no'];
-    }
     if (uw_free([$them]) !== null) {
         return ['fail', 'fail_target'];
+    }
+    if ($p['aim'] === 'revenge') {                                                   // over a war that was their own idea: nobody may begin another so soon (war_bars()), and there is nothing to be had by asking
+        $may = (int)$db->value("SELECT MAX(`ended`) FROM `v4_wars` WHERE `a` = ? AND `b` = ? AND `how` <> 'off'", [$us, $them], 0) + MCC_WAR_AGAIN;
+        if ($may >= $now) {
+            $p['due'] = max($p['due'], $may + 2 * 86400);
+            $p['began'] = max($p['began'], $may - intdiv(MCC_UW_AIM_LONG, 2));       // and time enough after that for the war itself
+            return ['wait'];
+        }
+    }
+    if (!uw_aim_tries($p, $now)) {
+        return ['wait', 'fail_war_no'];
     }
     if (uw_free([$us]) !== null || gang_close_gangs($us) || gang_close_gangs($them) || resident_wars() >= resident_wars_most()) {
         return ['wait', 'fail_war_busy'];                                            // not today
