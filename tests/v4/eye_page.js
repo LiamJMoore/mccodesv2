@@ -1,0 +1,52 @@
+/* LMCodes: the world map in a real browser, for tests/v4/eye.py.   node tests/v4/eye_page.js http://127.0.0.1:8080 */
+const { chromium } = require('playwright');
+const base = process.argv[2];
+let bad = 0;
+const say = (ok, what, more) => { bad += ok ? 0 : 1; console.log((ok ? 'ok    ' : 'FAIL  ') + what + (ok || more === undefined ? '' : '\n      ' + JSON.stringify(more).slice(0, 500))); };
+(async () => {
+    const b = await chromium.launch(), errors = [];
+    const open = async (user, pass, size, calm) => {
+        const c = await b.newContext({ viewport: size, serviceWorkers: 'block', reducedMotion: calm ? 'reduce' : 'no-preference' }), p = await c.newPage();
+        p.on('pageerror', (e) => { if (!/ViewTransition|Transition was/.test(String(e))) { errors.push(p.url() + ' ' + e); } });
+        await p.goto(base + '/login.php'); await p.fill('[name=username]', user); await p.fill('[name=password]', pass);
+        await p.press('[name=password]', 'Enter'); await p.waitForURL(/loggedin|index/);
+        return p;
+    };
+    const p = await open('player1', 'playerpass1', { width: 390, height: 844 });
+    await p.goto(base + '/world.php');
+    await p.waitForSelector('#ey.js');
+    say(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'on a phone the page does not slide sideways');
+    say(await p.isVisible('.ey-pin .l-people') && !(await p.isVisible('.ey-pin .l-trade')), 'the first layers are on and the others are not');
+    await p.check('.ey-layers input[value=trade]'); await p.uncheck('.ey-layers input[value=people]');
+    say(await p.isVisible('.ey-pin .l-trade') && !(await p.isVisible('.ey-pin .l-people')) && await p.isVisible('.ey-words .l-trade'), 'a layer goes on and off, on the map and in words');
+    await p.reload(); await p.waitForSelector('#ey.js');
+    say(await p.isVisible('.ey-pin .l-trade') && !(await p.isVisible('.ey-pin .l-people')), 'and is remembered');
+    say(await p.isHidden('.ey-then'), 'now is one map');
+    await p.click('[data-step="-24"]'); await p.waitForSelector('.ey-then .ey-chart');
+    say(await p.isVisible('.ey-then') && await p.isVisible('.ey-now') && /now /.test(await p.textContent('.ey-words')), 'a day back there are two, then and now');
+    await p.focus('#ey-at'); await p.keyboard.press('End');
+    await p.waitForFunction(() => document.querySelector('.ey-then').hidden);
+    say(true, 'and the slider goes back to now by keyboard');
+    await p.click('[data-big]');
+    say(await p.evaluate(() => document.getElementById('ey').classList.contains('big') && !!document.querySelector('.ey-feed .look')), 'the big screen points at something');
+    await p.click('[data-big]');
+    say(await p.evaluate(() => !document.getElementById('ey').classList.contains('big') && !document.documentElement.classList.contains('ey-wide')), 'and lets go of the page again');
+
+    const s = await open('admin', 'adminpass1', { width: 1440, height: 900 }, true);
+    let asks = 0;
+    s.on('request', (r) => { if (/live=now/.test(r.url())) { asks++; } });
+    await s.clock.install();
+    await s.addInitScript(() => { window.__hid = false; Object.defineProperty(document, 'hidden', { get: () => window.__hid }); });
+    await s.goto(base + '/staff_eye.php'); await s.waitForSelector('#ey.js');
+    const run = async (sec) => { await s.clock.runFor(sec * 1000); await s.evaluate(() => fetch('manifest.php').catch(() => 0)); };
+    await run(95);
+    const had = asks;
+    say(had >= 2 && had <= 5, 'an administrator is told what is new every half minute', had);
+    say(await s.evaluate(() => document.querySelectorAll('.ey-dot').length) === 0, 'nothing moves for somebody who asked for that');
+    await s.evaluate(() => { window.__hid = true; });
+    await run(300);
+    say(asks === had, 'and nobody asks for a page nobody looks at', [had, asks]);
+    say(errors.length === 0, 'no errors in the scripts', errors);
+    await b.close();
+    process.exit(bad ? 1 : 0);
+})().catch((e) => { console.log('FAIL  ' + e); process.exit(1); });
