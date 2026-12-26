@@ -357,7 +357,7 @@ if ($part === 'hall') {
     $is($who['dutch']);
     $why = hall_stand($who['dutch'], 'Everybody eats.', 'wage', $now);
     check($why !== null && str_contains($why, 'One of the Twelve') && $one('SELECT `money` FROM `users` WHERE `userid` = ?', [$who['dutch']]) === 100000, 'a second in the same city does not, and pays nothing', $why);
-    check(str_contains($plan('dutch'), 'nobody is in ') && str_contains($plan('dutch'), 'monorail.php'), 'and is told where there is room', $plan('dutch'));
+    check(str_contains($plan('dutch'), 'nobody is up in ') && str_contains($plan('dutch'), 'monorail.php'), 'and is told where there is room', $plan('dutch'));
     check(str_contains($plan('nina'), 'You are standing for Don of') && (cast_offices($now)[$who['nina']]['stands'] ?? 0) === 1 && str_contains(cast_hall_line(['don' => 0, 'stands' => 1]), 'Standing for Don of'), 'who stands is told to win the crowds, and everybody can see it', $plan('nina'));
     // the count: they are no player there
     $mine = fn (): array => hall_race(1, 0, $now)['posters']["u{$who['nina']}"] ?? [];
@@ -368,12 +368,13 @@ if ($part === 'hall') {
     check($c['bloc'] === 0 && array_key_first($c['posters']) === 'u3', 'and a tie is the player\'s', array_keys($c['posters']));
     // a player comes
     $db->run('INSERT INTO `v4_hall_votes` (`week`, `voter`, `city`, `candidate`, `at`) VALUES (?, 4, 1, ?, ?)', [$week, $who['nina'], $now]);
+    $db->exec("INSERT INTO `v3_progress` (`userid`, `stat`, `amount`) VALUES (4, 'votes_cast', 1) ON DUPLICATE KEY UPDATE `amount` = 1");
     $events = $one('SELECT COUNT(*) FROM `events` WHERE `evUSER` = 4');
     $is(3);
     $why = hall_stand(3, 'I was here first, more or less.', 'wage', $now);
     check($why === null && $one('SELECT COUNT(*) FROM `v4_hall_candidates` WHERE `week` = ? AND `city` = 1 AND `userid` = ?', [$week, $who['nina']]) === 0, 'a player stands, and theirs comes down', $why);
     check($one('SELECT `money` FROM `users` WHERE `userid` = ?', [$who['nina']]) === 100000 && $one('SELECT COUNT(*) FROM `v4_hall_votes` WHERE `week` = ? AND `voter` = 4', [$week]) === 0 && $one('SELECT COUNT(*) FROM `events` WHERE `evUSER` = 4') === $events + 1, 'with the deposit, and the vote goes back to whoever cast it, who is told');
-    check(hall_vote(4, 3, $now) === null, 'and can be cast again');
+    check(hall_vote(4, 3, $now) === null && progress_get(4, 'votes_cast') === 1, 'and can be cast again, and counts once', progress_get(4, 'votes_cast'));
     $is($who['nina']);
     $why = hall_stand($who['nina'], 'Schools before statues.', 'school', $now);
     check($why !== null && str_contains($why, 'do not stand against players') && $one('SELECT `money` FROM `users` WHERE `userid` = ?', [$who['nina']]) === 100000, 'where a player stands they do not', $why);
@@ -393,6 +394,11 @@ if ($part === 'hall') {
     $db->exec('UPDATE `users` SET `location` = 2 WHERE `userid` = ?', [$who['nina']]);
     $is($who['nina']);
     check(hall_stand($who['nina'], 'Schools before statues.', 'school', $now) === null, 'in another city they may');
+    // an election called for today where they stand on Monday: their poster is on the other ballot, and there is one poster to a ballot
+    $had = $GLOBALS['set']['engine_hall_snap'] ?? '';
+    $GLOBALS['set']['engine_hall_snap'] = implode(':', [77, $now - 3600, $now - 60, $now + 3600, '2']);
+    check(str_contains($plan('nina'), 'yours is up already') && !str_contains($plan('nina'), 'monorail.php'), 'with a poster up for Monday nobody is sent to put up another', $plan('nina'));
+    $GLOBALS['set']['engine_hall_snap'] = $had;
     cast_send('nina', true);
     check($one('SELECT COUNT(*) FROM `v4_hall_candidates` WHERE `userid` = ? AND `settled` = 0', [$who['nina']]) === 0 && $one('SELECT `money` FROM `users` WHERE `userid` = ?', [$who['nina']]) === 100000, 'one who is sent away is not standing any more, and has the deposit back');
     cast_send('nina', false);
@@ -402,7 +408,13 @@ if ($part === 'hall') {
     hall_state(true);
     check(str_contains($plan('nina'), 'You are Don of') && str_contains($plan('nina'), 'cityhall.php?city=2') && str_contains($plan('nina'), 'you can sign for'), 'a Don is told what is on the desk', $plan('nina'));
     check(hall_build($who['nina'], 2, 'lamps') === null && hall_set_tax($who['nina'], 2, 2) === null && dons_say($who['nina'], 2, '', 'chair') === null, 'and can see to it');
+    $deal = $db->insert('v4_nation_deals', ['slot' => 'test:2', 'kind' => 'trade', 'state' => 'offer', 'a' => 1, 'b' => 2, 'waits' => $who['nina'], 'at' => time()]);
+    unset($GLOBALS['mcc_nation_kept']);
     hall_state(true);
+    check(str_contains($plan('nina'), 'nations.php?city=2') && cast_allowed('nations.php?city=2', ['do' => 'say', 'say' => 'ties_no', 'a' => '2', 'id' => (string)$deal], $who['nina']) === null && cast_allowed('nations.php?city=2', ['do' => 'say', 'say' => 'ties_offer', 'a' => '2', 'b' => '1'], $who['nina']) !== null, 'an offer from another city is theirs to answer', $plan('nina'));
+    $db->exec('DELETE FROM `v4_nation_deals` WHERE `id` = ?', [$deal]);
+    check(cast_allowed('disaster.php', ['do' => 'don', 'percent' => '25'], $who['nina']) === null && cast_allowed('disaster.php', ['do' => 'give', 'amount' => '500'], $who['nina']) !== null, 'and so is the Hall\'s fund after a disaster, but not their own money');
+    check(raise_player_don(2, time()) === false, 'a resident may be raised in a city one of them runs');
     check(!str_contains($plan('nina'), 'cut of street crime') && !str_contains($plan('nina'), 'head of the table'), 'what is done is not asked for again', $plan('nina'));
     $seat = ['city' => 'x', 'party' => '', 'stance' => 'chair', 'share' => 50, 'resident' => false];
     $seats = [1 => ['who' => $who['nina'], 'called' => cast_full('nina')] + $seat, 2 => ['who' => 3, 'called' => $name, 'share' => 1] + $seat];

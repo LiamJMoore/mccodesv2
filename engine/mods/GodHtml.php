@@ -197,7 +197,7 @@ function god_show_world(array $w): string
     $rows = [];
     foreach ($g['seats'] as $city => $s) {
         $m = $w['pulses'][$city] ?? '';
-        $who = $s['don'] > 0 ? ($s['player'] ? "<a href='viewuser.php?u={$s['don']}'>" . e($s['runs']) . '</a>, a player' : god_show_who($s['don'], resident_plain($s['runs']))) : ($s['runs'] !== '' ? e($s['runs']) : 'No Don');
+        $who = $s['don'] > 0 ? ($s['player'] ? "<a href='viewuser.php?u={$s['don']}'>" . e($s['runs']) . '</a>, ' . (cast_named($s['runs']) ? 'played by an AI' : 'a player') : god_show_who($s['don'], resident_plain($s['runs']))) : ($s['runs'] !== '' ? e($s['runs']) : 'No Don');
         $rows[] = '<li' . ($s['colour'] !== '' && $s['party'] !== '' ? " style='--p:" . e($s['colour']) . "'" : '') . '><b>' . e($s['name']) . "</b><span>{$who}</span><small>" . ($s['party'] !== '' ? e($s['party']) . '<br>' : '') . god_show_n((int)($w['homes'][$city] ?? 0), 'resident') . (in_array($m, ['boom', 'slump'], true) ? ", {$m}" : ($m === 'crack' ? ', police everywhere' : '')) . '</small></li>';
     }
     $gangs = array_map(fn (array $x, int $id): array => ["<a href='gangs.php?action=view&amp;ID={$id}'>" . e(resident_plain($x['name'])) . '</a>', god_show_n($x['members'], 'member') . ($x['boss'] > 0 ? ', under ' . (resident_named($x['boss_name']) ? god_show_who($x['boss'], resident_plain($x['boss_name'])) : e($x['boss_name'])) : '')], $w['gangs'], array_keys($w['gangs']));

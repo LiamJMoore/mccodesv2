@@ -63,6 +63,7 @@ function cast_hall_aside(string $week, int $city, string $why, int $only = 0): a
         wallet_give($id, 'money', (int)$r['deposit']);
         event_add($id, "Your poster in " . e(city_name($city)) . " is down: {$why}. Your deposit is back in your pocket.");
         foreach ($db->all('SELECT `voter` FROM `v4_hall_votes` WHERE `week` = ? AND `candidate` = ? ORDER BY `voter` FOR UPDATE', [$week, $id]) as $v) {
+            $db->exec("UPDATE `v3_progress` SET `amount` = `amount` - 1 WHERE `userid` = ? AND `stat` = 'votes_cast' AND `amount` > 0", [$v['voter']]);       // it counts when it is cast again
             event_add((int)$v['voter'], e((string)$r['username']) . ' is not standing in ' . e(city_name($city)) . " any more: {$why}. You have your vote back. <a href='cityhall.php?city={$city}'>City Hall</a>");
         }
         $db->exec('DELETE FROM `v4_hall_votes` WHERE `week` = ? AND `candidate` = ?', [$week, $id]);
@@ -76,7 +77,10 @@ function cast_hall_aside(string $week, int $city, string $why, int $only = 0): a
 function cast_hall_leave(int $userid): void
 {
     global $db;
-    foreach ($db->all('SELECT `week`, `city` FROM `v4_hall_candidates` WHERE `userid` = ? AND `settled` = 0 ORDER BY `city`', [$userid]) as $r) {
+    foreach ($db->all('SELECT `week`, `city` FROM `v4_hall_candidates` WHERE `userid` = ? AND `settled` = 0 ORDER BY `week` DESC, `city`', [$userid]) as $r) {        // one called for today ('S...') first: that lock comes before any city's
+        if (!hall_held((string)$r['week'])) {
+            continue;                                                    // it is being counted, and the count sees to the deposit
+        }
         $db->value('SELECT 1 FROM `cities` WHERE `cityid` = ? FOR UPDATE', [$r['city']]);
         cast_hall_aside((string)$r['week'], (int)$r['city'], 'they have left town', $userid);
     }
@@ -115,19 +119,43 @@ function cast_hall_line(array $o): string
 function cast_hall_free(array $u, int $don, int $now): int
 {
     global $db;
-    $ids = cast_ids();
-    $taken = [];
-    foreach ($db->all('SELECT DISTINCT `c`.`city`, `c`.`week` FROM `v4_hall_candidates` AS `c` INNER JOIN `users` AS `u` ON `u`.`userid` = `c`.`userid` AND `u`.`user_level` <> 0 WHERE `c`.`settled` = 0') as $r) {
+    $taken = $mine = [];
+    foreach ($db->all('SELECT `c`.`city`, `c`.`week`, `c`.`userid` FROM `v4_hall_candidates` AS `c` INNER JOIN `users` AS `u` ON `u`.`userid` = `c`.`userid` AND `u`.`user_level` <> 0 WHERE `c`.`settled` = 0') as $r) {
         $taken["{$r['week']}/{$r['city']}"] = true;
+        if ((int)$r['userid'] === (int)$u['userid']) {
+            $mine[$r['week']] = true;                                    // one poster to an election, wherever it hangs
+        }
     }
     $here = (int)$u['location'];
     $all = hall_state();
     foreach (array_unique([$don, $here, ...array_keys($all)]) as $city) {
-        if (isset($all[$city]) && ($city === $here || $all[$city]['min_level'] <= (int)$u['level']) && hall_posters_open($now, $city) && !isset($taken[hall_ahead($city, $now) . "/{$city}"])) {
+        if (isset($all[$city]) && ($city === $here || $all[$city]['min_level'] <= (int)$u['level']) && hall_posters_open($now, $city) && !isset($taken[hall_ahead($city, $now) . "/{$city}"]) && !isset($mine[hall_ahead($city, $now)])) {
             return $city;
         }
     }
     return 0;
+}
+
+/** What other pages want of one of them who is Don of $city, and nobody else can answer: a disaster at home, another city that asks for help, an offer from one. Two or three queries. */
+function cast_hall_letters(int $userid, int $city): array
+{
+    global $db;
+    $out = [];
+    foreach (acts_on() as $a) {
+        if ($a['city'] === $city && $db->value("SELECT 1 FROM `v4_act_money` WHERE `act` = ? AND `way` = 'hall' AND `who` = ? AND `at` >= ? LIMIT 1", [$a['id'], $userid, (int)strtotime('today')]) === null) {
+            $out[] = "your own city needs relief, and only you can open the Hall's fund for it (disaster.php?a={$a['id']})";
+        }
+    }
+    foreach ($db->all('SELECT `t`.`act`, `a`.`city` FROM `v4_act_towns` AS `t` INNER JOIN `v4_act` AS `a` ON `a`.`id` = `t`.`act` AND `a`.`ended` = 0 WHERE `t`.`city` = ? AND `t`.`player` = 1 AND `a`.`city` <> ? LIMIT 2', [$city, $city]) as $t) {
+        $out[] = writer_out(city_name((int)$t['city'])) . " has asked your city for help (disaster.php?a={$t['act']})";
+    }
+    foreach (nation_deal_all() as $d) {
+        if ($d['state'] === 'offer' && $d['waits'] === $userid) {
+            $out[] = "another city has made yours an offer: sign it or say no (nations.php?city={$city})";
+            break;
+        }
+    }
+    return $out;
 }
 
 /** What City Hall is to one of them today: lines for cast_plan(). 'need': cash to have in the pocket for it, so that nobody is told to put it away. */
@@ -148,6 +176,8 @@ function cast_hall_plan(array $c, array $u, int $worth, ?int $now = null): array
             (string)$t['stance'] === '' ? 'tell the other Dons whom you sit with, and whether you want the head of the table' : '',
             (int)$t['tax_at'] === 0 ? 'settle the cut of street crime. High fills the fund and makes enemies' : '',
         ]);
+        $gate = string_gate_for($id, $o['don']);
+        $do = array_merge(cast_hall_letters($id, $o['don']), $gate !== null && (int)$gate['gate']['player'] !== 2 ? ['people from another city are at the gate, and it is for you to say whether they come in'] : [], $do);
         $lines[] = 'You are Don of ' . writer_out($s['name']) . " until Monday (cityhall.php?city={$o['don']}). Look in once a day. " . ($do ? 'At your desk: ' . implode('; ', $do) . '.' : 'The desk is clear.');
     }
     if ($o['stands'] > 0) {
@@ -172,10 +202,10 @@ function cast_hall_plan(array $c, array $u, int $worth, ?int $now = null): array
     }
     $city = cast_hall_free($u, $o['don'], $now);
     if ($city === 0) {
-        $lines[] = $ask . 'There is nowhere to stand today: the posters are closed, or somebody is up in every city you can get into. Look again on Monday.';
+        $lines[] = $ask . 'There is nowhere for you to stand now: the posters are closed, yours is up already, or somebody is in every city you can get into. Look again on Monday.';
         return ['lines' => $lines, 'need' => 0];
     }
-    $lines[] = $ask . ($city !== (int)$u['location'] ? ($city === $o['don'] ? 'Nobody has a poster up yet in your own city, ' : 'Somebody is standing where you are, and nobody is in ') . writer_out(city_name($city)) . ': go there (monorail.php), then stand at cityhall.php' : 'Stand here, at cityhall.php')
-        . ', with a pledge of your own in one line. Your policy: ' . MCC_HALL_POLICIES[$w['policy']]['name'] . '.' . ((int)$u['money'] < MCC_HALL_DEPOSIT ? ' Have $' . number_format(MCC_HALL_DEPOSIT) . ' in your pocket first (bank.php).' : '');
+    $lines[] = $ask . ($city !== (int)$u['location'] ? ($city === $o['don'] ? 'Nobody has a poster up yet in your own city, ' : 'You cannot stand where you are now, and nobody is up in ') . writer_out(city_name($city)) . ': go there (monorail.php), then stand at cityhall.php' : 'Stand here, at cityhall.php')
+        . ', with a pledge of your own in one line. Your policy: ' . MCC_HALL_POLICIES[$w['policy']]['name'] . '.' . ((int)$u['money'] < MCC_HALL_DEPOSIT ? ' Have $' . number_format(MCC_HALL_DEPOSIT) . ' in your pocket first: take it out of where it is (bank.php, invest.php or cyberbank.php).' : '');
     return ['lines' => $lines, 'need' => MCC_HALL_DEPOSIT];
 }

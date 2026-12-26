@@ -159,6 +159,7 @@ function string_vote_count(array &$s, int $now): int
         string_vote_set('');
         // where a player is Don now: hall_scene() goes by it
         $dons = array_filter(explode(',', (string)$db->value("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'engine_hall_dons'", [], '')));
+        $dons = array_diff($dons, array_column($elected, 1), array_keys($folk));                       // the last one there may have been one of the Twelve
         foreach ($elected as $one) {
             resident_named($one[5]) || $dons[] = (string)$one[1];
         }
