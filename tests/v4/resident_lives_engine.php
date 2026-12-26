@@ -344,7 +344,7 @@ check(life_retire() === $ada && (int)$row($ada)['state'] === 2 && (int)$life($ad
 check($one('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?', [$gang]) === $heir && $one('SELECT `gang` FROM `users` WHERE `userid` = ?', [$heir]) === $gang && $one('SELECT `owner` FROM `v4_firms` WHERE `id` = ?', [$firm]) === $heir && $one("SELECT COUNT(*) FROM `v4_firms` WHERE `id` = ? AND `state` <> 'closed'", [$firm]) === 1 && (int)$row($heir)['home'] === 1, 'the gang and the company are the heir\'s, as they stood, and they live where the gang does');
 $has = resident_means($heir, (int)$user($heir)['level']);
 check(abs($has['saved'] - 720000) < 5000 && $one('SELECT COUNT(*) FROM `v4_resident_means` WHERE `userid` = ?', [$ada]) === 0, 'with what she had put by, once', $has);
-check($has['next'] < time() + 2 * 86400, 'and is in to see to the place the next day', $has['next'] - time());
+check($has['next'] < strtotime(date('Y-m-d') . ' +1 day') + ((int)$row($heir)['starts'] + MCC_RESIDENT_AWAKE) * 3600, 'and is in to see to the place the next day', $has['next'] - time());        // some start late, and their day runs into the one after
 check(str_contains($said($heir), 'was left') && str_contains($said($heir), 'by Ada Alder') && str_contains($said($ada), 'hung up their coat'), 'and both lives say so', [$said($ada), $said($heir)]);
 check($one('SELECT SUM(`money`) FROM `users` WHERE `user_level` > 0') === $rich, 'no player is a cent better off for it');
 great_turn($A);
