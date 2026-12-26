@@ -143,7 +143,7 @@ function pew_candle(int $userid, int $prayer = 0, ?int $now = null): array
         }
         $who = null;
         if ($prayer > 0) {
-            $who = $db->row('SELECT `u`.`username` FROM `v4_prayers` AS `p` LEFT JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid` WHERE `p`.`id` = ? AND `p`.`chapel` = ? AND `p`.`state` = 0 AND `p`.`ends` > ?', [$prayer, $p['chapel'], $now]);
+            $who = $db->row('SELECT `u`.`username` FROM `v4_prayers` AS `p` LEFT JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid` WHERE `p`.`id` = ? AND `p`.`chapel` = ? AND `p`.`state` = 0 AND `p`.`ends` > ?', [$prayer, $p['chapel'], faith_prayers_clock($now)]);
             if ($who === null || $db->exec('UPDATE `v4_prayers` SET `candles` = LEAST(65000, `candles` + 1) WHERE `id` = ? AND `state` = 0', [$prayer]) !== 1) {
                 return $no('Nobody is waiting on that one any more. Your candle is still in your hand.');
             }

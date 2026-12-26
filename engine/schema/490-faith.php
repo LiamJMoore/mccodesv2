@@ -130,7 +130,7 @@ return [
     KEY `kind` (`kind`, `at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1',
 // the three there have always been. Nobody can say who began them
-"INSERT INTO `v4_faiths` (`name`, `creed`, `line`, `colour`, `began`) SELECT `n`, `c`, `l`, `h`, UNIX_TIMESTAMP() FROM (
+"INSERT INTO `v4_faiths` (`id`, `name`, `creed`, `line`, `colour`, `began`) SELECT `o`, `n`, `c`, `l`, `h`, UNIX_TIMESTAMP() FROM (
     SELECT 1 AS `o`, 'The Rent Book' AS `n`, 'owed' AS `c`, 'Old Man Harrow built it, lent it to us, and is owed everything.' AS `l`, '#c9a227' AS `h`
     UNION ALL SELECT 2, 'The Tenants', 'landlord', 'He is only a landlord. One day somebody will look at the roof.', '#5b9c8a'
     UNION ALL SELECT 3, 'The Long Platform', 'waits', 'Somebody better is coming. The train is late, and that is all.', '#8a7fd1') AS `x` WHERE NOT EXISTS (SELECT 1 FROM `v4_faiths`) ORDER BY `o`",

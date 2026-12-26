@@ -339,6 +339,6 @@ function faith_omen(string $omen, int $city, int $staff): array
 
 $GLOBALS['mcc_god_doors']['faith'] = ['name' => 'Faith', 'line' => 'What the residents pray for, and what comes of it. Found a faith, name a prophet, send an omen.', 'page' => 'staff_faith.php', 'icon' => 'lamp', 'now' => function (): string {
     global $db;
-    $n = (int)$db->value('SELECT COUNT(*) FROM `v4_prayers` WHERE `state` = 0 AND `ends` > ?', [time()], 0);
+    $n = (int)$db->value('SELECT COUNT(*) FROM `v4_prayers` WHERE `state` = 0 AND `ends` > ?', [faith_prayers_clock()], 0);
     return match ($n) { 0 => 'Nobody is asking for anything', 1 => 'One prayer waiting', default => number_format($n) . ' prayers waiting' };
 }];

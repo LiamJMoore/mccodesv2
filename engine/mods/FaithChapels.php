@@ -79,11 +79,24 @@ function faith_chapel_get(int $id, bool $open = true): ?array
     return $c === null ? null : faith_ints($c);
 }
 
+/** SQL about `r`: they live where they live, and no flood, act or war has put them there for the time being, or has them at a front. Whoever took them away brings them back. */
+function faith_settled_sql(): string
+{
+    return act_unmoved_sql() . ' AND ' . nation_war_free();
+}
+
+/** Whether a preacher ($p of faith_chapel_soul()) is only away: called up, or taken to another city until something is over. The pulpit is theirs when they come back. */
+function faith_chapel_away(array $c, array $p): bool
+{
+    return $p['faith'] === $c['faith'] && ($p['front'] === 1 || ($p['moved'] === 1 && $p['home'] !== $c['city']));
+}
+
 /** A resident as a chapel needs to know them, or null when it is not one, or not one who is here. */
 function faith_chapel_soul(int $id): ?array
 {
     global $db;
-    $p = $id > 0 ? $db->row('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `r`.`trade`, `r`.`temper`, `r`.`home`, COALESCE(`b`.`faith`, 0) AS `faith`, COALESCE(`b`.`belief`, 0) AS `belief` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid`
+    $p = $id > 0 ? $db->row('SELECT `u`.`userid`, `u`.`username`, `u`.`level`, `r`.`trade`, `r`.`temper`, `r`.`home`, COALESCE(`b`.`faith`, 0) AS `faith`, COALESCE(`b`.`belief`, 0) AS `belief`,
+        EXISTS (SELECT 1 FROM `v4_nation_war_people` AS `wp` WHERE `wp`.`userid` = `r`.`userid` AND `wp`.`kind` = \'v\' AND `wp`.`state` < 5) AS `front`, NOT (' . faith_settled_sql() . ') AS `moved` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid`
         LEFT JOIN `v4_believers` AS `b` ON `b`.`userid` = `r`.`userid` WHERE `r`.`userid` = ? AND `r`.`state` = 1 AND `u`.`user_level` = 0', [$id]) : null;
     return $p === null ? null : ['username' => resident_plain((string)$p['username'])] + faith_ints($p);
 }
@@ -223,10 +236,10 @@ function faith_chapel_pulpit(int $id, int $who, ?int $now = null, bool $say = tr
     }
     return $db->transaction(function () use ($db, $id, $c, $p, $who, $now, $say): bool {
         $db->exec('UPDATE `v4_chapels` SET `preacher` = 0 WHERE `preacher` = ? AND `id` <> ?', [$who, $id]);
-        $db->exec('UPDATE `v4_chapels` SET `preacher` = ?, `pulpit_at` = ?, `goes` = ? WHERE `id` = ?', [$who, $now, faith_plate_idea($c, $p, $now), $id]);
+        $db->exec('UPDATE `v4_chapels` SET `preacher` = ?, `pulpit_at` = ?, `goes` = IF(`keeper` > 0, `goes`, ?) WHERE `id` = ?', [$who, $now, faith_plate_idea($c, $p, $now), $id]);
         $db->exec('INSERT INTO `v4_believers` (`userid`, `faith`, `chapel`, `belief`, `lean`, `since`, `seen`) VALUES (?, ?, ?, 95, 20, ?, ?) ON DUPLICATE KEY UPDATE `since` = IF(`faith` = VALUES(`faith`), `since`, VALUES(`since`)), `faith` = VALUES(`faith`), `chapel` = VALUES(`chapel`), `belief` = 95, `lean` = 20',
             [$who, $c['faith'], $id, $now, $now]);
-        sway_give($who, MCC_CHAPEL_SWAY['rises']);
+        god_clout($who, MCC_CHAPEL_SWAY['rises']);                       // engine/mods/God.php: none while they are on a ballot with a player, or with somebody a player stands behind
         life_note($who, 'faith', faith_line('pulpit', 'life_rises', "{$id}/{$who}", ['chapel' => $c['name']]));
         $say && faith_chapel_note($c, 'rises', 1, 'rises', $now, ['who' => $p['username']], ['who' => $who, 'other' => $c['preacher']]);
         faith_chapels(true);
@@ -243,11 +256,12 @@ function faith_chapel_rises(int $id, int $now, int $not = 0, bool $say = true): 
         return 0;
     }
     $prophet = faiths()[$c['faith']]['prophet'] ?? 0;
-    if ($prophet > 0 && $prophet !== $not && ($p = faith_chapel_soul($prophet)) !== null && $p['home'] === $c['city'] && $p['faith'] === $c['faith'] && faith_chapel_pulpit($id, $prophet, $now, $say)) {
+    if ($prophet > 0 && $prophet !== $not && ($p = faith_chapel_soul($prophet)) !== null && $p['front'] + $p['moved'] === 0 && $p['home'] === $c['city'] && $p['faith'] === $c['faith'] && faith_chapel_pulpit($id, $prophet, $now, $say)) {
         return $prophet;
     }
     [$who, $most] = [0, -1];
-    foreach ($db->all('SELECT `b`.`userid`, `b`.`belief` FROM `v4_believers` AS `b` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `b`.`userid` AND `r`.`state` = 1 AND `r`.`home` = ? WHERE `b`.`chapel` = ? AND `b`.`userid` <> ? ORDER BY `b`.`belief` DESC, `b`.`userid` LIMIT 40', [$c['city'], $id, $not]) as $b) {
+    foreach ($db->all('SELECT `r`.`userid`, `r`.`belief` FROM (SELECT `b`.`userid`, `b`.`belief` FROM `v4_believers` AS `b` INNER JOIN `v4_residents` AS `h` ON `h`.`userid` = `b`.`userid` AND `h`.`state` = 1 AND `h`.`home` = ? WHERE `b`.`chapel` = ? AND `b`.`userid` <> ? ORDER BY `b`.`belief` DESC, `b`.`userid` LIMIT 40) AS `r`
+        WHERE ' . faith_settled_sql() . ' ORDER BY `r`.`belief` DESC, `r`.`userid`', [$c['city'], $id, $not]) as $b) {
         $u = (int)$b['userid'];
         $n = 2 * (int)$b['belief'] + resident_drive($u) + faith_pick("rises/{$id}/{$u}", 20);
         [$who, $most] = $n > $most ? [$u, $n] : [$who, $most];
@@ -552,7 +566,7 @@ function faith_chapel_split(array $c, ?array $p, int $n, int $now): int
                     throw new RuntimeException('Nowhere to walk out to');
                 }
                 $db->exec('UPDATE `v4_chapels` SET `strain` = 15 WHERE `id` = ?', [$c['id']]);
-                sway_give($who, MCC_CHAPEL_SWAY['splits']);
+                god_clout($who, MCC_CHAPEL_SWAY['splits']);
                 life_note($who, 'faith', faith_line('pulpit', 'life_splits', "{$c['id']}/{$who}", ['chapel' => $c['name'], 'new' => $name[0]]));
                 faith_chapel_note($c, 'splits', 3, 'splits', $now, ['who' => resident_plain((string)$lead['username']), 'new' => $name[0], 'n' => count($ids)], ['who' => $who, 'other' => $c['preacher']]);
                 return $new;
@@ -597,9 +611,13 @@ function faith_chapel_home(array $c, int $now): int
         $last = $has[$from] === 1;                                        // nobody else has a chapel of it: then that was the faith
         $whose = $last ? '`faith` = ?' : '`chapel` = ?';
         $pew = array_values(array_filter($all, fn (array $x): bool => $x['city'] === $best['city'] && $x['faith'] === $to['id']))[0]['id'] ?? 0;
+        $best['plate'] > 0 && faith_plate_poor($best, $best['plate'], $now, true);       // while the flock it came from is still in the pews
         $db->exec("UPDATE `v4_believers` SET `faith` = ?, `chapel` = IF(`chapel` = ?, ?, 0), `lean` = 10, `since` = ? WHERE {$whose}", [$to['id'], $best['id'], $pew, $now, $last ? $from : $best['id']]);
         faith_chapel_close($best['id'], 'home', $now, $to['name']);
-        $last && $db->exec('UPDATE `v4_faiths` SET `ended` = ?, `prophet` = 0, `souls` = 0 WHERE `id` = ?', [$now, $from]);
+        if ($last) {
+            $db->exec('UPDATE `v4_faiths` SET `ended` = ?, `prophet` = 0, `souls` = 0 WHERE `id` = ?', [$now, $from]);
+            $db->exec('UPDATE `v4_faith_players` SET `faith` = ? WHERE `faith` = ?', [$to['id'], $from]);       // and whoever sat with them is known there as well as they were
+        }
     });
     faiths(true);
     faith_chapels(true);
@@ -682,7 +700,7 @@ function faith_feud_end(array $a, array $b, int $now): void
         $db->exec("UPDATE `v4_chapels` SET `foe` = 0, `foe_at` = ?, `foe_why` = '', `score` = 0 WHERE `id` IN (?, ?)", [$now, $won['id'], $lost['id']]);
         $n = $db->exec('UPDATE `v4_believers` SET `faith` = ?, `chapel` = ?, `belief` = GREATEST(`belief`, 40), `lean` = 15, `since` = ?, `seen` = ? WHERE `chapel` = ? AND `belief` < 50 AND `userid` NOT IN (?, ?) ORDER BY `belief`, `userid` LIMIT ' . min(25, intdiv($lost['souls'], 8)),
             [$won['faith'], $won['id'], $now, $now, $lost['id'], $lost['preacher'], faiths()[$lost['faith']]['prophet'] ?? 0]);
-        $won['preacher'] > 0 && sway_give($won['preacher'], MCC_CHAPEL_SWAY['won']);
+        $won['preacher'] > 0 && god_clout($won['preacher'], MCC_CHAPEL_SWAY['won']);
         $lost['preacher'] > 0 && !string_backed([$lost['preacher']], true) && sway_give($lost['preacher'], -MCC_CHAPEL_SWAY['lost']);
         faith_chapel_stir($won['id'], 8, -15);
         faith_chapel_stir($lost['id'], -8, 8);
@@ -781,13 +799,13 @@ function faith_hall_stand(array $c, array $p, int $n, int $now): bool
 
 /**
  * What a believer makes of names on a ballot, for hall_poll_city(): [candidate => SQL over `fb`, the voter's row in v4_believers]. Somebody from their own chapel, of their own faith, or from a chapel theirs is
- * not speaking to. $players: there is a player among them, and then none of it counts and nothing is asked. One query.
+ * not speaking to. $players: there is a player among them, and then none of it counts and nothing is asked. Two queries.
  */
 function faith_sides(array $ids, bool $players): array
 {
     global $db;
     $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
-    if ($players || !$ids) {
+    if ($players || !$ids || string_backed($ids)) {                       // nor with somebody a player stands behind
         return [];
     }
     $out = [];
@@ -821,7 +839,7 @@ function faith_chapel_morning(array $c, ?array $p, int $n, int $now): array
     $goes = $c['keeper'] === 0 ? faith_plate_idea($c, $p, $now) : (in_array($c['goes'], ['purse', 'hall'], true) ? 'poor' : $c['goes']);      // for tomorrow. Nobody helps themselves with somebody else holding the keys
     $db->exec('UPDATE `v4_chapels` SET `theme` = ?, `goes` = ? WHERE `id` = ?', [$theme, $goes, $c['id']]);
     faith_chapel_note($c, 'sermon', 1, "sermon_{$theme}", $now, ['who' => $p['username']], ['who' => $p['userid']]);
-    $n >= MCC_CHAPEL_HALL && sway_give($p['userid'], MCC_CHAPEL_SWAY['full'] * ($n >= 200 ? 2 : 1));
+    $n >= MCC_CHAPEL_HALL && god_clout($p['userid'], MCC_CHAPEL_SWAY['full'] * ($n >= 200 ? 2 : 1));
     return [...$did, "sermon:{$theme}"];
 }
 
@@ -878,7 +896,7 @@ function faith_chapel_turn(int $id, int $now): string
     faith_chapels(true);
     $f = faiths()[$c['faith']] ?? faiths(true)[$c['faith']] ?? null;
     $n = (int)$db->value('SELECT COUNT(*) FROM `v4_believers` WHERE `chapel` = ?', [$id], 0);
-    if ($f === null || ($n < MCC_CHAPEL_FEW && $c['began'] < $now - 3 * 86400)) {
+    if ($f === null || ($n < MCC_CHAPEL_FEW && $c['began'] < $now - 3 * 86400 && !act_trouble($c['city']))) {
         faith_chapel_close($id, $f === null ? 'over' : 'empty', $now);
         return 'shuts';
     }
@@ -886,7 +904,9 @@ function faith_chapel_turn(int $id, int $now): string
     $c['keeper'] = $c['keeper'] > 0 ? faith_keeper($c, $now) : 0;         // engine/mods/FaithPew.php: keys that nobody has used for a while are handed in
     $did = [];
     $p = faith_chapel_soul($c['preacher']);
-    if ($p === null || $p['home'] !== $c['city'] || $p['faith'] !== $c['faith']) {
+    if ($p !== null && faith_chapel_away($c, $p)) {
+        $p = null;                                                        // no sermon, the plate does not go round, and nobody else is put in the pulpit
+    } elseif ($p === null || $p['home'] !== $c['city'] || $p['faith'] !== $c['faith']) {
         $was = $c['preacher'];
         $p = faith_chapel_soul(faith_chapel_rises($id, $now, $was));
         $p === null && $was > 0 && $db->exec('UPDATE `v4_chapels` SET `preacher` = 0 WHERE `id` = ?', [$id]);

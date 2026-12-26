@@ -473,16 +473,69 @@ check($late > 0 && faith_chapel_home(faith_chapel_get($pews[1]), $now) === 0 && 
 $has($late, ['began' => $now - 30 * 86400, 'keeper' => 2]);
 faith_chapels(true);
 check(faith_chapel_home(faith_chapel_get($pews[1]), $now) === 0, 'nor while a player has the keys');
-$has($late, ['keeper' => 0]);
+$has($late, ['keeper' => 0, 'plate' => 600, 'taken' => 600, 'given' => 0]);
+$poor = array_slice($ids, 301, 19);
+foreach ($ids as $id) {
+    $put($id, in_array($id, $poor, true) ? 100 : 5000);
+}
 faith_chapels(true);
+$was = array_sum(array_map($of, $poor));
 check(faith_chapel_home(faith_chapel_get($pews[1]), $now) === $late && $one('SELECT COUNT(*) FROM `v4_believers` WHERE `faith` = 3 AND `chapel` = ?', [$pews[3]]) === 120 && $one('SELECT COUNT(*) FROM `v4_believers` WHERE `faith` = ?', [$sect]) === 0
     && $one('SELECT `ended` FROM `v4_faiths` WHERE `id` = ?', [$sect]) === $now && !isset(faiths()[$sect]) && $books() === [], 'an old one goes home, every one of them, and there is a room to let', $db->all('SELECT `faith`, `chapel`, COUNT(*) AS `n` FROM `v4_believers` GROUP BY `faith`, `chapel`'));
-check($db->row('SELECT `chapel`, `standing` FROM `v4_faith_players` WHERE `userid` = 2') == ['chapel' => 0, 'standing' => 9] && faith_chapel_home(faith_chapel_get($pews[1]), $now) === 0, 'a player keeps their standing, and nobody else is sent home while there is room');
+check($db->row('SELECT `faith`, `chapel`, `standing` FROM `v4_faith_players` WHERE `userid` = 2') == ['faith' => 3, 'chapel' => 0, 'standing' => 9] && faith_chapel_home(faith_chapel_get($pews[1]), $now) === 0, 'a player keeps their standing, with those they went home to, and nobody else is sent home while there is room');
+check(array_sum(array_map($of, $poor)) === $was + 600 && $chapel($late)['plate'] === 0, 'and what was on the plate went to their own poor', array_sum(array_map($of, $poor)) - $was);
 $has($pews[2], ['goes' => 'purse']);
 $db->exec('UPDATE `v4_faith_players` SET `faith` = 2, `chapel` = ?, `standing` = ?, `lit` = ? WHERE `userid` = 2', [$pews[2], MCC_PEW_KEEPER, living_day($now)]);
 $why = pew_keep(2, $now);
+$who = $chapel($pews[2])['preacher'];
 check($why === null && $chapel($pews[2])['keeper'] === 2 && $chapel($pews[2])['goes'] === 'poor', 'whoever takes the keys does not take over where the preacher was sending the plate', [$why, $chapel($pews[2])]);
+$has($pews[2], ['goes' => 'feast']);
+$new = current(array_filter(array_slice($ids, 201, 60), fn (int $id): bool => faith_plate_idea($chapel($pews[2]), faith_chapel_soul($id), $now) !== 'feast'));
+check($new > 0 && faith_chapel_pulpit($pews[2], $new, $now) && $chapel($pews[2])['goes'] === 'feast', 'and a new preacher leaves the plate where the keeper has it', $chapel($pews[2]));
 $db->exec('DELETE FROM `v4_faith_players`');
+$has($pews[2], ['keeper' => 0]);
+
+echo "\n# a preacher who is only away\n";
+$who = $chapel($pews[1])['preacher'];
+$turn = function (int $at) use ($pews, $has): string { $has($pews[1], ['next' => 0, 'feast' => $at + 9 * 86400, 'strain' => 0]); return faith_chapel_turn($pews[1], $at); };
+$db->exec("INSERT INTO `v4_nation_war_people` (`war`, `userid`, `kind`, `side`, `from_city`, `state`, `at`) VALUES (99999, ?, 'v', 'a', 1, 0, ?)", [$who, $now]);
+$did = $turn($now + 86400);
+check($chapel($pews[1])['preacher'] === $who && !str_contains($did, 'sermon') && !str_contains($did, 'rises'), 'one who is called up keeps the pulpit, and there is no sermon', $did);
+$db->exec('DELETE FROM `v4_nation_war_people` WHERE `war` = 99999');
+$db->exec('INSERT INTO `v4_act_folk` (`act`, `userid`, `state`, `from_city`, `to_city`) VALUES (99999, ?, 2, 1, 2)', [$who]);
+$move([$who], 2);
+$did = $turn($now + 2 * 86400);
+check($chapel($pews[1])['preacher'] === $who && !str_contains($did, 'sermon'), 'nor from one who has been taken to another city for the time being', $did);
+$db->exec('DELETE FROM `v4_act_folk` WHERE `act` = 99999');
+$move([$who], 1);
+check(str_contains($did = $turn($now + 3 * 86400), 'sermon') && $chapel($pews[1])['preacher'] === $who, 'who has a good deal to say on coming back', $did);
+$move([$who], 2);
+check(str_contains($did = $turn($now + 4 * 86400), 'rises') && $chapel($pews[1])['preacher'] !== $who, 'and one who has moved has moved', $did);
+$move([$who], 1);
+
+echo "\n# clout, and a ballot\n";
+[$who, $foe, $lead] = [$ids[150], $ids[390], $ids[151]];
+$db->exec('DELETE FROM `v4_resident_sway`');
+$ballot = fn (int $id): int => $db->exec("INSERT INTO `v4_hall_candidates` (`week`, `userid`, `city`, `pledge`, `policy`, `deposit`, `at`, `party`) VALUES (?, ?, 1, 'A pledge.', 'steady', 0, ?, '')", [hall_next_week($now), $id, $now]);
+$ballot($who);
+$ballot($foe);
+faith_chapel_pulpit($pews[1], $who, $now);
+check(sway_of($who) === MCC_CHAPEL_SWAY['rises'], 'a pulpit is worth something against residents');
+$db->exec('INSERT INTO `v4_king_patrons` (`userid`, `climber`, `since`) VALUES (2, ?, ?)', [$foe, $now]);
+faith_chapel_pulpit($pews[1], $lead, $now);
+faith_chapel_pulpit($pews[1], $who, $now);
+$has($pews[1], ['day' => 0, 'foe' => 0, 'goes' => 'poor']);
+faith_chapel_morning($chapel($pews[1]), faith_chapel_soul($who), 100, $now);
+check(sway_of($who) === MCC_CHAPEL_SWAY['rises'], 'and nothing, with a full room, against somebody a player stands behind', sway_of($who));
+faith_feud_start($pews[1], $pews[2], 'hymns', $now - 30 * 86400);
+$has($pews[1], ['score' => 9]);
+faith_chapels(true);
+$over = faith_feud_turn($chapel($pews[1]), $now);
+check($over === 'ends' && sway_of($who) === MCC_CHAPEL_SWAY['rises'], 'nor for having won a feud', [$over, sway_of($who)]);
+check(faith_sides([$who, $foe], false) === [], 'and what people believe does not count on that ballot either');
+$db->exec('DELETE FROM `v4_king_patrons`');
+check(count(faith_sides([$who, $foe], false)) > 0, 'as it does on any other');
+$db->exec('DELETE FROM `v4_hall_candidates`');
 
 echo "\n# City Hall\n";
 $wipe();
@@ -579,7 +632,7 @@ $hold(array_slice($rest, 100, 50), 1);                   // the same faith, and 
 faith_feud_start($H, $J, 'hymns', $wed);
 $q = $db->num_queries;
 $s = faith_sides([$who, $rest[0], $rest[160]], false);
-check($db->num_queries - $q === 1 && array_keys($s) == array_intersect(array_keys($s), [$who, $rest[0]]) && count($s) === 2, 'one question, and nothing for a candidate who holds with nothing', $s);
+check($db->num_queries - $q === 2 && array_keys($s) == array_intersect(array_keys($s), [$who, $rest[0]]) && count($s) === 2, 'two questions, one of them whether a player stands behind any of them, and nothing for a candidate who holds with nothing', $s);
 check(faith_sides([$who, 2], true) === [] && faith_sides([], false) === [], 'with a player on the ballot there is none of it');
 $sums = fn (int $id): array => array_map('intval', $db->row("SELECT SUM({$s[$id]}) AS `n`, MAX({$s[$id]}) AS `most`, MIN({$s[$id]}) AS `least` FROM `v4_residents` AS `r` LEFT JOIN `v4_believers` AS `fb` ON `fb`.`userid` = `r`.`userid` WHERE `r`.`state` = 1"));
 check(($x = $sums($who)) === ['n' => 100 * 6 + 50 * 3 - 100 * 4, 'most' => 6, 'least' => -4], 'their own chapel is worth six to them, their faith three, and the one across the road minus four', $x);

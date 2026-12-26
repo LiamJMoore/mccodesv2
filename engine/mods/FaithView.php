@@ -453,13 +453,14 @@ function faith_chapel_html(array $c, array $ir, array $me, string $token, ?int $
     $now ??= time();
     [$id, $faiths, $words, $day] = [$c['id'], faiths(), faith_words('pews'), living_day($now)];
     [$f, $foe] = [$faiths[$c['faith']], faith_chapels()[$c['foe']] ?? null];
-    $here = $db->all('SELECT `f`.`userid`, `f`.`standing`, `f`.`lit`, `u`.`username`, ' . real_shown_sql('u', (int)$ir['userid']) . ' AS `shown` FROM `v4_faith_players` AS `f` INNER JOIN `users` AS `u` ON `u`.`userid` = `f`.`userid` WHERE `f`.`chapel` = ? ORDER BY `f`.`standing` DESC, `f`.`userid` LIMIT 60', [$id]);
+    $here = $db->all('SELECT `f`.`userid`, `f`.`standing`, `f`.`lit`, `u`.`username`, ' . '(' . real_shown_sql('u', (int)$ir['userid']) . ') AND NOT ' . seek_unseen_sql('u', $now) . ' AND NOT ' . seek_away_sql('u', $now) . ' AS `shown` FROM `v4_faith_players` AS `f` INNER JOIN `users` AS `u` ON `u`.`userid` = `f`.`userid` WHERE `f`.`chapel` = ? ORDER BY `f`.`standing` DESC, `f`.`userid` LIMIT 60', [$id]);
     $lit = array_column($here, 'lit', 'userid');
+    $rack = count(array_filter($here, fn (array $p): bool => ((int)$p['shown'] === 1 || (int)$p['userid'] === (int)$ir['userid']) && (int)$p['lit'] >= $day));      // no more candles than people below
     $keeper = faith_keeper($c, $now, isset($lit[$c['keeper']]) ? (int)$lit[$c['keeper']] : null);
-    $waiting = $db->all('SELECT `p`.*, `u`.`username` FROM `v4_prayers` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid` WHERE `p`.`chapel` = ? AND `p`.`state` = 0 AND `p`.`ends` > ? ORDER BY `p`.`candles` DESC, `p`.`ends`, `p`.`id` LIMIT ' . MCC_FAITH_OVERHEARD, [$id, $now]);
+    $waiting = $db->all('SELECT `p`.*, `u`.`username` FROM `v4_prayers` AS `p` INNER JOIN `users` AS `u` ON `u`.`userid` = `p`.`userid` WHERE `p`.`chapel` = ? AND `p`.`state` = 0 AND `p`.`ends` > ? ORDER BY `p`.`candles` DESC, `p`.`ends`, `p`.`id` LIMIT ' . MCC_FAITH_OVERHEARD, [$id, faith_prayers_clock($now)]);
     $names = faith_names([$c['preacher']]);
     $mine = $me['chapel'] === $id;
-    $overheard = implode('', array_map(fn (array $p): string => faith_prayer_html($p, $mine && !$me['today'], $id, $token, $now), $waiting));
+    $overheard = implode('', array_map(fn (array $p): string => faith_prayer_html($p, $mine && !$me['today'], $id, $token, faith_prayers_clock($now)), $waiting));
     $players = '';
     foreach ($here as $p) {
         $who = (int)$p['userid'];
@@ -473,7 +474,7 @@ function faith_chapel_html(array $c, array $ir, array $me, string $token, ?int $
     [, $heat] = faith_upto('fervour', $c['fervour']);
     $feast = $c['feast'] > $now ? '<div><dt>Next</dt><dd>' . e(ucfirst(faith_feast_name($c))) . '<small>' . date('l j F', $c['feast']) . '</small></dd></div>' : '';
     $why = $foe === null ? '' : faith_foe_why($c);
-    return "<p class='fw-back'><a href='faith.php'>All the faiths</a></p><header class='fw-inside'>" . faith_inside_svg($c, $f, count(array_filter($lit, fn (mixed $d): bool => (int)$d >= $day)), $mine) . '<div>' . faith_sign($f, 48) . '<div><h3>' . e($c['name']) . "</h3><p><a href='faith.php?f={$f['id']}'>" . e($f['name']) . '</a>, ' . text_show(city_name($c['city'])) . '. ' . number_format($c['souls']) . ' in the pews.</p></div></div></header>'
+    return "<p class='fw-back'><a href='faith.php'>All the faiths</a></p><header class='fw-inside'>" . faith_inside_svg($c, $f, $rack, $mine) . '<div>' . faith_sign($f, 48) . '<div><h3>' . e($c['name']) . "</h3><p><a href='faith.php?f={$f['id']}'>" . e($f['name']) . '</a>, ' . text_show(city_name($c['city'])) . '. ' . number_format($c['souls']) . ' in the pews.</p></div></div></header>'
         . faith_seat_html($c, $ir, $me, $keeper, $token)
         . "<div class='fw-two'><div><section class='fw-overheard'><h4>Overheard in the pews</h4>" . ($overheard !== '' ? "<ul>{$overheard}</ul>" . ($mine ? '' : "<p class='quiet'>Whoever has a seat here can light a candle for one of them.</p>") : "<p class='quiet'>" . e(faith_line('pews', 'quiet', "quiet/{$id}/{$day}")) . '</p>') . '</section>'
         . faith_record_html('`chapel` = ?', [$id], 'What is remembered', 'It has a short memory so far.', false) . "</div><div class='fw-side'>"
