@@ -430,7 +430,7 @@ function uw_plan_start(int $gang, string $aim, array $at, int $now, string $why 
         uw_aim_enter($p, 0, $now);
         $p['why'] = $why !== '' ? $why : uw_line('aims', $reason, (string)$p['id'], uw_aim_names($p));
         $p['st']['hist'][] = [$now, $p['why']];
-        uw_note('plan', uw_name($gang) . ' want something. ' . ucfirst(uw_aim_want($p)), ['gang' => $gang, 'other' => $p['target'], 'city' => $p['city']]);
+        uw_note('plan', ucfirst(uw_aim_want($p)), ['gang' => $gang, 'other' => $p['target'], 'city' => $p['city']]);
         return uw_plan_keep($p);
     });
     return $did ? null : 'They want something already.';

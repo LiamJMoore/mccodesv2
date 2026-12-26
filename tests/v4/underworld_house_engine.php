@@ -57,6 +57,13 @@ for ($i = 0; $i < 40; $i++) {
     $worst = max($worst, uw_house_day($g)[0]);
 }
 check($worst <= -5, 'rent that is late and a boss everybody has seen too long wear it away', $worst);
+$g = uw_gang($c);
+[$few, $many] = [[], []];
+for ($i = 0; $i < 40; $i++) {
+    $few[] = uw_house_day(['members' => MCC_UW_HOUSE_CROWD - 1] + $g)[0];
+    $many[] = uw_house_day(['members' => MCC_UW_HOUSE_CROWD + 60, 'kitty' => 0] + $g)[0];
+}
+check(max($many) < min($few), 'so does a house with more people in it than anybody can know', [$few, $many]);
 
 echo "# who comes after\n";
 $db->exec('UPDATE `users` SET `level` = 30 WHERE `user_level` = 0');
