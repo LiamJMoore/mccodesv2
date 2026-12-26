@@ -1,0 +1,50 @@
+<?php
+/**
+ * LMCodes: residents one feature has hold of are left alone by the others: whoever is kept for a player, moved by an act, moved or called up by a war. For tests/v4/together.py.
+ */
+declare(strict_types=1);
+require __DIR__ . '/god_boot.php';
+$city = $one('SELECT `home` FROM `v4_residents` WHERE `state` = 1 GROUP BY `home` ORDER BY COUNT(*) DESC LIMIT 1');
+$free = array_map('intval', array_column($db->all('SELECT `r`.`userid` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `r`.`home` = ? AND ' . MCC_FLOOD_FREE . '
+    AND `u`.`gang` = 0 AND NOT EXISTS (SELECT 1 FROM `v4_firms` AS `f` WHERE `f`.`owner` = `r`.`userid`) ORDER BY `r`.`userid` LIMIT 4', [$city]), 'userid'));
+$db->exec('DELETE FROM `v4_firm_staff` WHERE `userid` IN (' . implode(', ', $free) . ')');
+$db->exec('DELETE FROM `v4_resident_hands` WHERE `userid` IN (' . implode(', ', $free) . ')');
+$db->exec("UPDATE `users` SET `hospital` = 0, `jail` = 0, `location` = {$city} WHERE `userid` IN (" . implode(', ', $free) . ')');
+check(count($free) === 4, 'four of them nobody has a claim on', $free);
+[$kept, $moved, $fled, $any] = $free;
+check(god_counted_on([$kept]) === null && count(act_town_may($free, true)) === 4, 'and everything may have them', [god_counted_on([$kept]), act_town_may($free, true)]);
+
+$now = time();
+$db->insert('v4_among_kept', ['resident' => $kept, 'userid' => 1, 'why' => 'first', 'until' => $now + 86400]);
+$db->insert('v4_act_folk', ['act' => 9001, 'userid' => $moved, 'state' => 2, 'from_city' => $city, 'to_city' => $city, 'next' => $now + 86400]);
+$db->insert('v4_nation_war_people', ['war' => 9001, 'userid' => $fled, 'kind' => 'r', 'side' => 'a', 'from_city' => $city, 'to_city' => $city, 'state' => 1, 'at' => $now, 'next' => $now + 86400]);
+
+check(god_counted_on([$kept]) !== null && god_counted_on([$any]) === null, 'The Hand does no harm to somebody a player is in the middle of something with');
+check(string_free([$kept, $any]) === [$any => 0] || array_keys(string_free([$kept, $any])) === [$any], 'and talks them into no gang in another city', string_free([$kept, $any]));
+check(act_town_may($free, true) === [$moved, $any], 'an act moves neither them nor whom a war has moved, and may still send home whom it moved itself', act_town_may($free, true));
+$can = array_map('intval', array_column($db->all('SELECT `r`.`userid` FROM `v4_residents` AS `r` WHERE `r`.`userid` IN (' . implode(', ', $free) . ') AND ' . MCC_ACT_FREE_SQL . ' AND ' . nation_war_free() . ' ORDER BY `r`.`userid`'), 'userid'));
+check($can === [$kept, $any], 'a war moves nobody an act or another war has moved', $can);
+
+// who takes people in
+$cities = array_keys(hall_state());
+$w = ['id' => 9001, 'a' => $cities[0], 'b' => $cities[1], 'st' => ['gates' => array_fill_keys($cities, 1)]];
+$hosts = nation_war_hosts($w, $cities[0]);
+$host = (int)array_key_first($hosts);
+$GLOBALS['set']['engine_acts'] = json_encode([$host => ['id' => 1, 'kind' => 'fire', 'stage' => 'burning', 'ends' => $now + 9]]);
+check($host > 0 && !isset(nation_war_hosts($w, $cities[0])[$host]), 'a city that is on fire takes nobody in');
+$GLOBALS['set']['engine_acts'] = json_encode([$host => ['id' => 1, 'kind' => 'gold', 'stage' => 'rush', 'ends' => $now + 9]]);
+check(isset(nation_war_hosts($w, $cities[0])[$host]), 'one with gold in it does');
+$GLOBALS['set']['engine_acts'] = '';
+
+// every door in the hub answers, and in few questions
+$doors = $GLOBALS['mcc_god_doors'];
+check(array_diff(['eye', 'acts', 'nations'], array_keys($doors)) === [], 'every feature has its door in the room', array_keys($doors));
+foreach ($doors as $key => $d) {
+    $was = $db->num_queries;
+    $said = isset($d['now']) ? ($d['now'])() : '';
+    check(is_string($said) && is_file($d['page']) && $db->num_queries - $was <= 3, "the door of {$key} opens and says something short", [$said, $d['page'], $db->num_queries - $was]);
+}
+check(isset(MCC_EYE_WHY['act']), 'the Eye knows what an act does to its numbers');
+check(trim((string)file_get_contents($errors)) === '', 'nothing went wrong behind it', substr((string)file_get_contents($errors), 0, 500));
+echo $failed ? "\n{$failed} failed\n" : "\nall good\n";
+exit($failed ? 1 : 0);

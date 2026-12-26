@@ -134,6 +134,9 @@ function acts_known(): array
     return is_array($on) ? $on : [];
 }
 
+/** `r` is not somewhere else because of an act, waiting to go back (ActsTown.php) or digging for gold (ActsGood.php), as SQL. Whoever is moved a second time by something else never gets home. */
+const MCC_ACT_FREE_SQL = 'NOT EXISTS (SELECT 1 FROM `v4_act_folk` AS `maf` WHERE `maf`.`userid` = `r`.`userid` AND `maf`.`state` IN (1, 2, 6))';
+
 function acts_known_keep(): void
 {
     $on = [];

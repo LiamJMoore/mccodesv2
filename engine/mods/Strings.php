@@ -58,7 +58,7 @@ const MCC_STRING_STRENGTHS = [
 ];
 
 /** Nobody a player is counting on: a lodger of theirs, somebody on their payroll, or either end of a job they have open. `r` is the resident. They are not put in a bed or a cell by any of this. */
-const MCC_STRING_FREE = "NOT EXISTS (SELECT 1 FROM `v4_lodgings` AS `lo` WHERE `lo`.`resident` = `r`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_firm_staff` AS `fs` INNER JOIN `v4_firms` AS `ff` ON `ff`.`id` = `fs`.`firm` WHERE `fs`.`userid` = `r`.`userid` AND `ff`.`npc` = 0)
+const MCC_STRING_FREE = "NOT EXISTS (SELECT 1 FROM `v4_among_kept` AS `ka` WHERE `ka`.`resident` = `r`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_lodgings` AS `lo` WHERE `lo`.`resident` = `r`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_firm_staff` AS `fs` INNER JOIN `v4_firms` AS `ff` ON `ff`.`id` = `fs`.`firm` WHERE `fs`.`userid` = `r`.`userid` AND `ff`.`npc` = 0)
     AND NOT EXISTS (SELECT 1 FROM `v4_resident_jobs` AS `rj` WHERE `rj`.`state` = 'open' AND `rj`.`resident` = `r`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_resident_jobs` AS `rk` WHERE `rk`.`state` = 'open' AND `rk`.`kind` = 'settle' AND `rk`.`ref` = `r`.`userid`)";
 
 /** Not this one, and why. Whatever was half done is undone. */

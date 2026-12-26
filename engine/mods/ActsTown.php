@@ -276,7 +276,7 @@ function act_town_may(array $ids, bool $loose): array
     $in = implode(', ', array_map('intval', $ids));
     $ok = array_flip(array_map('intval', array_column($db->all("SELECT `r`.`userid` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`userid` IN ({$in}) AND `r`.`state` = 1 AND `u`.`user_level` = 0 AND `u`.`hospital` = 0 AND `u`.`jail` = 0"
         . (!$loose ? '' : ' AND NOT EXISTS (SELECT 1 FROM `v4_firm_staff` AS `lp` WHERE `lp`.`userid` = `r`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_resident_hands` AS `lh` WHERE `lh`.`userid` = `r`.`userid`)
-            AND NOT EXISTS (SELECT 1 FROM `v4_firms` AS `lf` WHERE `lf`.`owner` = `r`.`userid`) AND NOT EXISTS (SELECT 1 FROM `gangs` AS `lg` WHERE `lg`.`gangID` = `u`.`gang` AND `r`.`userid` IN (`lg`.`gangPRESIDENT`, `lg`.`gangVICEPRES`))') . ' AND ' . string_flood_free_sql()), 'userid')));
+            AND NOT EXISTS (SELECT 1 FROM `v4_firms` AS `lf` WHERE `lf`.`owner` = `r`.`userid`) AND NOT EXISTS (SELECT 1 FROM `gangs` AS `lg` WHERE `lg`.`gangID` = `u`.`gang` AND `r`.`userid` IN (`lg`.`gangPRESIDENT`, `lg`.`gangVICEPRES`))') . ' AND ' . nation_war_free() . ' AND ' . string_flood_free_sql()), 'userid')));      // nor anybody a war has moved or called up: they would never find their way back
     $ok = array_diff_key($ok, string_busy($ids));
     return array_values(array_filter($ids, fn (int $id): bool => isset($ok[$id])));
 }
