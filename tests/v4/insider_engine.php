@@ -263,6 +263,7 @@ check($c === 56 && abs($won / 3 - $c) < 11, 'and the chance shown is the chance 
 
 // the ends
 $after = fn (int $you, array $more = []): mixed => $night($you, $more + ['step' => 'after', 'took' => 100, 'left' => 0, 'night_at' => time()]);
+$db->run("INSERT IGNORE INTO `v3_achievements` (`userid`, `ach`, `earned`) VALUES (?, 'inside_jobs_1', 1), (?, 'inside_jobs_10', 1)", [ME, ME]);          // the medals for them pay too, and insider.py has been at it before: this may be the tenth
 $haul = insider_haul(20);
 $ends = [];
 for ($i = 0; $i < 200 && count($ends) < 2; $i++) {
@@ -285,7 +286,6 @@ $m = n('SELECT `money` FROM `users` WHERE `userid` = 2');
 check(is_string(insider_sit(ME, seq())), 'the detective is not ready before the shifts are done');
 $q = seq();
 $jobs = progress_get(ME, 'inside_jobs');
-$db->run("INSERT IGNORE INTO `v3_achievements` (`userid`, `ach`, `earned`) VALUES (?, 'inside_jobs_1', 1), (?, 'inside_jobs_10', 1)", [ME, ME]);          // the medals for them pay too
 $e = insider_leave(ME, $q);
 $again = insider_leave(ME, $q);
 check(is_array($e) && is_string($again) && n('SELECT `money` FROM `users` WHERE `userid` = 2') - $m === (int)round($haul * .8, -1) && n('SELECT `job` FROM `users` WHERE `userid` = 2') === 0, 'gone: four fifths of it, once', [$e, n('SELECT `money` FROM `users` WHERE `userid` = 2') - $m, $haul, is_string($again) ? '' : $again, n('SELECT `job` FROM `users` WHERE `userid` = 2')]);
