@@ -452,7 +452,10 @@ function act_step(array &$m = [], ?int $now = null, float $ms = MCC_ACT_MS): int
                 }
                 if ($stage !== $a['stage']) {            // one stage at a time, so that none is left out when the game stood still
                     $keys = array_keys($a['st']['at']);
-                    $next = (string)$keys[(int)array_search($a['stage'], $keys, true) + 1];
+                    $next = (string)($keys[(int)array_search($a['stage'], $keys, true) + 1] ?? '');
+                    if ($next === '') {                  // it is in its last one already: the clock on the wall has been put back
+                        break;
+                    }
                     $db->transaction(function () use (&$a, $next, $now): void {
                         act_get($a['id'], true);
                         act_turned($a, $next, $now);
