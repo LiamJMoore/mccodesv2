@@ -445,6 +445,76 @@ foreach (['jail' => 90, 'hospital' => 90] as $bar => $for) {
     check($row($t['id'])['state'] === 'failed', "whoever asked can be in the " . ($bar === 'jail' ? 'cells' : 'hospital') . ' by then, and it goes on to its end', $row($t['id']));
 }
 
+echo "Not just now\n";
+$on_road = fn (int $id) => $db->exec('INSERT INTO `v3_travel` (`userid`, `arrives`) VALUES (?, ?)', [$id, $now + 9000]);
+$bars = ['jail' => [fn (int $id) => $usr($id, ['jail' => 30]), fn (int $id) => $usr($id, ['jail' => 0]), 'in a cell just now'], 'hospital' => [fn (int $id) => $usr($id, ['hospital' => 30]), fn (int $id) => $usr($id, ['hospital' => 0]), 'in hospital just now'],
+    'road' => [$on_road, fn (int $id) => $db->exec('DELETE FROM `v3_travel` WHERE `userid` = ?', [$id]), 'on the road just now'],
+    'busy' => [fn (int $id) => among_keep($id, $twin, 'door', $now + 9000), fn (int $id) => among_release($id, $twin, 'door'), 'promised somebody else']];
+// what has to be packed for: 'away', 'goes', 'join' and 'sent'
+foreach (['debt' => ['', 'r', $a, 2], 'move' => ['h', 'a', $a, 2], 'letter' => ['ch', 'g', $b, 1], 'work' => ['t', 'y', $a, 2]] as $kind => [$path, $last, $who, $to]) {
+    foreach ($bars as $bar => [$do, $undo, $say]) {
+        $t = $path === '' ? $open($kind) : $go($kind, $path);
+        $db->exec('UPDATE `v4_among_trouble` SET `due` = 0');
+        $had = $of($who)['home'];
+        $do($who);
+        $page = among_trouble_talk($as_is(), $t['id'], 'x');
+        $purse = $db->row('SELECT `money`, `energy` FROM `users` WHERE `userid` = 2');
+        $said = $send($row($t['id']), 'way', $last);
+        // and if they are taken away in the very moment that it is pressed
+        $why = null;
+        try {
+            $db->transaction(fn (): string => among_trouble_moves($row($t['id']), $who, $to));
+        } catch (DomainException $e) {
+            $why = $e->getCode();
+        }
+        $held = $row($t['id']);
+        check(str_contains($page, $say) && str_contains($page, 'disabled') && str_contains($said, $say) && $why === 0 && $held['state'] === 'open' && $held['stage'] === $t['stage'] && $of($who)['home'] === $had && $purse == $db->row('SELECT `money`, `energy` FROM `users` WHERE `userid` = 2'),
+            "{$kind}: {$bar} is for a while, and it stays open", [$said, $why, $held['state'], $held['stage']]);
+        $undo($who);
+        $send($row($t['id']), 'way', $last);
+        check($row($t['id'])['state'] === 'done' || $row($t['id'])['state'] === 'failed', "{$kind}: and afterwards it goes on from there", $row($t['id'])['state']);
+    }
+}
+$t = $go('move', 'h');
+$usr($a, ['jail' => 900]);
+$db->exec('UPDATE `v4_among_trouble` SET `ends` = ?', [$now - 5]);
+among_trouble_turn($me, $now);
+$held = $row($t['id']);
+$usr($a, ['jail' => 0]);
+among_trouble_turn($me, $now + 86401);
+check($held['state'] === 'open' && $held['ends'] === $now + 86400 && $row($t['id'])['state'] === 'failed', 'nor is the player late because the one with the bag is in a cell', $held);
+$t = $go('move', 'h');
+$usr($a, ['gang' => 77]);
+$send($row($t['id']), 'way', 'a');
+check($row($t['id'])['state'] === 'gone' && $row($t['id'])['facts']['why'] === 'settled', 'what lasts ends it: they are in a gang now', $row($t['id']));
+
+echo "The third one\n";
+$kept = fn (): array => array_map('intval', array_column($db->all("SELECT `resident` FROM `v4_among_kept` WHERE `userid` = 2 AND `why` = 'trouble' ORDER BY `resident`"), 'resident'));
+$three = [$a, $b, $x];
+sort($three);
+foreach (['heir', 'ward'] as $kind) {
+    $t = $open($kind);
+    $db->exec('UPDATE `v4_among_trouble` SET `ends` = ?', [$now + 500]);
+    $first = $kept();
+    among_trouble_turn($me, $now);
+    check($first === $three && $kept() === $three, "{$kind}: all three of them stay where they are for as long as it is open", [$first, $kept()]);
+    $usr($me, ['jail' => 5]);
+    among_trouble_turn($me, $now + 600);
+    $usr($me, ['jail' => 0]);
+    check($one("SELECT COUNT(*) FROM `v4_among_kept` WHERE `userid` = 2 AND `why` = 'trouble' AND `until` >= ?", [$now + 600 + 86400]) === 3, "{$kind}: and a day longer when it is");
+    $send($row($t['id']), 'drop');
+    check($kept() === [], "{$kind}: and are let go when it is over", $kept());
+    $t = $open($kind);
+    resident_depart($x);
+    $page = among_trouble_talk($as_is(), $t['id'], 'x');
+    among_trouble_turn($me, $now);
+    $after = $row($t['id']);
+    $wn = $t['facts']['wn'];
+    $names = explode(' ', $wn)[0];
+    check($after['state'] === 'gone' && $after['facts']['why'] === 'third' && $kept() === [] && str_contains(html_entity_decode($page, ENT_QUOTES), "{$names} has left the city") && str_contains(html_entity_decode(among_trouble_talk($as_is(), $t['id'], 'x'), ENT_QUOTES), "{$names} has left the city"), "{$kind}: when it is the third one who has left, that is who is said to have", $page);
+    $db->exec('UPDATE `v4_residents` SET `state` = 1');
+}
+
 echo "The turn\n";
 $t = $open('feud');
 $GLOBALS['mcc_trouble_draw'] = 1;
