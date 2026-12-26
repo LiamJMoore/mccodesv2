@@ -231,7 +231,7 @@ function uw_cop_rank(int $id, int $rank): ?string
         $is['st']['up_at'] = time();
         $db->exec('UPDATE `v4_uw_cops` SET `rank` = ?, `skill` = LEAST(95, `skill` + ?), `st` = ? WHERE `id` = ?', [$rank, $rank > $was['rank'] ? 3 : 0, uw_pack($is['st']), $id]);
         $rank > $was['rank'] && uw_note('bureau', uw_bureau_line('up', $id + $rank, ['was' => uw_cop_title($was), 'cop' => uw_cop_title($is), 'who' => $was['name'], 'rank' => explode(' ', uw_cop_title($is))[0]]), ['open' => 1, 'city' => $was['city']]);
-        $rank < $was['rank'] && uw_note('hand', uw_cop_title($was) . ' is ' . uw_cop_title($is) . ' now, and has been told to be glad of it');
+        $rank < $was['rank'] && uw_note('bureau', uw_cop_title($was) . ' is ' . uw_cop_title($is) . ' now, and has been told to be glad of it', ['city' => $was['city']]);          // nobody is told, and whose hand it was is said by whoever did it
         return null;
     });
 }
