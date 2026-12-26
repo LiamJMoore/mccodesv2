@@ -50,6 +50,23 @@ foreach ($doors as $key => $d) {
     $said = isset($d['now']) ? ($d['now'])() : '';
     check(is_string($said) && is_file($d['page']) && $db->num_queries - $was <= 3, "the door of {$key} opens and says something short", [$said, $d['page'], $db->num_queries - $was]);
 }
+// who turned up is on the page of an act, but nobody who hides
+$db->insert('v4_act_hands', ['act' => 9001, 'userid' => 2, 'day' => date('Y-m-d'), 'job' => 'dig', 'n' => 3]);
+$named = fn (int $me): array => array_map(fn (array $r): int => (int)$r['userid'], act_hands_most(9001, $me));
+check($named(3) === [2], 'who did a turn in an act is named', $named(3));
+$db->exec('INSERT INTO `v4_heat` (`userid`, `low_until`) VALUES (2, ?) ON DUPLICATE KEY UPDATE `low_until` = VALUES(`low_until`)', [$now + 3600]);
+check($named(3) === [] && $named(2) === [2], 'not while they are lying low, except to themselves', [$named(3), $named(2)]);
+
+// what an administrator does to the world is in the staff log for administrators alone
+$bad = [];
+foreach (glob('engine/mods/{Acts,Nation,Strings,God,Harrow,Faith}*.php', GLOB_BRACE) + [1000 => 'staff_acts.php', 'staff_nations.php', 'staff_strings.php', 'staff_god.php', 'staff_harrow.php'] as $file) {
+    preg_match_all('/(?<!function |\')staff_log\((.*)/', (string)file_get_contents($file), $m);
+    foreach ($m[1] as $line) {
+        preg_match('/^(?:\$\w+ \? |\(.*?\? )?[\'"]([^\'"{$]*)/', $line, $t);
+        array_filter(MCC_STAFF_LOG_ABOVE, fn (string $b): bool => str_starts_with($t[1] ?? '', $b)) || $bad[] = [$file, $line];
+    }
+}
+check($bad === [] && count(MCC_STAFF_LOG_ABOVE) > 5, 'every line of it begins as one that only administrators read', $bad);
 check(isset(MCC_EYE_WHY['act']), 'the Eye knows what an act does to its numbers');
 check(trim((string)file_get_contents($errors)) === '', 'nothing went wrong behind it', substr((string)file_get_contents($errors), 0, 500));
 echo $failed ? "\n{$failed} failed\n" : "\nall good\n";

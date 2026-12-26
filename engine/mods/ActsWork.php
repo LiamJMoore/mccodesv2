@@ -95,11 +95,12 @@ function act_mine(int $act, int $userid): array
     return $out;
 }
 
-/** The players who have done most in one of them: ['userid', 'username', 'n'], the most first. Looting is not on the list. */
-function act_hands_most(int $act, int $most = 8): array
+/** The players who have done most in one of them, as $me may read it: ['userid', 'username', 'n'], the most first. Looting is not on the list, nor is anybody who is not to be named or found: who did a turn was in that city. */
+function act_hands_most(int $act, int $me, int $most = 8): array
 {
     global $db;
     return $db->all("SELECT `h`.`userid`, `u`.`username`, SUM(`h`.`n`) AS `n` FROM `v4_act_hands` AS `h` INNER JOIN `users` AS `u` ON `u`.`userid` = `h`.`userid` WHERE `h`.`act` = ? AND `h`.`job` <> 'loot'
+        AND (`u`.`userid` = {$me} OR (" . real_shown_sql('u', $me) . ' AND NOT ' . seek_unseen_sql('u', time()) . ' AND NOT ' . seek_away_sql('u', time()) . "))
         GROUP BY `h`.`userid`, `u`.`username` ORDER BY `n` DESC, `h`.`userid` LIMIT " . max(1, $most), [$act]);
 }
 
