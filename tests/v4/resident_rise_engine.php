@@ -268,6 +268,15 @@ for ($i = 0; $i < 60; $i++) {
 }
 check($x($small) !== null, 'never with a player in it');
 $db->exec('UPDATE `users` SET `gang` = 0 WHERE `userid` = 3');
+$were = array_column($db->all('SELECT `gang`, `members` FROM `v4_resident_gangs`'), 'members', 'gang');
+$db->exec('UPDATE `v4_resident_gangs` SET `members` = ? WHERE `gang` <> ?', [MCC_CLUB_FULL, $small]);
+for ($i = 0; $i < 60; $i++) {
+    resident_gang_merge($small);
+}
+check($x($small) !== null, 'nor with one that has all the people it can know');
+foreach ($were as $id => $n) {
+    $db->exec('UPDATE `v4_resident_gangs` SET `members` = ? WHERE `gang` = ?', [$n, $id]);
+}
 $until(function () use ($db, $small): void {                 // on a round of its own, the way it happens
     $db->exec('UPDATE `v4_resident_gangs` SET `due` = IF(`gang` = ?, 1, ?), `feud` = ?, `rent_at` = ?', [$small, time() + 9999, time() + 9999, time() - 86400 - 5]);
     $m = ['form' => time(), 'fell' => time()];
