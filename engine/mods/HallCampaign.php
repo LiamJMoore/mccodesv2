@@ -136,7 +136,7 @@ function hall_share(int $points, array $votes): array
 /**
  * One city's election as it stands. $posters: the players' and the residents', oldest first, each with 'userid', 'username', 'pledge', 'policy', 'votes' (players' votes). $folk: players' votes
  * for characters, [id => n]. $favour: [crowd => [userid => points]]. $days: how much of the week has gone, 7 at the count. $poll: the residents' votes, [key => n]. No query.
- * Returns ['posters' => everybody's, the leader first, each with 'key' (u12 or a character's id), 'soul', 'resident', 'score', 'crowds', 'polled' (the residents who voted for them), 'points' (what those count) and
+ * Returns ['posters' => everybody's, the leader first, each with 'key' (u12 or a character's id), 'soul', 'resident', 'ai' (one of the Twelve), 'score', 'crowds', 'polled' (the residents who voted for them), 'points' (what those count) and
  * 'backers' added; 'bloc' => what the residents count, 'polls' => how many of them voted for somebody; 'crowds' => [key => ['name', 'size', 'to' => whom, 'points' => [poster key => points]]]; 'voters', 'total', 'won' => the poster who
  * would take the office, or null; 'back' => the characters who have stepped back].
  */
@@ -145,10 +145,11 @@ function hall_count(int $city, string $week, array $posters, array $folk, array 
     $all = $theirs = [];
     foreach ($posters as $p) {
         $resident = resident_named($p['username']);
-        $row = ['key' => 'u' . $p['userid'], 'soul' => '', 'resident' => $resident, 'votes' => (int)$p['votes'], 'score' => 0, 'crowds' => [], 'polled' => 0, 'points' => 0] + $p;
+        $row = ['key' => 'u' . $p['userid'], 'soul' => '', 'resident' => $resident, 'ai' => cast_named($p['username']), 'votes' => (int)$p['votes'], 'score' => 0, 'crowds' => [], 'polled' => 0, 'points' => 0] + $p;
         $resident ? $theirs[$row['key']] = $row : $all[$row['key']] = $row;
     }
-    $ours = count($all);
+    $ours = count(array_filter($all, fn (array $p): bool => !$p['ai']));       // the Twelve are on nobody's side in this: where only they stand, no player does (CastHall.php)
+    uasort($all, fn (array $a, array $b): int => $a['ai'] <=> $b['ai']);
     $all += $theirs;                                                           // players first, whoever was earlier: a tie is theirs
     $voters = array_sum(array_column($all, 'votes')) + array_sum($folk);
     $ticket = hall_ticket($city, $week);
@@ -162,7 +163,7 @@ function hall_count(int $city, string $week, array $posters, array $folk, array 
     $back = array_keys(array_diff_key($ticket, $stay));
     foreach (array_intersect_key($ticket, $stay) as $who => $policy) {
         $p = hall_folk($who);
-        $all[$who] = ['key' => $who, 'soul' => $who, 'resident' => false, 'userid' => 0, 'username' => $p['name'], 'pledge' => $p['says'][$policy], 'policy' => $policy, 'at' => 0, 'votes' => (int)($folk[$who] ?? 0), 'score' => 0, 'crowds' => [], 'polled' => 0, 'points' => 0];
+        $all[$who] = ['key' => $who, 'soul' => $who, 'resident' => false, 'ai' => false, 'userid' => 0, 'username' => $p['name'], 'pledge' => $p['says'][$policy], 'policy' => $policy, 'at' => 0, 'votes' => (int)($folk[$who] ?? 0), 'score' => 0, 'crowds' => [], 'polled' => 0, 'points' => 0];
     }
     $size = hall_crowd_size($voters);
     $crowds = [];
@@ -195,7 +196,7 @@ function hall_count(int $city, string $week, array $posters, array $folk, array 
         $p['polled'] = $poll[$key] ?? 0;
         $p['points'] = $points[$key] ?? 0;
         $p['score'] = $p['votes'] * MCC_HALL_VOTE + count($p['crowds']) * $size + $p['points'];
-        $p['backers'] = $p['votes'] + count($p['crowds']) + ($bloc !== MCC_HALL_BLOC ? $p['points'] : ($p['resident'] || $p['soul'] !== '' ? min(1, $p['points']) : 0));        // the residents may settle a tie between players, but they are not the second a player needs
+        $p['backers'] = $p['votes'] + count($p['crowds']) + ($bloc !== MCC_HALL_BLOC ? $p['points'] : ($p['resident'] || $p['ai'] || $p['soul'] !== '' ? min(1, $p['points']) : 0));        // the residents may settle a tie between players, but they are not the second a player needs
     }
     unset($p);
     uasort($all, fn (array $a, array $b): int => [$b['score'], $b['votes'], $a['resident'], $b['polled']] <=> [$a['score'], $a['votes'], $b['resident'], $a['polled']]);        // and here

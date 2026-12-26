@@ -88,7 +88,7 @@ function nation_show_office(int $city): string
 {
     $c = hall_state()[$city];
     if ($c['don'] > 0) {
-        return "<a href='viewuser.php?u={$c['don']}'>" . e(resident_plain($c['don_name'])) . '</a>' . (nation_player($city) ? ', a player' : '');
+        return "<a href='viewuser.php?u={$c['don']}'>" . e(resident_plain($c['don_name'])) . '</a>' . (nation_player($city) ? (cast_named($c['don_name']) ? ', played by an AI' : ', a player') : '');
     }
     return $c['runs'] !== '' ? e($c['runs']) : 'Nobody. The caretaker has the keys';
 }
@@ -301,7 +301,7 @@ function nation_show_cities(int $but = 0, bool $mark = false): array
 {
     $out = [];
     foreach (hall_state() as $id => $c) {
-        $id === $but || $out[$id] = city_name($id) . ($mark && nation_player($id) ? ' (a player\'s)' : '');
+        $id === $but || $out[$id] = city_name($id) . ($mark && nation_player($id) ? (cast_named(hall_state()[$id]['don_name']) ? ' (an AI\'s)' : ' (a player\'s)') : '');
     }
     return $out;
 }
@@ -600,7 +600,7 @@ function nation_show_table(): string
         $head .= "<th scope='col'><a href='staff_nations.php?city={$id}'>" . e(city_name($id)) . '</a></th>';
     }
     foreach ($cities as $x) {
-        $o .= "<tr><th scope='row'><a href='staff_nations.php?city={$x}'>" . e(city_name($x)) . '</a>' . (nation_player($x) ? '<i>a player&rsquo;s</i>' : (nation_out($x) ? '<i>has left</i>' : '')) . '</th>';
+        $o .= "<tr><th scope='row'><a href='staff_nations.php?city={$x}'>" . e(city_name($x)) . '</a>' . (nation_player($x) ? (cast_named(hall_state()[$x]['don_name']) ? '<i>an AI&rsquo;s</i>' : '<i>a player&rsquo;s</i>') : (nation_out($x) ? '<i>has left</i>' : '')) . '</th>';
         foreach ($cities as $y) {
             [$a, $b] = nation_pair($x, $y);
             $t = $ties["{$a}/{$b}"] ?? null;
@@ -636,7 +636,7 @@ function nation_show_angry(): string
     uasort($all, fn (array $x, array $y): int => $y['anger'] <=> $x['anger']);
     $o = '';
     foreach ($all as $id => $c) {
-        $o .= "<li><a href='staff_nations.php?city={$id}'><span>" . e(city_name($id)) . '<small>' . e(nation_show_temper($c['anger'])) . (nation_out($id) ? '. Has left the union' : '') . (nation_player($id) ? '. A player is Don' : '') . "</small></span><span class='nx-heat' aria-hidden='true'><i style='width:" . round($c['anger'] / 10, 1) . "%'></i></span><b>{$c['anger']}</b></a></li>";
+        $o .= "<li><a href='staff_nations.php?city={$id}'><span>" . e(city_name($id)) . '<small>' . e(nation_show_temper($c['anger'])) . (nation_out($id) ? '. Has left the union' : '') . (nation_player($id) ? (cast_named(hall_state()[$id]['don_name']) ? '. An AI is Don' : '. A player is Don') : '') . "</small></span><span class='nx-heat' aria-hidden='true'><i style='width:" . round($c['anger'] / 10, 1) . "%'></i></span><b>{$c['anger']}</b></a></li>";
     }
     return "<ul class='nx-others nx-angry'>{$o}</ul>";
 }

@@ -270,10 +270,14 @@ function hall_stand(int $userid, string $pledge, string $policy, ?int $now = nul
         return $week[0] === 'S' ? 'It is too late for new posters. What is left of the time is for voting.' : 'It is too late for new posters. Today is for voting; stand again tomorrow.';
     }
     $why = $week[0] === 'S' ? 'Your poster is already up.' : 'Your poster is already up this week.';
-    $ok = $db->attempt(function () use ($db, $userid, $pledge, $policy, $party, $now, $week, $city, &$why) {
+    $aside = [];
+    $ok = $db->attempt(function () use ($db, $userid, $pledge, $policy, $party, $now, $week, $city, &$why, &$aside) {
         if (!hall_held($week)) {
             $why = 'The ballot has just closed.';
             return false;
+        }
+        if (!resident_named($GLOBALS['ir']['username'] ?? '')) {            // players and the Twelve one after the other: a poster of theirs and one of a player's are never up together (CastHall.php)
+            $db->value('SELECT 1 FROM `cities` WHERE `cityid` = ? FOR UPDATE', [$city]);
         }
         $me = $db->row('SELECT `username`, `level`, `signedup`, `location` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
         if ($me === null || (int)$me['level'] < MCC_HALL_STAND_LEVEL) {
@@ -292,6 +296,10 @@ function hall_stand(int $userid, string $pledge, string $policy, ?int $now = nul
             $why = 'You are Don of another city this week. One desk each.';
             return false;
         }
+        if (cast_is($userid) && ($no = cast_hall_no($userid, $city, $week)) !== null) {
+            $why = $no;
+            return false;
+        }
         // one poster a week, whichever city: the primary key refuses a second
         if ($db->exec('INSERT IGNORE INTO `v4_hall_candidates` (`week`, `userid`, `city`, `pledge`, `policy`, `deposit`, `at`, `party`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
                 [$week, $userid, $city, substr($pledge, 0, MCC_HALL_PLEDGE_LENGTH), $policy, MCC_HALL_DEPOSIT, $now, $party]) !== 1) {
@@ -301,10 +309,11 @@ function hall_stand(int $userid, string $pledge, string $policy, ?int $now = nul
             $why = 'The deposit is ' . money_formatter(MCC_HALL_DEPOSIT) . ' in cash.';
             return false;
         }
+        $aside = cast_is($userid) || resident_named($me['username']) ? [] : cast_hall_aside($week, $city, 'a player is standing there');
         return true;
     });
     if ($ok) {
-        hall_told($userid, 'is standing for Don of ' . city_name($city), $city, 1);
+        hall_told($userid, 'is standing for Don of ' . city_name($city) . ($aside ? '. ' . implode(' and ', $aside) . ' stepped aside' : ''), $city, 1);
     }
     return $ok ? null : $why;
 }
@@ -581,6 +590,10 @@ function hall_settle(?int $now = null): int
                            WHERE `t`.`closed` = 0 AND `t`.`week` < ? AND `t`.`ousted` = 0 AND `t`.`works` > 0 ORDER BY `t`.`userid`', [$week]) as $t) {
             if (resident_named($t['username'])) {
                 sway_give((int)$t['userid'], MCC_HALL_SWAY['full']);          // residents hold no gold. People do remember who put the lamps in
+                continue;
+            }
+            if (cast_named($t['username'])) {                                // nor do the Twelve take any for it (CastHall.php)
+                event_add((int)$t['userid'], 'Your week as Don of ' . e($t['cityname']) . ' is over.');
                 continue;
             }
             wallet_give((int)$t['userid'], 'crystals', MCC_HALL_STIPEND);

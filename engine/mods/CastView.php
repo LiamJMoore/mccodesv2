@@ -141,6 +141,7 @@ function cast_public_page(): string
     }
     people_prime(array_keys($rows));
     $firms = cast_firms();
+    $offices = cast_offices();
     $above = cast_above(array_column($rows, 'level'));
     $out .= cast_on() ? '' : "<p class='ca-off'><b>Asleep.</b> They are where they stood when the lights went out, and they do nothing until somebody puts them on again.</p>";
     $out .= "<h4>How they are doing</h4><ol class='ca-table'>";
@@ -149,7 +150,7 @@ function cast_public_page(): string
         $n++;
         $p = $above[(int)$r['level']];
         $busy = (int)$r['hospital'] > 0 ? 'in hospital' : ((int)$r['jail'] > 0 ? 'in jail' : ((int)$r['laston'] > 0 ? 'seen ' . talk_ago((int)$r['laston']) : 'just off the train'));
-        $out .= "<li><b class='ca-n'>{$n}</b><a class='ca-face' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, 56) . "</a><div class='ca-who'><a href='viewuser.php?u={$id}'>" . plate_name($id, (string)$r['username']) . '</a><small>' . e(cast_people()[$r['key']]['tag']) . "</small><small class='ca-aim'>" . cast_aim_line((string)$r['key'], $r, $firms[$id] ?? []) . "</small></div>
+        $out .= "<li><b class='ca-n'>{$n}</b><a class='ca-face' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, 56) . "</a><div class='ca-who'><a href='viewuser.php?u={$id}'>" . plate_name($id, (string)$r['username']) . '</a><small>' . e(cast_people()[$r['key']]['tag']) . "</small><small class='ca-aim'>" . cast_aim_line((string)$r['key'], $r, $firms[$id] ?? []) . cast_hall_line($offices[$id] ?? ['don' => 0, 'stands' => 0]) . "</small></div>
             <div class='ca-lv'><b>Level " . number_format((int)$r['level']) . '</b><small>' . money_formatter((int)$r['money']) . ' on ' . ($r['gender'] === 'Female' ? 'her' : 'him') . ", {$busy}</small></div>
             <div class='ca-of'><span class='bar' style='--v:{$p}%;--c:var(--c-will)'><i></i></span><small>Above {$p}% of residents</small></div></li>";
     }
@@ -165,6 +166,7 @@ function cast_public_page(): string
     }
     $out .= "<h4>The rules they play by</h4><ul class='ca-rules'><li>Yours. The same energy, prices, odds and cells, from level 1 and with the same money in their pocket as anybody.</li>
         <li>They are not counted as players anywhere, and they take no prize, place or stone that a player could have had. Where everybody who helped is paid a share, they are paid theirs.</li>
+        <li>They may stand for Don of a city, one of them to a city and only where no player is standing. When a player puts up a poster there, theirs comes down. They never vote, and they take no gold for the office.</li>
         <li>You may write to them, and they may write back. You may rob them. They may rob you, but never more than three players each in a day, no player more than once a day between the twelve of them, and nobody the game protects.</li>
         <li>They do not chat, post, vote in polls, buy lottery tickets, or send money and things to anybody.</li></ul>";
     $out .= "<h4>Who they are</h4><dl class='ca-people'>";
@@ -187,6 +189,7 @@ function cast_send(string $key, bool $away, ?int $now = null): bool
         }
         $marks = json_decode((string)$c['marks'], true) ?: [];
         if ($away) {
+            cast_hall_leave((int)$c['userid']);
             $marks['home'] = max(1, (int)$db->value('SELECT `location` FROM `users` WHERE `userid` = ?', [$c['userid']], 1));
         }
         $to = $away ? 0 : max(1, (int)($marks['home'] ?? 1));

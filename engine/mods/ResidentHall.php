@@ -193,7 +193,7 @@ function hall_poll_city(int $city, ?int $now = null): array
     $names = $race['posters'];
     uasort($names, fn (array $a, array $b): int => [$b['resident'] || $b['soul'] !== '', $done[$b['key']] ?? 0] <=> [$a['resident'] || $a['soul'] !== '', $done[$a['key']] ?? 0]);
     $names = array_slice($names, 0, MCC_HALL_R_NAMES + count(array_filter($names, fn (array $p): bool => $p['resident'] || $p['soul'] !== '')), true);
-    uasort($names, fn (array $a, array $b): int => [$a['resident'], $a['soul'] !== '', $a['key']] <=> [$b['resident'], $b['soul'] !== '', $b['key']]);              // and somebody who likes two of them as much votes for the player
+    uasort($names, fn (array $a, array $b): int => [$a['resident'] || $a['ai'], $a['soul'] !== '', $a['key']] <=> [$b['resident'] || $b['ai'], $b['soul'] !== '', $b['key']]);              // and somebody who likes two of them as much votes for the player
     $ids = array_values(array_filter(array_map(fn (array $p): int => (int)$p['userid'], $names)));
     $known = $joins = [];
     $lately = turf_week($now - 28 * 86400);

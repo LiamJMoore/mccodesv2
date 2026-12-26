@@ -34,7 +34,7 @@ function string_vote_players(string $week, bool $lock = false): array
     global $db;
     $rows = $db->all('SELECT `t`.`city`, `t`.`userid`, `t`.`ousted`, `u`.`username` FROM `v4_hall_terms` AS `t` INNER JOIN `users` AS `u` ON `u`.`userid` = `t`.`userid` WHERE `t`.`week` = ? AND `t`.`userid` > 0', [$week]);
     $backed = string_backed(array_column(array_filter($rows, fn (array $r): bool => (int)$r['ousted'] === 0), 'userid'), $lock);
-    return array_fill_keys(array_map(intval(...), array_column(array_filter($rows, fn (array $r): bool => !resident_named($r['username']) || isset($backed[(int)$r['userid']])), 'city')), true);
+    return array_fill_keys(array_map(intval(...), array_column(array_filter($rows, fn (array $r): bool => !(resident_named($r['username']) || cast_named($r['username'])) || isset($backed[(int)$r['userid']])), 'city')), true);
 }
 
 /** Whether it is too early or too late in the week for one, as far as the calendar knows: no query. */
@@ -159,6 +159,7 @@ function string_vote_count(array &$s, int $now): int
         string_vote_set('');
         // where a player is Don now: hall_scene() goes by it
         $dons = array_filter(explode(',', (string)$db->value("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'engine_hall_dons'", [], '')));
+        $dons = array_diff($dons, array_column($elected, 1), array_keys($folk));                       // the last one there may have been one of the Twelve
         foreach ($elected as $one) {
             resident_named($one[5]) || $dons[] = (string)$one[1];
         }

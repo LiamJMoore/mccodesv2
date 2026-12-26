@@ -574,14 +574,14 @@ function raise_ballot(int $city, string $week, bool $lock): array
     $hold = $lock ? ' LOCK IN SHARE MODE' : '';
     $up = array_column($db->all('SELECT `userid`, `party` FROM `v4_hall_candidates` WHERE `week` = ? AND `city` = ?' . $hold, [$week, $city]), 'party', 'userid');
     $players = $up ? array_column($db->all('SELECT `userid` FROM `users` WHERE `userid` IN (' . implode(', ', array_map('intval', array_keys($up))) . ') AND `user_level` <> 0'), 'userid') : [];
-    return ['names' => count($up), 'player' => $players || string_backed(array_keys($up), $lock) || $db->value('SELECT 1 FROM `v4_hall_votes` WHERE `week` = ? AND `city` = ? LIMIT 1' . $hold, [$week, $city]) !== null, 'parties' => array_values(array_diff_key($up, array_flip($players)))];
+    return ['names' => count($up), 'player' => array_diff(array_map('intval', $players), cast_ids()) !== [] || string_backed(array_keys($up), $lock) || $db->value('SELECT 1 FROM `v4_hall_votes` WHERE `week` = ? AND `city` = ? LIMIT 1' . $hold, [$week, $city]) !== null, 'parties' => array_values(array_diff_key($up, array_flip($players)))];
 }
 
 /** Whether a player is Don of a city this week, or stands behind the resident who is. */
 function raise_player_don(int $city, int $now): bool
 {
     global $db;
-    return $db->value('SELECT 1 FROM `v4_hall_terms` AS `t` INNER JOIN `users` AS `u` ON `u`.`userid` = `t`.`userid` LEFT JOIN `v4_king_patrons` AS `k` ON `k`.`climber` = `u`.`userid` WHERE `t`.`city` = ? AND `t`.`week` = ? AND `t`.`ousted` = 0 AND (`u`.`user_level` <> 0 OR `k`.`userid` IS NOT NULL) LIMIT 1', [$city, turf_week($now)]) !== null;
+    return $db->value('SELECT 1 FROM `v4_hall_terms` AS `t` INNER JOIN `users` AS `u` ON `u`.`userid` = `t`.`userid` LEFT JOIN `v4_king_patrons` AS `k` ON `k`.`climber` = `u`.`userid` WHERE `t`.`city` = ? AND `t`.`week` = ? AND `t`.`ousted` = 0 AND ((`u`.`user_level` <> 0' . cast_not_sql() . ') OR `k`.`userid` IS NOT NULL) LIMIT 1', [$city, turf_week($now)]) !== null;
 }
 
 /** The party whose name they could have on this ballot: their own, '' for on their own where the game would let them (hall_nominate()), or null when they come too late. */
@@ -820,7 +820,7 @@ function raise_ballot_step(array &$a, int $now): int
         raise_beat($a, 'gone', $with, $now);
         return raise_done($a, $now);
     }
-    if (!isset($s['kept']) && !isset($s['own']) && $db->value('SELECT 1 FROM `v4_hall_candidates` AS `c` INNER JOIN `users` AS `u` ON `u`.`userid` = `c`.`userid` LEFT JOIN `v4_king_patrons` AS `k` ON `k`.`climber` = `c`.`userid` WHERE `c`.`week` = ? AND `c`.`city` = ? AND `c`.`userid` <> ? AND (`u`.`user_level` <> 0 OR `k`.`userid` IS NOT NULL) LIMIT 1', [$week, $city, $id]) !== null) {
+    if (!isset($s['kept']) && !isset($s['own']) && $db->value('SELECT 1 FROM `v4_hall_candidates` AS `c` INNER JOIN `users` AS `u` ON `u`.`userid` = `c`.`userid` LEFT JOIN `v4_king_patrons` AS `k` ON `k`.`climber` = `c`.`userid` WHERE `c`.`week` = ? AND `c`.`city` = ? AND `c`.`userid` <> ? AND ((`u`.`user_level` <> 0' . cast_not_sql() . ') OR `k`.`userid` IS NOT NULL) LIMIT 1', [$week, $city, $id]) !== null) {
         if (raise_withdraw($a, $now)) {
             raise_beat($a, 'off', $with + ['sum' => raise_cash(MCC_HALL_DEPOSIT)], $now);
             return raise_done($a, $now);

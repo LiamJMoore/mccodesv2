@@ -165,7 +165,7 @@ function dons_head(array $seats, string $party, array $partners, array $clout): 
         if (!$own && ($s['resident'] || $s['stance'] !== 'chair' || !$close)) {
             continue;
         }
-        $rank = [!$s['resident'] && $s['stance'] === 'chair' ? 1 : 0, $own ? 1 : 0, $s['resident'] ? 1 : 0, $clout[$s['who']] ?? 0, $s['share'], -$city];
+        $rank = [!$s['resident'] && $s['stance'] === 'chair' ? (cast_named($s['called']) ? 1 : 2) : 0, $own ? 1 : 0, $s['resident'] ? 1 : 0, $clout[$s['who']] ?? 0, $s['share'], -$city];
         if ($best === 0 || $rank > $most) {
             [$best, $most] = [$city, $rank];
         }

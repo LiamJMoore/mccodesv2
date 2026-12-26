@@ -85,9 +85,9 @@ function strings_menu(): array
         $player = $c['don'] > 0 && !resident_named($c['don_name']);
         $n = $homes[$id] ?? 0;
         $rest = fn (string $k): ?string => isset($on["{$k}:{$id}"]) ? 'It is on there already' : (($last[$k][$id] ?? 0) + MCC_STRINGS[$k][3] * 86400 > time() ? 'Too soon after the last one' : null);
-        $cities[$id] = ['name' => $c['name'], 'note' => number_format($n) . ' residents, ' . ($c['runs'] === '' ? 'no Don' : 'run by ' . $c['runs'] . ($player ? ', a player' : '')), 'not' => array_filter([
+        $cities[$id] = ['name' => $c['name'], 'note' => number_format($n) . ' residents, ' . ($c['runs'] === '' ? 'no Don' : 'run by ' . $c['runs'] . ($player && !cast_named($c['don_name']) ? ', a player' : '')), 'not' => array_filter([
             'flood' => $n < 12 ? 'Hardly anybody lives there' : null, 'sick' => $n < 8 ? 'Hardly anybody lives there' : null,
-            'scandal' => $c['don'] === 0 ? 'Nobody is Don' : ($player ? 'The Don is a player' : (isset($backed[$c['don']]) ? 'A player stands behind the Don' : null) ?? ($held ? 'It could bring down a government with a player in it' : null)),
+            'scandal' => $c['don'] === 0 ? 'Nobody is Don' : ($player ? (cast_named($c['don_name']) ? 'The Don is one of the Twelve' : 'The Don is a player') : (isset($backed[$c['don']]) ? 'A player stands behind the Don' : null) ?? ($held ? 'It could bring down a government with a player in it' : null)),
             'trade' => $rest('trade') ?? (($towns[$id] ?? 0) < 1 ? 'Residents have no company there' : null), 'crack' => $rest('crack') ?? (!isset($covers[$id]) ? 'No gang of residents takes envelopes there' : null)])];
     }
     $gangs = [];

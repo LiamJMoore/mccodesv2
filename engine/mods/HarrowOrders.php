@@ -221,7 +221,7 @@ function harrow_order(string $kind, int $city, string $arg, int $staff): array
                 }
                 $id = $db->insert('v4_harrow_orders', $o);
                 $what = harrow_order_what($kind, $arg);
-                $said = $player ? "{$c['don_name']} is a player, so it is a letter without a name on it. They may do as they like." : resident_plain($c['don_name']) . ' has the note. An answer comes when they are up and about.';
+                $said = $player ? $c['don_name'] . ' is ' . (cast_named($c['don_name']) ? 'one of the Twelve' : 'a player') . ", so it is a letter without a name on it. They may do as they like." : resident_plain($c['don_name']) . ' has the note. An answer comes when they are up and about.';
                 harrow_note($player ? 'letter' : 'order', "{$c['name']}: {$what}. " . ($player ? 'A letter to ' : 'To ') . resident_plain($c['don_name']) . '.', ['who' => $don, 'city' => $city, 'staff' => $staff]);
                 function_exists('staff_log') && staff_log('Old Man Harrow: ' . ($player ? 'a letter' : 'an order') . " to {$c['don_name']} in {$c['name']}: {$what}");
                 return ['ok' => true, 'id' => $id, 'state' => $o['state'], 'said' => $said];
