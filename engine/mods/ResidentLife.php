@@ -64,7 +64,7 @@ function resident_live(int $id): void
         return;
     }
     $awake = resident_awake((int)$r['starts'], $now);
-    $db->exec('UPDATE `v4_residents` SET `due` = ? WHERE `userid` = ?', [$now + resident_gap((int)$u['gang'] > 0 && isset(resident_gangs_fighting()[(int)$u['gang']])) * ($awake ? 1 : 2), $id]);
+    $db->exec('UPDATE `v4_residents` SET `due` = ? WHERE `userid` = ?', [$now + resident_gap(resident_at_war((int)$u['gang'])) * ($awake ? 1 : 2), $id]);
     if (resident_held($id)) {
         return;                                                      // walking off to the station now would cost the player the fight and the energy
     }
@@ -253,12 +253,12 @@ function resident_shift(array $u): bool
 function resident_earns(int $id, int $level, int $amount, string $kind): void
 {
     global $db;
-    ['money' => $has, 'location' => $city] = $db->row('SELECT `money`, `location` FROM `users` WHERE `userid` = ? FOR UPDATE', [$id]) ?? ['money' => 0, 'location' => 0];
+    ['money' => $has, 'location' => $city, 'gang' => $gang] = $db->row('SELECT `money`, `location`, `gang` FROM `users` WHERE `userid` = ? FOR UPDATE', [$id]) ?? ['money' => 0, 'location' => 0, 'gang' => 0];
     $over = max(0, (int)$has - resident_pocket($level));
     $pay = $amount - $over;
     resident_pay($id, $pay, $pay > 0 ? $kind : 'living');
     $over > 0 && harrow_street((int)$city, $over);                       // of what is gone on living, somebody has a part (engine/mods/Harrow.php)
-    $db->exec('UPDATE `users` SET `exp` = `exp` + ? WHERE `userid` = ?', [resident_exp_turn($level) / resident_quicker(), $id]);         // a day teaches what a day does, however many turns there are in it
+    $db->exec('UPDATE `users` SET `exp` = `exp` + ? WHERE `userid` = ?', [resident_exp_turn($level) / resident_quicker(resident_at_war((int)$gang)), $id]);         // a day teaches what a day does, however many turns there are in it
 }
 
 /** At the gym, until they are as strong as somebody of their level and grade gets (resident_grade); after that they only keep warm. */

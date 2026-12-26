@@ -175,7 +175,7 @@ function resident_run(float $ms, int $most, ?bool &$more = null, int $steps = 3)
     $s = resident_settings();                                           // again, now that nobody else writes the marks: a round that has only just ended would be forgotten
     $GLOBALS['mcc_resident_crowd'] = $s['target'] > MCC_RESIDENT_CROWD[0] ? max(MCC_RESIDENT_CROWD[0] + 1, resident_here_count()) : 0;
     $GLOBALS['mcc_resident_ganged'] = (int)($s['marks']['ganged'] ?? 0);
-    $GLOBALS['mcc_resident_pace'] = (float)($s['marks']['pace'] ?? 1);
+    $GLOBALS['mcc_resident_pace'] = resident_timed() || (int)$db->value("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'engine_clock_at'", [], 0) > time() - MCC_CLOCK_SEEN ? (float)($s['marks']['pace'] ?? 1) : 1.0;       // what the timer can carry, pages cannot
     // whoever's page this follows has no part in it
     $page = [];
     foreach (['ir', 'userid', 'mcc_ledger_page', 'mcc_loan_share'] as $k) {
@@ -257,18 +257,29 @@ function resident_up_at(int $starts, int $now): int
 /** How long until a resident's next turn. The more of them there are, the longer; for one whose gang is at war with another of theirs ($war) no longer than in a crowd, or nobody would ever meet, unless more than a throng of them are in gangs. */
 function resident_gap(bool $war = false): int
 {
-    $here = (int)($GLOBALS['mcc_resident_crowd'] ?? 0);
-    if ($here <= MCC_RESIDENT_CROWD[0]) {
+    if ((int)($GLOBALS['mcc_resident_crowd'] ?? 0) <= MCC_RESIDENT_CROWD[0]) {
         return random_int(...MCC_RESIDENT_TURN);
     }
-    return (int)(random_int(...MCC_RESIDENT_CROWD[1]) * max(1, ($war ? (int)($GLOBALS['mcc_resident_ganged'] ?? 0) : $here) / MCC_RESIDENT_THRONG / max(1, $GLOBALS['mcc_resident_pace'] ?? 1)));
+    return (int)(random_int(...MCC_RESIDENT_CROWD[1]) * max(1, resident_slower($war) / max(1, $GLOBALS['mcc_resident_pace'] ?? 1)));
 }
 
-/** How many times as often as in any other throng of this size they have a turn just now: 1 in a smaller city, where nobody waits longer for being one of many. */
-function resident_quicker(): float
+/** How many times as often as in any other throng of this size they have a turn just now: 1 in a smaller city, where nobody waits longer for being one of many. $war: as in resident_gap(). */
+function resident_quicker(bool $war = false): float
 {
-    $slow = max(1, (int)($GLOBALS['mcc_resident_crowd'] ?? 0) / MCC_RESIDENT_THRONG);
+    $slow = resident_slower($war);
     return $slow / max(1, $slow / max(1, $GLOBALS['mcc_resident_pace'] ?? 1));
+}
+
+/** How many times as long as in a crowd they wait for a turn at the ordinary pace, for being so many. */
+function resident_slower(bool $war): float
+{
+    return max(1.0, (int)($GLOBALS[$war ? 'mcc_resident_ganged' : 'mcc_resident_crowd'] ?? 0) / MCC_RESIDENT_THRONG);
+}
+
+/** Whether somebody's gang is at war with another of theirs, so that they do not wait as long as the rest. */
+function resident_at_war(int $gang): bool
+{
+    return $gang > 0 && isset(resident_gangs_fighting()[$gang]);
 }
 
 /** Turns a minute that fall due in a throng at its ordinary pace, whatever its size. */
