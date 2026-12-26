@@ -85,8 +85,32 @@ $in = fn (array $got, int $from, int $to): bool => $got[0] >= $from && $got[1] <
 [$quick, $slow] = MCC_RESIDENT_CROWD[1];
 check($in($pace(300, false), ...MCC_RESIDENT_TURN) && $in($pace(1000, false), $quick, $slow) && $in($pace(MCC_RESIDENT_THRONG, false), $quick, $slow) && $in($pace(10000, false), (int)($quick * 2.5), (int)($slow * 2.5)), 'the time between turns grows with their number, once there is a throng');
 check($in($pace(10000, true), $quick, $slow) && $in($pace(10000, true, 3000), $quick, $slow) && $in($pace(10000, true, 8000), $quick * 2, $slow * 2), 'those whose gang is at war keep the pace of a crowd, until there are too many of them too');
+$GLOBALS['mcc_resident_pace'] = 2.0;
+check($in($pace(10000, false), (int)($quick * 1.25), (int)($slow * 1.25)) && $in($pace(3000, false), $quick, $slow) && $in($pace(10000, true, 8000), $quick, $slow), 'on a host with room to spare a throng lives faster, and nobody faster than in a crowd');
+$GLOBALS['mcc_resident_crowd'] = 10000;
+check(resident_quicker() === 2.0, 'and what a turn teaches is shared out over the more of them there are', resident_quicker());
+$GLOBALS['mcc_resident_pace'] = 1.0;
+check(resident_quicker() === 1.0, 'which at the ordinary pace is all of it');
+$GLOBALS['mcc_resident_pace'] = 9.0;
+check(resident_quicker() === 2.5, 'and no less than that, whatever the marks say', resident_quicker());
+$GLOBALS['mcc_resident_crowd'] = 1000;
+check(resident_quicker() === 1.0, 'in a smaller city it is as it was');
+unset($GLOBALS['mcc_resident_pace'], $GLOBALS['mcc_resident_crowd']);
+// [since, rounds, ms, ms of turns, turns, rounds that left somebody waiting], ten minutes
+$next = fn (float $from, float $each, int $spilt = 0, bool $late = false, int $here = 10000): float => resident_pace_next($from, [0, 10, (int)(3000 + 370 * $each), (int)(370 * $each), 370, $spilt], 10, $here, $late);
+check($next(1.0, 10) === 1.1 && $next(2.45, 10) === 2.5 && $next(2.5, 10) === 2.5, 'a quick host goes up a step at a time, as far as a crowd', [$next(1.0, 10), $next(2.45, 10)]);
+$fits = $next(1.4, 32);
+check($fits > 1.3 && $fits < 1.5 && $next(2.5, 32) === 2.2 && $next(1.0, 80) === 1.0, 'a slower one stops at what it can carry, comes down to it, and never goes below the ordinary', [$fits, $next(2.5, 32), $next(1.0, 80)]);
+check($next(2.0, 10, 4) === 1.7 && $next(2.0, 10, 0, true) === 1.7 && $next(2.0, 10, 3) === 2.1 && $next(1.1, 10, 9, true) === 1.0, 'when they wait for their turns it slows down, however quick each is');
+check($next(2.0, 10, 0, false, 6000) === 1.7 && resident_pace_next(1.6, [0, 10, 900, 30, 3, 0], 10, 10000, false) === 1.6, 'a smaller throng has less to make up, and three turns say nothing');
+$m = ['pace' => 2.0, 'pace_sum' => [time() - 300, 5, 3000, 2000, 200, 0]];
+resident_pace_note($m, 400.0, 300.0, 40, false);
+check($m['pace'] === 2.0 && array_slice($m['pace_sum'], 1) === [6, 3400, 2300, 240, 0], 'each round is written down', $m);
+$m['pace_sum'][0] = time() - 600;
+resident_pace_note($m, 400.0, 300.0, 40, false);
+check($m['pace'] === $here() / MCC_RESIDENT_THRONG && array_slice($m['pace_sum'], 1) === [0, 0, 0, 0, 0], 'and every ten minutes the pace is thought about, and the counting begins again', $m);
 $minute = fn (int $gang): float => 60 * MCC_RESIDENT_AWAKE / 24 * ($gang / (($quick + $slow) / 2 * max(1, $gang / MCC_RESIDENT_THRONG)) + (10000 - $gang) / (($quick + $slow) / 2 * 2.5));
-check(max(array_map($minute, [0, 2000, 4000, 7000, 10000])) < MCC_ROUND_THRONG[1] * 0.75, 'however many are in gangs, a minute has room for every turn that falls due in it', array_map($minute, [0, 4000, 10000]));
+check(max(array_map($minute, [0, 2000, 4000, 7000, 10000])) * MCC_RESIDENT_PACE[0] < MCC_ROUND_THRONG[1] * 1.0 && resident_pace_rate() * MCC_RESIDENT_PACE[0] < MCC_ROUND_THRONG[1] * 0.75 && abs(resident_pace_rate() - $minute(0)) < 0.01, 'however many are in gangs, a minute has room for every turn that falls due in it, at the fastest too', array_map($minute, [0, 4000, 10000]));
 
 // ---- a rush, both ways, and where it stops
 $quiet = fn () => resident_marks_keep(['filled' => 1, 'seen' => [0, 0, time()], 'prices' => time(), 'tidy' => date('Y-m-d'), 'news' => time(), 'move' => time(), 'step' => array_fill_keys(array_keys($GLOBALS['mcc_resident_steps']), time() + 600)]);

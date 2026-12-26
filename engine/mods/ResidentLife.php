@@ -258,7 +258,7 @@ function resident_earns(int $id, int $level, int $amount, string $kind): void
     $pay = $amount - $over;
     resident_pay($id, $pay, $pay > 0 ? $kind : 'living');
     $over > 0 && harrow_street((int)$city, $over);                       // of what is gone on living, somebody has a part (engine/mods/Harrow.php)
-    $db->exec('UPDATE `users` SET `exp` = `exp` + ? WHERE `userid` = ?', [resident_exp_turn($level), $id]);
+    $db->exec('UPDATE `users` SET `exp` = `exp` + ? WHERE `userid` = ?', [resident_exp_turn($level) / resident_quicker(), $id]);         // a day teaches what a day does, however many turns there are in it
 }
 
 /** At the gym, until they are as strong as somebody of their level and grade gets (resident_grade); after that they only keep warm. */
