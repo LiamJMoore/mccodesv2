@@ -24,7 +24,7 @@ const MCC_RESIDENT_JOB_HOURS = 24;
 const MCC_RESIDENT_LINES = 5400;           // seconds between one line about residents on the Wire and the next...
 const MCC_RESIDENT_LINES_BUSY = [8, 10800];      // ...or this many, when players have made so many in a day
 const MCC_RESIDENT_DUEL_HOURS = [1, 12, 86400];       // a player's race against anybody is left to players for the first so many hours, or for the second if another has been here in the last so many seconds
-const MCC_RESIDENT_NEWS_KEEP = [12000, 30 * 86400];     // so many stories stay in the book, whatever they are, and news for this long: ten thousand residents have some six thousand a day
+const MCC_RESIDENT_NEWS_KEEP = [30000, 30 * 86400];     // so many stories stay in the book, whatever they are, and news for this long: ten thousand residents have some six thousand a day, and up to two and a half times that on a quick host (MCC_RESIDENT_PACE)
 const MCC_RESIDENT_NEWS_OLD = 6 * 3600;    // older than this is no news for the Wire
 
 /**
