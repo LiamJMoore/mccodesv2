@@ -309,6 +309,47 @@ $s = econ_strikes();
 check(count($s) === 1 && $s[0]['city'] === $bad && $s[0]['kind'] === 'laundry' && $s[0]['asked'] === 15 && $s[0]['hands'] === 14 && $s[0]['state'] === 'on', 'fifteen is, and that is what they ask for, once', $s);
 $db->exec('DELETE FROM `v4_econ_strikes`');
 
+echo "\n# bad times that outlast what brought them, and wages after dear times\n";
+$slump = function (bool $poor, array $why) use ($db, $so, $bad): array {
+    $so($poor ? [$bad => [1500, 800, 1000, 1000, 1000, 1000, 1000]] : []);
+    $db->exec('DELETE FROM `v4_big_pulse` WHERE `city` = ?', [$bad]);
+    $db->insert('v4_big_pulse', ['city' => $bad, 'mood' => -100, 'state' => 'slump', 'since' => time() - 90000, 'at' => 1, 'crack' => time() + 9000, 'why' => firm_pack($why)]);
+    $db->transaction(fn () => big_pulse_take($bad));
+    return [big_pulse($bad)['state'], econ_slump($bad)];
+};
+$is = [$slump(false, []), $slump(true, []), $slump(false, [['x', -5, 4 => 1]])];
+check($is === [['slump', false], ['slump', true], ['slump', true]], 'a slump that a wage had a part in is known as one until it is over, and any other is not', $is);
+check(econ_reasons($bad) === [] && string_spares($bad, $posted) && !string_spares($bad, $a), 'so a company with a player in it is spared to the end of it, and no other');
+$crew = $one('SELECT `gang` FROM `users` WHERE `userid` = ?', [$player]);
+$db->exec('UPDATE `users` SET `gang` = 999997 WHERE `userid` = ?', [$player]);
+$air = fn (int $gang): string => big_job_air(['city' => $bad, 'kind' => 'till', 'target' => $a, 'gang' => $gang], 0)[0]['state'];
+check($air(999997) === 'even' && $air(999996) === 'slump', 'nor is a robbery any easier or harder for it where a player is in the gang');
+$db->exec('UPDATE `users` SET `gang` = ? WHERE `userid` = ?', [$crew, $player]);
+$db->exec('DELETE FROM `v4_big_pulse` WHERE `city` = ?', [$bad]);
+$db->exec('DELETE FROM `v4_resident_hands` WHERE `firm` IN (?, ?)', [$a, $posted]);
+$hire($a, 0, 7);
+$hire($posted, 14, 7);
+$look = function (int $wage) use ($db, $so, $bad, $a, $posted, $wages): array {
+    $so([$bad => [1000, $wage, 1000, 1000, 1000, 1000, 1000]]);
+    foreach ([$a, $posted] as $id) {
+        $db->transaction(function () use ($id): void {
+            $f = firm_get($id, true);
+            $f['st']['roll'] = ['trade' => 0.8, 'pay' => 100, 'short' => 0] + ($f['st']['roll'] ?? []);
+            resident_hands_look($f);
+            firm_save($f);
+        });
+    }
+    return [max($wages($a)), max($wages($posted))];
+};
+$is = [$look(1000), $look(1300), $look(1000)];
+check(min($is[1]) > max($is[0]) && $is[2][0] >= $is[1][0] * 0.9 && $is[2][1] <= $is[1][1] / 1.15, 'where a player works, the raise for dear times goes again with them. Elsewhere what was promised stays', $is);
+$db->insert('v4_chapels', ['city' => $bad, 'preacher' => $own[45], 'faith' => 1, 'name' => 'Tin Chapel']);
+$frees = fn (): bool => $db->value('SELECT 1 FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`userid` = ? AND ' . econ_free_sql([]), [$own[45]]) !== null;
+$is = [$frees()];
+$db->exec('UPDATE `v4_chapels` SET `ended` = 1 WHERE `preacher` = ?', [$own[45]]);
+check([...$is, $frees()] === [false, true], 'nobody leaves a pulpit for a better wage', $is);
+$db->exec('DELETE FROM `v4_chapels`');
+
 echo "\n# a month of it, and every lever\n";
 $nothing();
 foreach (['v4_econ_days', 'v4_econ_strikes', 'v4_econ_log', 'v4_econ_acts', 'v4_resident_hands', 'v4_resident_means', 'v4_firm_books'] as $t) {

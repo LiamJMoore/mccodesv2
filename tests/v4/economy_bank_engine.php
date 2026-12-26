@@ -302,6 +302,25 @@ $live($today);
 $id = econ_acts()[0]['id'];
 check(econ_bank_stop($id, 1) === null && econ_effects()['caps'] === [] && econ_effects()['after'] !== [] && econ_bank_stop($id, 1) !== null, 'lifted early it is off at once, and the price still catches up');
 
+foreach (['cap' => ['good' => 'bread', 'city' => 1, 'max' => 105, 'days' => 9], 'holiday' => ['city' => 1, 'days' => 9]] as $lever => $args) {
+    foreach ([false, true] as $counted) {
+        $reset();
+        $lines($today, 0.2, 0.05);
+        econ_bank_pull($lever, $args, 1);
+        $db->exec('UPDATE `v4_econ_acts` SET `from` = `from` - 2, `until` = `until` - 2');
+        $counted && $live($today);
+        econ_bank_stop(econ_acts()[0]['id'], 1);
+        $live($today + ($counted ? 1 : 0));
+        $n = $one("SELECT COUNT(*) FROM `v4_econ_log` WHERE `kind` = ? AND (`line` LIKE '%what it likes again%' OR `line` LIKE '%is over%')", [$lever]);
+        check($n === 1, "a {$lever} ended early is given out as over, once" . ($counted ? ', after the day is counted too' : ''), $n);
+    }
+}
+
+$reset();
+$x = econ_banks()[5];
+econ_bank_pull('fail', ['bank' => 5], 1);
+check(econ_bank_stop(econ_acts()[0]['id'], 1) === null && econ_banks()[5] === $x && $one("SELECT COUNT(*) FROM `v4_econ_log` WHERE `kind` = 'house'") === 0, 'a house nobody has run to yet is as weak as it was when that is called off, and nobody heard a thing', econ_banks()[5]);
+
 echo "\n# a tax holiday\n";
 $reset();
 econ_bank_pull('holiday', ['city' => 1, 'days' => 3], 1);
@@ -359,6 +378,8 @@ for ($d = 0; $d < 4; $d++) {
 check($x['ok'] && $path === [55, 60, 63, 63] && econ_acts() === [] && !econ_bank_pull('rate', ['rate' => 90], 1)['ok'], 'half a point a day, to where it was going and no further, and then it rests', $path);
 $db->exec('UPDATE `v4_econ_acts` SET `at` = 0');
 econ_bank_pull('rate', ['rate' => 0], 1);
+$x = econ_bank_reckons('rate', ['rate' => econ_bank()['rate']]);
+check(str_contains(json_encode($x), 'It stays at') && !str_contains(json_encode($x), 'half a point a day'), 'to stop where it stands is told as what it is', $x);
 $live($today + 4);
 check(econ_bank()['rate'] === 58 && econ_bank_stop(econ_acts()[0]['id'], 1) === null && econ_bank()['want'] === 58, 'stopped, it stays where it is');
 

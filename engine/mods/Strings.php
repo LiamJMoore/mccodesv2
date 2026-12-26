@@ -502,7 +502,7 @@ function string_spares(int $city, int $firm): bool
             return !string_firm_free($firm);
         }
     }
-    return act_spares($city, $firm) || ((big_told_police($city) || nation_weighs($city) < 0 || min([0, ...array_column(econ_reasons($city), 1)]) < 0 || nation_slump($city)) && !string_firm_free($firm));      // or by something that came over it (Acts.php), by a policy the Don was told to have, or what cities do to each other (Nation.php)
+    return act_spares($city, $firm) || ((big_told_police($city) || nation_weighs($city) < 0 || min([0, ...array_column(econ_reasons($city), 1)]) < 0 || nation_slump($city) || econ_slump($city)) && !string_firm_free($firm));      // or by something that came over it (Acts.php), by a policy the Don was told to have, or what cities do to each other (Nation.php)
 }
 
 /** Whether a gang is to be left out of a round of the police that somebody asked for, by a string or by a policy the Don was told to have (big_told_police()): there is a player in it, and its envelopes are theirs too (BigMoney.php). */

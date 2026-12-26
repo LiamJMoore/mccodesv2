@@ -473,10 +473,10 @@ function god_idea_job(array $x, int $now): array
 {
     global $db;
     [$id, $best, $most] = [$x['id'], null, 0];
-    foreach ($db->all("SELECT `f`.`id`, `f`.`name`, `f`.`kind`, `f`.`size`, `f`.`st`, COUNT(`h`.`userid`) AS `n` FROM `v4_firms` AS `f` LEFT JOIN `v4_resident_hands` AS `h` ON `h`.`firm` = `f`.`id` WHERE `f`.`npc` = 1 AND `f`.`state` = 'open' AND `f`.`city` = ? AND `f`.`owner` <> ? GROUP BY `f`.`id` ORDER BY `f`.`id`", [(int)$x['r']['home'], $id]) as $f) {
+    foreach ($db->all("SELECT `f`.`id`, `f`.`name`, `f`.`kind`, `f`.`size`, `f`.`city`, `f`.`npc`, `f`.`st`, COUNT(`h`.`userid`) AS `n` FROM `v4_firms` AS `f` LEFT JOIN `v4_resident_hands` AS `h` ON `h`.`firm` = `f`.`id` WHERE `f`.`npc` = 1 AND `f`.`state` = 'open' AND `f`.`city` = ? AND `f`.`owner` <> ? GROUP BY `f`.`id` ORDER BY `f`.`id`", [(int)$x['r']['home'], $id]) as $f) {
         $st = firm_unpack_st((string)$f['st']);
-        $wage = intdiv(MCC_HANDS[$f['kind']][1] * (int)($st['roll']['pay'] ?? 100), 100);
-        if (empty($st['down']) && (int)$f['n'] < resident_hands_full((string)$f['kind'], (int)$f['size']) && $wage > $most) {
+        $wage = econ_hand_wage($f, (int)($st['roll']['pay'] ?? 100));
+        if (empty($st['down']) && (int)$f['n'] < resident_hands_full((string)$f['kind'], (int)$f['size']) && $wage > $most && !econ_out($f)) {
             [$best, $most] = [$f, $wage];
         }
     }

@@ -248,6 +248,10 @@ function resident_hands_look(array &$f): void
     $wage = econ_hand_wage($f, $pay);
     $fetch = (int)round(econ_wage($f['city']) * 1000);                    // what a day's work fetches in this city, and what it did when they were last given a rise for it
     $dearer = $fetch > (int)($f['st']['roll']['fetch'] ?? 1000);
+    [$before, $now] = [max(1000, (int)($f['st']['roll']['fetch'] ?? 1000)), max(1000, $fetch)];
+    if ($now < $before && !string_firm_free($f['id'])) {                 // a player works there: what dear times put on its wages goes again when they do
+        $db->exec('UPDATE `v4_resident_hands` SET `wage` = LEAST(`wage`, GREATEST(?, CEIL(`wage` * ? / ?))) WHERE `firm` = ?', [$wage, $now, $before, $f['id']]);
+    }
     if ($fetch !== (int)($f['st']['roll']['fetch'] ?? 1000)) {
         $f['st']['roll']['fetch'] = $fetch;
     }

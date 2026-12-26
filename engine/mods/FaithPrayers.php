@@ -116,7 +116,7 @@ function faith_firm_short(?array $f, int $owner): int
 function faith_job_at(array $firms, array $me): ?array
 {
     $fit = array_values(array_filter($firms, fn (array $f): bool => $f['city'] === $me['home'] && $f['npc'] === 1 && $f['state'] === 'open' && !$f['peopled'] && empty($f['st']['down']) && $f['owner'] !== $me['userid'] && ($me['rival'] === 0 || $f['owner'] !== $me['rival'])
-        && isset(MCC_HANDS[$f['kind']]) && $f['n'] < resident_hands_full($f['kind'], $f['size'])));
+        && isset(MCC_HANDS[$f['kind']]) && $f['n'] < resident_hands_full($f['kind'], $f['size']) && !econ_striking($f)));
     return $fit ? $fit[faith_pick("job/{$me['userid']}", count($fit))] : null;
 }
 
@@ -410,7 +410,7 @@ function faith_can_job(array $me, ?array $f): array
 /** What a company pays one more. */
 function faith_job_wage(array $f): int
 {
-    return max(1, intdiv(MCC_HANDS[$f['kind']][1] * (int)($f['st']['roll']['pay'] ?? 100), 100));
+    return econ_hand_wage($f, (int)($f['st']['roll']['pay'] ?? 100));
 }
 
 /** A company: what it is short of, as far as the old man's vault goes today. */
@@ -714,6 +714,7 @@ function faith_prayer_does(array $c, array $p, array $me, ?array $them, int $sta
             if ($f['npc'] !== 1 || $f['state'] !== 'open' || !string_firm_free($f['id'], true)) {
                 string_no('That company has just changed hands. Try again.');
             }
+            econ_out($f) && string_no('Their hands are out on strike. Try again when it is over.');
             $db->exec('INSERT IGNORE INTO `v4_resident_hands` (`userid`, `firm`, `wage`, `since`) VALUES (?, ?, ?, ?)', [$id, $f['id'], faith_job_wage($f), $now]) === 1 || string_no('They have just found something by themselves.');
             firm_note($f['id'], ["{$me['name']} has been taken on. Nobody remembers putting up a card."]);
             return ['firm' => resident_plain((string)$f['name'])];

@@ -183,6 +183,7 @@ function econ_model(array $in): array
     $out = [];
     foreach ($now as $city => $c) {
         $out[$city] = econ_city($city, $c, $was, [
+            'folk' => $folk,
             'day' => $day, 'i' => $i, 'credit' => $credit, 'head' => $head, 'over' => $over, 'level' => $level, 'haste' => $haste, 'each' => $each, 'used' => $used, 'ill' => $ill, 'illused' => (float)($all['ill'] ?? $ill), 'wants' => $wants,
             'brings' => $brings[$city], 'miles' => $in['miles'][$city] ?? [], 'caps' => ($fx['caps'][$city] ?? []) + ($fx['caps'][0] ?? []), 'after' => ($after[$city] ?? []) + ($after[0] ?? []), 'fees' => (int)econ_clamp((float)($fx['fees'][$city] ?? $fx['fees'][0] ?? 1000), ...MCC_ECON_FEES),
         ]) + ['rate' => (int)($in['rate'] ?? MCC_ECON_RATE[2])];
@@ -334,6 +335,11 @@ function econ_city(int $city, array $c, array $was, array $w): array
     // rent: people and homes
     $homes = (float)($st['h'] ?? ($folk / MCC_ECON_FULL + 2) * (1 + 0.05 * econ_hum("homes/{$city}", 0)));
     $line = array_slice(array_pad($st['b'] ?? array_fill(0, MCC_ECON_BUILD, $homes * MCC_ECON_MEND), MCC_ECON_BUILD, 0.0), 0, MCC_ECON_BUILD);
+    if (!$new && isset($was[0]['folk'], $was[$city]['folk']) && abs($w['folk'] / max(1, (int)$was[0]['folk']) - 1) > 0.03) {
+        $to = max(1.0, $homes + ($folk - (int)$was[$city]['folk']) / MCC_ECON_FULL);          // many came to the game at once, or left it, and their homes with them. Moving from city to city does not change how many there are
+        $line = array_map(fn (float $x): float => $x * $to / max(1.0, $homes), $line);
+        $homes = $to;
+    }
     $homes += (float)array_shift($line);
     $paid = $shown['rent'] - $w['level'] - $w['haste'];                  // what a landlord gets, in money as it is worth
     $begun = $homes * MCC_ECON_MEND * econ_clamp(1 + 9 * $paid, 0, 5) * exp(-0.30 * $w['i']) * (0.4 + 0.6 * $w['credit']);

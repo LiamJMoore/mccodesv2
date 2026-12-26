@@ -391,7 +391,7 @@ function big_cover_day(int $firm, ?int $dice = null): void
         $db->exec('UPDATE `v4_big_covers` SET `next` = ?, `fear` = GREATEST(0, CAST(`fear` AS SIGNED) - 10) WHERE `firm` = ?', [$next, $firm]);
         return;
     }
-    $trade = nation_slump($city) && string_players_in([$gang]) ? 'even' : $pulse['state'];       // a gang with a player in it gets what it would have had, whatever cities do to each other
+    $trade = (nation_slump($city) || econ_slump($city)) && string_players_in([$gang]) ? 'even' : $pulse['state'];       // a gang with a player in it gets what it would have had, whatever cities do to each other and whatever bread costs
     $sum = big_cover_sum($f, $rate, $trade);
     if ($f['till'] - big_floor($f) < $sum) {
         $missed = (int)$c['missed'] + 1;

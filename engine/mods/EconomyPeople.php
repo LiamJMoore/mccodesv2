@@ -102,6 +102,13 @@ function econ_crate(string $good, int $city): float
     return isset(MCC_ECON_LOADS[$good]) ? econ_freight(MCC_ECON_LOADS[$good], $city) : 1.0;
 }
 
+/** Whether bad times that are on in a city came with what a wage buys there, or with a strike. They outlast it by days, and whatever a player is spared they are spared until the end of them: like nation_slump(), and as cheap. */
+function econ_slump(int $city): bool
+{
+    $p = big_pulse($city);
+    return $p['state'] === 'slump' && !empty($p['why'][0][4]);
+}
+
 /** Reasons for trade in a city to be as it is, for big_reasons(): [[words, points], ...]. Two at most, and no more than twenty points between them. */
 function econ_reasons(int $city): array
 {
@@ -448,11 +455,12 @@ function econ_moves(int $day, array &$p): bool
     return true;
 }
 
-/** Whoever has nothing to keep them, as SQL about `r` and `u`: no gang, company, post or seat, not the head of a house, no player who counts on them, and nobody a flood, an act or a war has moved already. $wet: econ_wet(). */
+/** Whoever has nothing to keep them, as SQL about `r` and `u`: no gang, company, post, seat or pulpit, not the head of a house, no player who counts on them, and nobody a flood, an act or a war has moved already. $wet: econ_wet(). */
 function econ_free_sql(array $wet): string
 {
     return '`u`.`user_level` = 0 AND `u`.`gang` = 0 AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND `r`.`state` = 1 AND NOT EXISTS (SELECT 1 FROM `v4_firm_staff` AS `ps` WHERE `ps`.`userid` = `r`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_firms` AS `o` WHERE `o`.`owner` = `r`.`userid`)
-        AND NOT EXISTS (SELECT 1 FROM `gangs` AS `gb` WHERE `gb`.`gangPRESIDENT` = `r`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_great` AS `gh` WHERE `gh`.`head` = `r`.`userid`)'
+        AND NOT EXISTS (SELECT 1 FROM `gangs` AS `gb` WHERE `gb`.`gangPRESIDENT` = `r`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_great` AS `gh` WHERE `gh`.`head` = `r`.`userid`)
+        AND NOT EXISTS (SELECT 1 FROM `v4_chapels` AS `ch` WHERE `ch`.`preacher` = `r`.`userid` AND `ch`.`ended` = 0)'
         . ($wet ? ' AND NOT EXISTS (SELECT 1 FROM `v4_string_people` AS `sp` WHERE `sp`.`userid` = `r`.`userid` AND `sp`.`string` IN (' . implode(', ', array_map('intval', $wet)) . '))' : '') . ' AND ' . act_unmoved_sql() . ' AND ' . nation_war_free() . ' AND ' . string_flood_free_sql();
 }
 

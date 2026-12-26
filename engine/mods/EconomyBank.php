@@ -495,7 +495,7 @@ function econ_bank_close(int $day): void
                 econ_bank_cap_day($a, $day, $days);
             } elseif ($a['lever'] === 'holiday') {
                 if ($day === $a['until'] + 1) {
-                    econ_note('holiday', 'The tax holiday ' . ($a['city'] ? 'in ' . city_name($a['city']) : 'everywhere') . ' is over. The city would like its money now, and a little more.', $a['city']);
+                    econ_bank_over($a);
                 }
                 $a['state'] = $day >= (int)$a['st']['back'] ? 'off' : 'on';
             } elseif ($a['lever'] === 'fail') {
@@ -551,8 +551,7 @@ function econ_bank_cap_day(array &$a, int $day, array $days): void
 {
     if ($day > $a['until']) {
         if ($day === $a['until'] + 1) {
-            $by = $a['st']['by'] ?? [];
-            econ_note('cap', MCC_ECON_NAMES[$a['what']] . ' may cost what it likes again' . ($a['city'] ? ' in ' . city_name($a['city']) : '') . ($by && max($by) >= 30 ? ', and it has been thinking about it.' : '.'), $a['city']);
+            econ_bank_over($a);
         }
         $a['state'] = $day >= $a['until'] + MCC_RESERVE_PENT ? 'off' : 'on';
         return;
@@ -808,12 +807,19 @@ function econ_bank_reckons(string $lever, array $args): array
             $row = ['amount' => $to, 'until' => $from + max(0, $days - 1)] + $row;
             $up = $to > $bank['rate'];
             $weak = array_filter(econ_banks(), fn (array $b): bool => $b['state'] !== 'failed' && MCC_RESERVE_HOUSE[$b['id']] - 7 - ($to > 60 ? ($to - 60) * 0.25 : max(0, 40 - $to) * 0.6) < MCC_RESERVE_WEAK[0]);
+            $safe = $weak ? 'If it stays there, ' . implode(' and ', array_column($weak, 'name')) . ' will be weak enough for a run.' : 'None of the savings houses should break under that, if trade holds.';
+            if ($to === $bank['rate']) {                                   // it was on its way somewhere, and is to stop here
+                $does = ['It stays at ' . econ_percent($to) . ' and goes no further towards ' . econ_percent($bank['want']) . '.'];
+                $bill = ['What the way to ' . econ_percent($bank['want']) . ' would have done to prices and to work does not come.', $safe];
+                $when = 'At once.';
+                break;
+            }
             $does = [$up ? 'From ' . econ_percent($bank['rate']) . ' up to ' . econ_percent($to) . '. People keep more of what they have and prices cool.' : 'From ' . econ_percent($bank['rate']) . ' down to ' . econ_percent($to) . '. People spend more and more companies open.'];
             $goes = fn (int $r): float => 100 * (exp(MCC_ECON_PASS * ($r > MCC_ECON_RATE[2] ? -0.05 : -0.07) * ($r - MCC_ECON_RATE[2]) / 50) - 1);       // as econ_model() has it
             $by = round($goes($to) - $goes($bank['rate']), 1);
             $does[] = 'In the end living costs about ' . abs($by) . '% ' . ($by < 0 ? 'less' : 'more') . ' than it would have.';
             $bill = [$up ? 'Fewer companies open, there is less work, and those who borrowed from the savings houses fall behind.' : 'Prices warm up, and the savings houses lend to people they should not.',
-                $weak ? 'If it stays there, ' . implode(' and ', array_column($weak, 'name')) . ' will be weak enough for a run.' : 'None of the savings houses should break under that, if trade holds.'];
+                $safe];
             $when = "{$soon} and takes " . ($days === 1 ? 'a day' : "{$days} days") . ' at half a point a day. Prices and wages follow in the week or two after.';
             break;
         case 'print':
@@ -937,15 +943,26 @@ function econ_bank_says(string $lever, array $row): void
     $in = $row['city'] > 0 ? 'in ' . city_name($row['city']) : 'everywhere';
     $good = strtolower(MCC_ECON_NAMES[$row['what']] ?? '');
     $line = match ($lever) {
-        'rate' => 'The Reserve means to have its rate at ' . econ_percent($row['amount']) . '. It will take its time.',
-        'print' => 'The Reserve\'s presses are running. Anybody with savings will find more of them in the morning.',
+        'rate' => $row['amount'] === econ_bank()['rate'] ? 'The Reserve is leaving its rate at ' . econ_percent($row['amount']) . '.' : 'The Reserve means to have its rate at ' . econ_percent($row['amount']) . '. It will take its time.',
+        'print' => 'The Reserve\'s presses are running. Residents with something put by will find more of it in the morning.',
         'burn' => 'The Reserve is calling money in. It asks for the old notes first and does not send new ones.',
         'cap' => "The Reserve has set a limit on what {$good} may cost {$in}: " . intdiv($row['amount'], 10) . '% of the usual.',
-        'bailout' => $row['what'] === 'house' ? 'The Reserve is standing behind ' . MCC_ECON_BANKS[(int)$row['st']['bank']] . ', with its chequebook out.' : "The Reserve is paying the debts of companies {$in} that cannot.",
-        'holiday' => "Companies {$in} are let off half their dues for {$row['st']['days']} days. The other half is only sleeping.",
+        'bailout' => $row['what'] === 'house' ? 'The Reserve is standing behind ' . MCC_ECON_BANKS[(int)$row['st']['bank']] . ', with its chequebook out.' : "The Reserve is paying the debts of residents' companies {$in} that cannot.",
+        'holiday' => "Residents' companies {$in} are let off half their dues for {$row['st']['days']} days. The other half is only sleeping.",
         default => '',
     };
     $line !== '' && econ_note($lever, $line, $row['city'], 2);
+}
+
+/** The line for a cap or a holiday that is over. $bill: whether there is something to pay for it. */
+function econ_bank_over(array $a, bool $bill = true): void
+{
+    if ($a['lever'] === 'cap') {
+        $by = $a['st']['by'] ?? [];
+        econ_note('cap', MCC_ECON_NAMES[$a['what']] . ' may cost what it likes again' . ($a['city'] ? ' in ' . city_name($a['city']) : '') . ($by && max($by) >= 30 ? ', and it has been thinking about it.' : '.'), $a['city']);
+        return;
+    }
+    econ_note('holiday', 'The tax holiday for residents\' companies ' . ($a['city'] ? 'in ' . city_name($a['city']) : 'everywhere') . ' is over.' . ($bill ? ' The city would like its money now, and a little more.' : ''), $a['city']);
 }
 
 /** End one early. Why not, or null. What is done stays done, and so does the bill for it: a cap still jumps, a holiday is still paid for, for as many days as it lasted. */
@@ -983,7 +1000,7 @@ function econ_bank_stop(int $act, int $staff): ?string
                         string_no('Its savers are losing money this very minute. Try again when the day is counted.');
                     }
                     if (empty($a['st']['fell'])) {
-                        $db->exec("UPDATE `v4_econ_banks` SET `state` = 'open', `since` = ?, `health` = GREATEST(`health`, ?), `cut` = 0 WHERE `id` = ?", [$day, MCC_RESERVE_WEAK[1], $house]);
+                        $n > 0 && $db->exec("UPDATE `v4_econ_banks` SET `state` = 'open', `since` = ?, `health` = GREATEST(`health`, ?), `cut` = 0 WHERE `id` = ?", [$day, MCC_RESERVE_WEAK[1], $house]);       // before that nobody has asked it for anything
                         $n > 0 && econ_note('house', MCC_ECON_BANKS[$house] . ' paid everybody who asked, and by the afternoon nobody did.');
                     } else {                                           // the rest of the losses are let off. It stays shut, and nobody lends
                         $to = ['state' => 'on', 'until' => $a['until']] + $to;
@@ -994,6 +1011,9 @@ function econ_bank_stop(int $act, int $staff): ?string
                 $db->exec('UPDATE `v4_econ_acts` SET `state` = ?, `until` = ?, `st` = ? WHERE `id` = ?', [$to['state'], $to['until'], json_encode($to['st']), $act]);
                 if ($a['from'] > $day && in_array($a['lever'], ['rate', 'print', 'cap', 'holiday'], true)) {        // it was given out already
                     econ_note($a['lever'], 'The Reserve has thought better of it.', (int)$a['city']);
+                }
+                if ($a['from'] <= $day && in_array($a['lever'], ['cap', 'holiday'], true) && ($to['state'] === 'stopped' || econ_bank()['day'] >= $day)) {        // the day's reckoning would have said so, and it has been
+                    econ_bank_over($a, $to['state'] !== 'stopped');
                 }
                 function_exists('staff_log') && staff_log('The Reserve, stopped: ' . econ_act_title($a));
                 if ($a['lever'] === 'rate') {                          // it stays where it has got to

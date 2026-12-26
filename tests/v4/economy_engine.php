@@ -71,6 +71,14 @@ check(min($first) > 940 && max($first) < 1060, 'the first day is as usual, or ne
 $whole = econ_model(['day' => 1, 'was' => [], 'now' => [1 => $town(3000)], 'anchor' => 0]);
 check(array_keys($whole) === [1, 0] && $whole[0]['folk'] === 3000 && $whole[0]['cost'] === $whole[1]['cost'], 'one city is enough, and nothing has to be said that is as usual');
 check(econ_idle($calm[40][0]) > 5 && econ_idle($calm[40][0]) < 15 && econ_idle(['able' => 0]) === 0.0 && econ_idle(['able' => 200, 'jobs' => 150]) === 25.0, 'about one in ten of those who want work has none', econ_idle($calm[40][0]));
+foreach ([[0.05, 1], [1, 0.3]] as [$from, $to]) {               // a game that fills, and one that is made smaller
+    $x = $play(60, function (int $d, array $in) use ($from, $to, $town): array {
+        $in['now'] = array_map(fn (array $c): array => $town((int)($c['folk'] * ($d < 20 ? $from : $to))), $in['now']);
+        return $in;
+    });
+    $rents = array_map(fn (array $r): int => $r[0]['rent'], $x);
+    check(min($rents) > 900 && max($rents) < 1120, 'when many come to the game at once, or go, their homes come and go with them', [min($rents), max($rents)]);
+}
 $none = $play(20, function (int $d, array $in): array {
     foreach ($in['now'] as $city => $_) {
         $in['now'][$city] = ['folk' => 60, 'jobs' => 0, 'money' => 0];
