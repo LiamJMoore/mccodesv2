@@ -147,8 +147,11 @@ def has(column):
     return bool(sql(f"SHOW COLUMNS FROM v4_firm_offers LIKE '{column}'"))
 
 
+BOOT = ("global $db; $MCC_BOOT = 'public'; $_SERVER += ['REMOTE_ADDR' => '127.0.0.1', 'REQUEST_URI' => '/', 'REQUEST_METHOD' => 'GET', 'HTTP_HOST' => 'localhost']; $_SERVER['PHP_SELF'] = '/test.php'; require 'engine/boot.php'; ")
+
+
 def num_room(fid, makes=""):
-    r = subprocess.run(["php", "-r", "global $db; $MCC_BOOT = 'public'; $_SERVER += ['REMOTE_ADDR' => '127.0.0.1', 'REQUEST_URI' => '/', 'REQUEST_METHOD' => 'GET', 'HTTP_HOST' => 'localhost']; $_SERVER['PHP_SELF'] = '/test.php'; require 'engine/boot.php'; "
+    r = subprocess.run(["php", "-r", BOOT +
                         f"echo firm_store_room(firm_get({fid}){makes});"], cwd=ROOT, capture_output=True, text=True)
     return int(r.stdout)
 
@@ -307,12 +310,17 @@ def lists(a):
     """what a page is asked to do, sent as a list"""
     sql("DELETE FROM v4_faults")
     said_ = []
-    for page, more in (("/souls.php?who=mags", {"who": "mags"}), ("/phone.php", {})):
+    # somebody who is up at this hour, wherever that is: half the city is asleep at three in the morning
+    who, city = subprocess.run(["php", "-r", BOOT + "foreach (array_filter(souls_people(), fn (array $p): bool => souls_about($p, (int)$p['city'])) as $id => $p) { exit($id . ' ' . $p['city']); }"], cwd=ROOT, capture_output=True, text=True).stdout.split()
+    was = num("SELECT location FROM users WHERE userid = 2")
+    sql(f"UPDATE users SET location = {city} WHERE userid = 2")
+    for page, more in (("/souls.php?who=" + who, {"who": who}), ("/phone.php", {})):
         body = a.get(page)[2]
         token = field(body, "verf")
         code, _, body = a.get(page, {**more, "do[]": "take", "verf": token})
         said_.append((page, token != "", code, "Critical Error" in body or "<b>Warning" in body))
     check(all(x[1:] == (True, 200, False) for x in said_) and num("SELECT COUNT(*) FROM v4_faults") == 0, "a list where one word belongs is nothing, and no fault for staff to read", said_)
+    sql(f"UPDATE users SET location = {was} WHERE userid = 2")
 
 
 def staff_list(srv):
