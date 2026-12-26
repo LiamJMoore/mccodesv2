@@ -322,18 +322,18 @@ function uw_bureau_weigh(array $pieces, int $now): int
     return (int)min(100, round($sum));
 }
 
-/** A piece for a file. `at` 0 is put right when the bureau next looks at it: whoever brought it need not know the time. `open`: the city could have read it. */
+/** A piece for a file. `at` 0 is put right when it is put anywhere (uw_bureau_put()): whoever brought it need not know the time. `open`: the city could have read it. */
 function uw_bureau_piece(string $kind, int $points, string $line, string $what = '', int $ref = 0, bool $open = true, int $at = 0): array
 {
     return ['kind' => substr($kind, 0, 10), 'points' => max(1, min(30, $points)), 'line' => substr($line, 0, 200), 'what' => substr($what, 0, 90), 'ref' => $ref, 'open' => $open ? 1 : 0, 'at' => $at];
 }
 
-/** Put pieces with others: none twice, the best kept when there are too many. Two of a kind on one day are the same thing, unless both have a number to tell them apart. */
+/** Put pieces with others: none twice, the best kept when there are too many. Two of a kind on one day are the same thing, unless both have a number to tell them apart. A call from a box (tip) says the same whenever it comes. */
 function uw_bureau_join(array $have, array $new, int $most): array
 {
     foreach ($new as $p) {
         foreach ($have as $h) {
-            if ($h['kind'] === $p['kind'] && ($p['ref'] > 0 && $h['ref'] > 0 ? $h['ref'] === $p['ref'] : ($h['line'] === $p['line'] || ($p['kind'] !== 'ear' && abs(($h['at'] ?: $p['at']) - ($p['at'] ?: $h['at'])) < 43200)))) {
+            if ($h['kind'] === $p['kind'] && ($p['ref'] > 0 && $h['ref'] > 0 ? $h['ref'] === $p['ref'] : (($h['line'] === $p['line'] && $p['kind'] !== 'tip') || ($p['kind'] !== 'ear' && abs(($h['at'] ?: $p['at']) - ($p['at'] ?: $h['at'])) < 43200)))) {
                 continue 2;
             }
         }
@@ -418,7 +418,7 @@ function uw_case_open(int $gang, int $now, string $why): ?string
     }
     $words = require dirname(__DIR__) . '/underworld/bureau.php';
     $since = (int)$db->value('SELECT MAX(`ended`) FROM `v4_uw_cases` WHERE `gang` = ?', [$gang], 0);
-    $pieces = array_values(array_filter($g['st']['desk'] ?? [], fn (array $p): bool => $p['at'] === 0 || ($p['at'] > $since && uw_bureau_left($p, $now) > 0)));
+    $pieces = array_values(array_filter($g['st']['desk'] ?? [], fn (array $p): bool => $p['at'] === 0 || ($p['at'] >= $since && uw_bureau_left($p, $now) > 0)));
     return $db->transaction(function () use ($db, $gang, $g, $cop, $now, $why, $words, $pieces): ?string {
         $n = (int)$db->value('SELECT MAX(`id`) FROM `v4_uw_cases`', [], 0) + 1;
         $name = 'Operation ' . $words['adj'][$n * 5 % count($words['adj'])] . ' ' . $words['noun'][$n * 12 % count($words['noun'])];
@@ -447,6 +447,7 @@ function uw_case_add(int $gang, string $kind, int $points, string $line, int $re
 /** Pieces into the file, or on the desk. Whether any of them was new. $g: uw_gang(), when it is known. */
 function uw_bureau_put(int $gang, array $pieces, int $now, ?array $case = null, ?array $g = null): bool
 {
+    $pieces = array_map(fn (array $p): array => ['at' => $p['at'] ?: $now] + $p, $pieces);       // it has a day from here on: on the desk it grows old as it does in a file, and it is not the same as one of last week
     $case ??= uw_case($gang);
     if ($case !== null) {
         return uw_bureau_with($case['id'], $now, function (array &$c) use ($pieces): bool {
@@ -897,15 +898,18 @@ function uw_bureau_jury(array $c, int $now): void
     global $db;
     $ids = resident_some(MCC_BUREAU_JURY, '`u`.`gang` NOT IN (' . implode(', ', array_keys(uw_gangs()) ?: [0]) . ') AND `u`.`jail` = 0 AND `u`.`hospital` = 0 AND NOT EXISTS (SELECT 1 FROM `v4_resident_club` AS `q` WHERE `q`.`userid` = `r`.`userid` AND `q`.`rest` > ?)', [$now]);      // nor lately in a chair, or in the dock
     $names = $ids ? array_column($db->all('SELECT `userid`, `username` FROM `users` WHERE `userid` IN (' . implode(', ', $ids) . ')'), 'username', 'userid') : [];
-    uw_bureau_with($c['id'], $now, function (array &$c) use ($names, $now): void {
+    $none = uw_bureau_with($c['id'], $now, function (array &$c) use ($names, $now): bool {
         if (count($names) < MCC_BUREAU_JURY) {
-            $c['next'] = $now + 12 * 3600;               // they are still knocking on doors for the last one
-            return;
+            $c['st']['knocks'] ??= $now;
+            $c['next'] = $now + 12 * 3600;               // they are still knocking on doors for the last one, and they do not do it for ever
+            return $now - $c['st']['knocks'] >= MCC_BUREAU_HELD;
         }
         $c['st']['jury'] = array_map(fn (int $id): array => ['id' => $id, 'name' => resident_plain((string)$names[$id]), 'paid' => 0], array_map('intval', array_keys($names)));
         [$c['st']['day'], $c['st']['days']] = [0, 2 + $c['id'] % 2];
         [$c['stage'], $c['next']] = ['trial', $now + 60];
+        return false;
     });
+    $none && uw_case_drop($c['gang'], 'There were not seven people to be had for a jury', $now);
 }
 
 /** What one of the jury makes of it, from what is left in the file, how the officer stood up to it, and who they are. */
@@ -980,7 +984,7 @@ function uw_bureau_present(array $c, array $g, int $now): bool
                     return;
                 }
                 $c['st']['told'] = $who['id'];
-                $c['st']['pieces'] = uw_bureau_join($c['st']['pieces'], [uw_bureau_piece('jury', MCC_BUREAU_POINTS['jury'], uw_bureau_line('piece_jury', $c['id'], ['gang' => $g['name']]), '', 0, true, $now)], MCC_BUREAU_PIECES);
+                $c['st']['pieces'] = uw_bureau_join($c['st']['pieces'], [uw_bureau_piece('jury', MCC_BUREAU_POINTS['jury'], uw_bureau_line('piece_jury', $c['id'], ['gang' => $g['name']]), '', 0, true, $now)], MCC_BUREAU_PIECES + 1);      // none is thrown out for it: the court knows them by their places
             });
         });
     }) && !$takes;
@@ -1094,13 +1098,14 @@ function uw_bureau_sent(array $g, int $boss, int $minutes, array $c, int $now): 
  * A case as it is shown, live or closed. $all false: what the city may read, which is what it has been told; whoever draws it escapes the names. The stage is in words, for a warrant that was in the paper would be no use.
  *   name, gang, gang_name, city, officer, stage (ask, raid, charge, trial or closed), says, since, ended, how, known [[at, line], ...] what is on the public record, charges [words, ...], boss_name, jury [names], day, days, votes, history [[at, line], ...]
  * $all true adds: at (the stage as it is), evidence, next, why, over, held, cop (its number), bent, pieces [[at, kind, line, points now, lost], ...], paid [names of the jury], secrets [[at, line], ...]
+ * $cops: uw_cops(), where they are known, for a page with many cases on it.
  */
-function uw_case_shown(array $c, bool $all): array
+function uw_case_shown(array $c, bool $all, ?array $cops = null): array
 {
     $now = time();
     $st = $c['st'];
     $stage = in_array($c['stage'], ['open', 'build', 'warrant'], true) ? 'ask' : $c['stage'];
-    $cop = uw_cop($c['cop']);
+    $cop = $cops === null ? uw_cop($c['cop']) : $cops[$c['cop']] ?? null;
     $court = isset($st['charges']);
     $lines = fn (int $open): array => array_values(array_map(fn (array $h): array => [$h[0], $h[1]], array_filter($st['hist'], fn (array $h): bool => (int)$h[2] === $open)));
     $out = ['name' => $c['name'], 'gang' => $c['gang'], 'gang_name' => uw_name($c['gang']), 'city' => $c['city'], 'officer' => uw_cop_title($cop), 'stage' => $stage, 'says' => uw_line('bureau', "says_{$stage}", (string)$c['id']), 'since' => $c['began'], 'ended' => $c['ended'], 'how' => $c['how'],
@@ -1168,6 +1173,8 @@ function uw_bureau_step(array &$st, int $now): string
 /** There is no such gang any more, or not enough of it. The file goes in a box, and nobody says anything. */
 function uw_bureau_gone(int $gang, int $now): void
 {
+    global $db;
+    $gang > 0 && $db->exec('UPDATE `v4_uw_cops` SET `bent` = 0 WHERE `bent` = ?', [$gang]);          // whoever they paid is nobody's now, and keeps what there was
     $c = uw_case($gang);
     $c !== null && uw_bureau_with($c['id'], $now, function (array &$c) use ($now): void {
         uw_bureau_shut($c, 'gone', $now);

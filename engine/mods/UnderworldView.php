@@ -288,7 +288,7 @@ function uv_now_html(int $mine, array $leads): string
         match ($r['what']) {
             'war' => $n > 0 && $say[] = ['underworld.php?at=sides', $n === 1 ? 'There is a war on.' : ucfirst(uv_n($n)) . ' wars are on.'],
             'table' => $say[] = ['underworld.php?at=sides#table', (uw_unpack($r['st'])['who'] ?? 'Somebody') . ' has a table laid in ' . uv_city($n) . '.'],
-            default => $say[] = ['underworld.php?at=law#files', uw_name($n) . ' are on trial.'],
+            default => isset(uw_gangs()[$n]) && $say[] = ['underworld.php?at=law#files', uw_name($n) . ' are on trial.'],
         };
     }
     return $say ? "<ul class='uv-now'>" . implode('', array_map(fn (array $s): string => "<li><a href='{$s[0]}'>" . text_show($s[1]) . '</a></li>', array_slice($say, 0, 5))) . '</ul>' : '';
@@ -504,11 +504,11 @@ function uv_law_html(): string
 {
     global $db;
     $cops = uw_cops();
-    $live = uw_cases();
+    $live = array_intersect_key(uw_cases(), uw_gangs());         // a gang can be gone, or a player's, an hour or two before its file is
     $shut = array_map(uw_case_row(...), $db->all('SELECT * FROM `v4_uw_cases` WHERE `ended` > 0 ORDER BY `ended` DESC, `id` DESC LIMIT 3'));
     uv_tags([...array_keys($live), ...array_column($shut, 'gang')]);
     $order = ['trial' => 0, 'charge' => 1, 'raid' => 2, 'ask' => 3];
-    $files = array_map(fn (array $c): array => uw_case_shown($c, false), array_values($live));
+    $files = array_map(fn (array $c): array => uw_case_shown($c, false, $cops), array_values($live));
     usort($files, fn (array $a, array $b): int => [$order[$a['stage']] ?? 4, $a['since'], $a['gang']] <=> [$order[$b['stage']] ?? 4, $b['since'], $b['gang']]);
     $out = "<p class='uv-lede'>The detective bureau keeps files on residents&rsquo; gangs, and on nobody else. The police who are looking for you are other people, with less patience.</p><section id='files'><h4>" . ($files ? 'Open files' : 'No open files') . '</h4>'
         . ($files ? implode('', array_map(uv_file_html(...), $files)) : "<p class='uv-soft'>" . ($cops ? 'Every drawer is shut. The detectives are being nice to each other, and it is making them nervous.' : 'There is no bureau yet. There is a room, and a kettle.') . '</p>') . '</section>';
@@ -516,7 +516,7 @@ function uv_law_html(): string
         $how = ['convicted' => 'Guilty', 'acquitted' => 'Not guilty', 'dropped' => 'Put away'];
         $out .= "<section><h4>Lately closed</h4><ul class='uv-past'>";
         foreach ($shut as $c) {
-            $c = uw_case_shown($c, false);
+            $c = uw_case_shown($c, false, $cops);
             $last = end($c['history']);
             $out .= '<li><b>' . ($how[$c['how']] ?? 'Closed') . '</b> <small>' . e($c['name']) . ', ' . uv_day($c['ended']) . ($c['votes'] ? ", {$c['votes'][0]} sure and {$c['votes'][1]} not" : '') . '</small><p>' . text_show((string)($last[1] ?? $c['says'])) . '</p></li>';
         }

@@ -250,8 +250,9 @@ function uw_hand_arm(int $gang, string $from, int $staff): ?string
             if ($g['arms'] > 0) {
                 return 'They have some already. More can be lent to them when that has gone.';
             }
-            uw_gang_set($gang, ['arms' => $n, 'arms_until' => time() + MCC_UW_HAND_LENT * 86400]);
-            uw_gang_mark($gang, 'lent', time() + MCC_UW_HAND_LENT * 86400);
+            $until = time() + MCC_UW_HAND_LENT * 86400;                // the two have to say the same (uw_hand_lent())
+            uw_gang_set($gang, ['arms' => $n, 'arms_until' => $until]);
+            uw_gang_mark($gang, 'lent', $until);
             return null;
         }
         if (uw_hand_gate($g['city']) === 0) {

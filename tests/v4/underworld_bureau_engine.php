@@ -367,6 +367,40 @@ uw_happened('ear_found', ['gang' => $a, 'who' => 1, 'kind' => 'law']);
 $ear = array_values(array_filter(uw_case($a)['st']['pieces'], fn (array $p): bool => $p['kind'] === 'ear'));
 check(!empty($ear[0]['gone']), 'and whoever talked has stopped');
 
+echo "# what lies about too long\n";
+$wipe();
+uw_gang_mark($d, 'desk', null);
+uw_case_add($d, 'coup', 20, 'Something nobody put a day to');
+$desk = uw_gang($d)['st']['desk'];
+check($desk[0]['at'] > 0 && uw_bureau_weigh($desk, time() + 200 * 86400) === 0, 'what lies on the desk grows old there as it would in a file', $desk);
+$db->insert('v4_uw_cases', ['gang' => $d, 'name' => 'Operation Before', 'cop' => 1, 'city' => 2, 'stage' => 'closed', 'began' => 1, 'next' => 0, 'ended' => $desk[0]['at'], 'how' => 'dropped', 'st' => uw_pack([])]);
+check(uw_case_open($d, $now, '') === null && count(uw_case($d)['st']['pieces']) === 1, 'and what came in the second the last file was shut is for the next one', uw_case($d));
+$wipe();
+$set($b, 'charge', [20, 20, 20], $court);
+$db->exec('UPDATE `users` SET `jail` = 500 WHERE `gang` = 0 AND `user_level` = 0');
+$lines = count($public());
+$turn($b, $now);
+check(uw_case($b)['stage'] === 'charge' && count($public()) === $lines, 'where there are not seven to be had for a jury they are looked for again');
+for ($i = 1; $i <= 8 && uw_case($b) !== null; $i++) {
+    $turn($b, $now + $i * 43200);
+}
+check(uw_case($b) === null && count($public()) === $lines + 1, 'and after some days of it the file is put away, and the officer has a free hand', uw_case($b));
+$wipe();
+$set($b, 'trial', [2, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13], ['heard' => [1, 2]] + $court);
+$db->exec('UPDATE `v4_resident_gangs` SET `kitty` = 400000 WHERE `gang` = ?', [$b]);
+$GLOBALS['mcc_bureau_luck'] = ['present' => true] + $quiet;
+$was = array_map(fn (int $i): string => uw_case($b)['st']['pieces'][$i]['line'], [1, 2]);
+$turn($b, $now);
+$k = uw_case($b)['st'];
+check(in_array('jury', array_column($k['pieces'], 'kind'), true) && array_map(fn (int $i): string => $k['pieces'][$i]['line'], $k['heard']) === $was, 'a full file with one thing more in it: what the court has heard is still what it has heard', [$was, $k]);
+$GLOBALS['mcc_bureau_luck'] = $quiet;
+$wipe();
+uw_cop_with($honest = array_key_last(uw_cops()), function (array &$x) use ($small): void {
+    [$x['bent'], $x['purse']] = [$small, 900];
+});
+uw_happened('gone', ['gang' => $small]);
+check(uw_cop($honest)['bent'] === 0 && uw_cop($honest)['purse'] === 900 && uw_case($small) === null, 'nobody is on the payroll of a gang that is gone; what they had from it they have', uw_cop($honest));
+
 echo "# what the city was told\n";
 $told = implode("\n", $public());
 $names = array_column($db->all('SELECT `username` FROM `users` WHERE `user_level` <> 0'), 'username');
