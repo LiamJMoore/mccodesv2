@@ -35,8 +35,11 @@ $hosts = nation_war_hosts($w, $cities[0]);
 $host = (int)array_key_first($hosts);
 $GLOBALS['set']['engine_acts'] = json_encode([$host => ['id' => 1, 'kind' => 'fire', 'stage' => 'burning', 'ends' => $now + 9]]);
 check($host > 0 && !isset(nation_war_hosts($w, $cities[0])[$host]), 'a city that is on fire takes nobody in');
+$wants = fn (): ?int => string_flood_wants(['level' => 99, 'temper' => 'kind', 'gang' => 0, 'userid' => $any, 'location' => $city, 'home' => $city, 'money' => 1000000, 'to_city' => 0, 'tries' => 0], ['city' => $host, 'answer' => 'open', 'let' => 0, 'cap' => 50, 'quota' => 50, 'player' => 0, 'toll' => 0], ['min_level' => 0], [], [], 0);
+check($wants() === null, 'and nobody runs from the water into it');
 $GLOBALS['set']['engine_acts'] = json_encode([$host => ['id' => 1, 'kind' => 'gold', 'stage' => 'rush', 'ends' => $now + 9]]);
 check(isset(nation_war_hosts($w, $cities[0])[$host]), 'one with gold in it does');
+check($wants() !== null, 'and they may run there from the water');
 $GLOBALS['set']['engine_acts'] = '';
 
 // every door in the hub answers, and in few questions

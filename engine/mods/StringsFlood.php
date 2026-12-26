@@ -426,7 +426,7 @@ function string_flood_step(array &$s, int $now): int
 /** Points for a city in the eyes of one of them, or null where they cannot or will not go. */
 function string_flood_wants(array $p, array $g, array $city, array $here, array $mates, int $rival): ?int
 {
-    if ((int)$p['level'] < $city['min_level'] || $g['answer'] === '') {
+    if ((int)$p['level'] < $city['min_level'] || $g['answer'] === '' || act_trouble((int)$g['city'])) {        // nobody runs from the water into a fire or a sickness
         return null;
     }
     $room = $g['let'] < string_gate_most($g);
