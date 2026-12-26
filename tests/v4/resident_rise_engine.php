@@ -269,7 +269,7 @@ for ($i = 0; $i < 60; $i++) {
 check($x($small) !== null, 'never with a player in it');
 $db->exec('UPDATE `users` SET `gang` = 0 WHERE `userid` = 3');
 $were = array_column($db->all('SELECT `gang`, `members` FROM `v4_resident_gangs`'), 'members', 'gang');
-$db->exec('UPDATE `v4_resident_gangs` SET `members` = ? WHERE `gang` <> ?', [MCC_CLUB_FULL, $small]);
+$db->exec('UPDATE `v4_resident_gangs` SET `members` = IF(`gang` = ?, 2, ?)', [$small, MCC_CLUB_FULL]);          // two, for the last one of all may turn out the light instead
 for ($i = 0; $i < 60; $i++) {
     resident_gang_merge($small);
 }
