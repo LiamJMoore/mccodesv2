@@ -195,14 +195,16 @@ function resident_run(float $ms, int $most, ?bool &$more = null, int $steps = 3)
         for ($n = 0; $n < $steps * MCC_STEP_MOST && $left(0.5) > 0 && ($n < $steps || (hrtime(true) - $from) / 1e6 < $ms * MCC_STEP_SHARE) && resident_steps() !== ''; $n++);
         $due = array_column($db->all('SELECT `userid` FROM `v4_residents` WHERE `state` = 1 AND `due` <= ? ORDER BY `due` LIMIT ' . ($most + 1), [time()]), 'userid');
         $more = count($due) > $most;
-        foreach (array_slice($due, 0, $most) as $id) {
-            if ($turns > 0 && $left() <= 0) {                           // one at least, however long the rest took: nobody is to be put off for ever
-                $more = true;
-                break;
+        $due && resident_quietly(function () use ($due, $most, $left, &$turns, &$more): void {          // round all of them, so that the database is told once and not twice a turn
+            foreach (array_slice($due, 0, $most) as $id) {
+                if ($turns > 0 && $left() <= 0) {                       // one at least, however long the rest took: nobody is to be put off for ever
+                    $more = true;
+                    break;
+                }
+                resident_quietly(fn () => resident_turn((int)$id));
+                $turns++;
             }
-            resident_quietly(fn () => resident_turn((int)$id));
-            $turns++;
-        }
+        });
         $m = resident_settings()['marks'];                              // read again: housekeeping and the others have written in them
         $part = intdiv(time(), 600);
         $m['round_at'] = time();

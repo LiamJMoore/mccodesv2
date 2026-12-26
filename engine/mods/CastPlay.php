@@ -41,8 +41,8 @@ const MCC_CAST_LOG_DAYS = 40;              // how long what they did is kept
 const MCC_CAST_PAGES = [
     // looking round
     'achievements.php' => 'do:past', 'announcements.php' => '', 'back.php' => '', 'bars.php' => '', 'battletent.php' => '', 'books.php' => '', 'bounties.php' => '', 'casino.php' => '', 'cinema.php' => '', 'cityhall.php' => '',
-    'contests.php' => '', 'dynasties.php' => '', 'edge.php' => '', 'events.php' => '', 'explore.php' => '', 'fame.php' => '', 'follow.php' => '', 'founders.php' => '', 'gamerules.php' => '', 'gangwars.php' => '', 'halloffame.php' => '',
-    'helptutorial.php' => 'only:guide', 'history.php' => '', 'hub.php' => '', 'index.php' => 'only:guide', 'ladders.php' => '', 'ledger.php' => '', 'loggedin.php' => '', 'nature.php' => '', 'newspaper.php' => '', 'power.php' => '', 'record.php' => '',
+    'contests.php' => '', 'dynasties.php' => '', 'economy.php' => '', 'edge.php' => '', 'events.php' => '', 'explore.php' => '', 'fame.php' => '', 'follow.php' => '', 'founders.php' => '', 'gamerules.php' => '', 'gangwars.php' => '', 'halloffame.php' => '',
+    'helptutorial.php' => 'only:guide', 'history.php' => '', 'hub.php' => '', 'index.php' => 'only:guide', 'ladders.php' => '', 'ledger.php' => '', 'loggedin.php' => '', 'nations.php' => '', 'nature.php' => '', 'newspaper.php' => '', 'power.php' => '', 'world.php' => '', 'record.php' => '',
     'search.php' => '', 'searchlocation.php' => '', 'searchname.php' => '', 'stats.php' => '', 'stories.php' => '', 'targets.php' => '', 'thetwelve.php' => '', 'userlist.php' => '', 'usersonline.php' => '', 'viewuser.php' => '', 'welcome.php' => '', 'wire.php' => '',
     // work, school and getting stronger
     'criminal.php' => 'do:press plan choose kit elder after c', 'gym.php' => 'only:stat amnt join at wind all', 'job.php' => 'do:join promote quit start act offer poach fork piece mate', 'education.php' => 'do:attend board copy hush sit peek move begin answer thesis hand course',
@@ -62,8 +62,8 @@ const MCC_CAST_PAGES = [
     'hospital.php' => 'only:guide use doctor mend', 'jail.php' => '', 'jailbust.php' => '*', 'inside.php' => 'do:first go take dine answer talk fit get sell sit lay plan join stand', 'heat.php' => 'do:low plates pay', 'chase.php' => 'only:way chase step', 'court.php' => 'do:hire retain errand alibi friend deal square skip run door enter argue sentence visit seal',
     // streets, and the people in them who are nobody's
     'streets.php' => 'do:walk choose', 'prowl.php' => 'do:watch knock ask start press sell back ask_money keep collect', 'hunter.php' => 'do:take ask station knock platform partner drop buy hire face try way decide', 'cases.php' => 'do:walk pay accuse', 'souls.php' => 'do:talk say gift tell door take done',
-    'story.php' => '*', 'saga.php' => '*', 'phone.php' => 'do:take swap done favour', 'weather.php' => 'do:call deed', 'dossier.php' => 'do:answer work amends favour lend', 'residents.php' => 'do:take done drop', 'kingmaker.php' => 'do:back endorse favour quiet call', 'stance.php' => 'do:leave none',
-    'under.php' => 'do:enter go listen leave abandon', 'works.php' => 'do:shift', 'bodyguards.php' => 'do:ask hire post pay auto hand talk doctor train fire', 'wanted.php' => 'only:way target turn', 'turf.php' => 'do:collect setup rate orders walk treat beat blinds stock answer mind unmind leave drop',
+    'story.php' => '*', 'saga.php' => '*', 'phone.php' => 'do:take swap done favour', 'weather.php' => 'do:call deed', 'dossier.php' => 'do:answer work amends favour lend', 'residents.php' => 'do:take done drop', 'faith.php' => 'do:join leave candle', 'kingmaker.php' => 'do:back endorse favour quiet call', 'stance.php' => 'do:leave none',
+    'under.php' => 'do:enter go listen leave abandon', 'works.php' => 'do:shift', 'disaster.php' => 'do:work', 'bodyguards.php' => 'do:ask hire post pay auto hand talk doctor train fire', 'wanted.php' => 'only:way target turn', 'turf.php' => 'do:collect setup rate orders walk treat beat blinds stock answer mind unmind leave drop',
     'crisis.php' => 'only:go side lay id phase', 'blackout.php' => 'only:go join ready id bell at oil side place',
     // people. Fights and letters are counted (cast_allowed())
     'attack.php' => 'do:start turn walk finish', 'mailbox.php' => 'do:send', 'gangs.php' => 'action:apply', 'gangcentral.php' => 'do:walk unask reply look unlook', 'yourgang.php' => 'action:leave op_join op_out op_turn op_vote shift dose arm_want arm_unwant',
@@ -80,7 +80,7 @@ const MCC_CAST_NOT = [
     'money, gold or things go to a person there' => 'sendcash.php sendbank.php sendcrys.php sendcyber.php itemsend.php imadd.php cmarket.php auction.php stall.php deal.php museum.php island.php deeds.php loanshark.php jailbail.php creategang.php vaults.php dare.php pacts.php',
     'it is a promise to a person' => 'marriage.php family.php mentors.php invite.php mate.php notebook.php contactlist.php friendslist.php blacklist.php',
     'it is played with or against people who would wait for them, or play them for their money' => 'cardroom.php crosstown.php heist.php score.php siege.php convoy.php corner.php train.php nightwork.php spy.php insider.php dirt.php booth.php tenders.php showroom.php',
-    'nobody has seen to it that it is safe for them yet' => 'arms.php breakin.php breakout.php club.php control.php funny.php grid.php hardbench.php lab.php loft.php mastery.php meter.php operator.php outfit.php port.php secrets.php still.php',
+    'nobody has seen to it that it is safe for them yet' => 'arms.php block.php breakin.php breakout.php club.php control.php funny.php grid.php hardbench.php known.php lab.php loft.php mastery.php meter.php operator.php outfit.php port.php secrets.php still.php',
 ];
 const MCC_CAST_SYSTEM = <<<'TXT'
 You play one character in Harrow Cross, a browser game about a fictional city of gangs, thieves, traders and corrupt officials. Everybody can see that the character is played by an AI. You play by the same rules as everybody and you play to get on: levels, money, strength, a name.
@@ -865,7 +865,7 @@ function cast_door(array $ask, float $most): array
     } elseif ($stood === 'gate') {
         return ['body' => "The game is being updated\n"] + $no('');
     } elseif ($stood === '' && $error === 0) {
-        return $no("this host answered {$status} where the game should have (cast_door.php at {$u['host']})");
+        return ['may' => $status >= 500] + $no("this host answered {$status} where the game should have (cast_door.php at {$u['host']})");
     }
     return ['body' => $body, 'told' => is_array($told) ? $told : null, 'no' => '', 'late' => $much || $error === CURLE_OPERATION_TIMEDOUT];
 }
@@ -943,7 +943,7 @@ function cast_page_run(int $userid, string $method, string $url, array $data, fl
             $db->exec('UPDATE `v4_cast` SET `sid` = ? WHERE `userid` = ?', [$sid, $userid]);
         }
         if ($told === null) {
-            if ($r['no'] !== '') {
+            if ($r['no'] !== '' && !($post && ($r['may'] ?? false))) {
                 return ['why' => ucfirst($r['no'])] + $out;
             }
             if ($post) {                                                 // it may have been done all the same: ask as a browser would (Press.php)
@@ -952,7 +952,7 @@ function cast_page_run(int $userid, string $method, string $url, array $data, fl
                     return ['ok' => true, 'status' => 200, 'body' => '<main>' . $was['card'] . '</main>', 'url' => $page] + $out;
                 }
             }
-            return ['why' => $r['late'] ? 'The page took too long' : 'The page broke'] + $out;
+            return ['why' => $r['no'] !== '' ? ucfirst($r['no']) : ($r['late'] ? 'The page took too long' : 'The page broke')] + $out;
         }
         $out['status'] = (int)($told['status'] ?? 200);
         $out['location'] = (string)($told['location'] ?? '');
@@ -1417,7 +1417,9 @@ function cast_round(?int $now = null): int
     $moves = 0;
     try {
         setting_put('cast_round_at', (string)time());
-        $db->run('SET SESSION wait_timeout = GREATEST(@@SESSION.wait_timeout, 120)');          // the database must still be there when an answer has taken its time
+        if ((int)$db->value('SELECT @@SESSION.wait_timeout') < 120) {
+            $db->run('SET SESSION wait_timeout = 120');                                      // the database must still be there when an answer has taken its time. A plain number: MySQL 8 takes nothing it has to work out
+        }
         cast_move_in($now);
         if ((!writer_key_real() && !isset($GLOBALS['mcc_writer_http'])) || (int)($set['cast_hold'] ?? 0) > $now) {
             return 0;

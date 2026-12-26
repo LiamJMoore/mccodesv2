@@ -244,7 +244,7 @@ $own = function (int $u, array $as = []) use ($db): int {
     return $db->insert('v4_corner_fighters', $f);
 };
 $f = $own(2, ['habit' => 'cards']);
-$night = array_values(array_filter(corner_ahead(5), fn (array $c): bool => $c['slot'] === 0 && $c['opens'] > time() + 40 * 3600))[0];
+$night = array_values(array_filter(corner_ahead(5), fn (array $c): bool => $c['slot'] === 0 && $c['opens'] > time() + 54 * 3600))[0];         // far enough off for anybody to rest up in full, whatever the time is now
 $offer = function (int $f, int $u, ?array $on = null) use ($db, $night): string {
     $who = corner_camp($db->row('SELECT * FROM `v4_corner_fighters` WHERE `id` = ?', [$f]), corner_help($u, null));
     $o = array_filter(corner_offers($who, $on ?? $night, corner_manager($u), corner_feuds($u), []), fn (array $o): bool => $o['chance'] >= 420);

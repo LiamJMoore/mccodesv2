@@ -10,7 +10,7 @@ if (PHP_SAPI !== 'cli') {
     exit('Command line only.');
 }
 $root = dirname(__DIR__, 2);
-foreach (['Art', 'Bonus', 'mods/Travel', 'mods/Trade', 'mods/Island'] as $f) {
+foreach (['Art', 'Bonus', 'mods/Travel', 'mods/Trade', 'mods/Economy', 'mods/EconomyPeople', 'mods/Island'] as $f) {
     require_once "{$root}/engine/{$f}.php";
 }
 

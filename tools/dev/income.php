@@ -31,7 +31,7 @@ const MEASURED_AT = [
 const BY_LEVEL = ['The still' => 800, 'The outfit' => 695, 'The Underground' => 1000, 'The case file' => 700, 'The powers' => 320];
 /** And what is written as a share of an ordinary day: percent. Plant on the Grid is not here, as the Investment Bank is not: the same money brings much the same in either (tools/dev/grid_sim.php). */
 const BY_DAY = ['The port' => 6.6, 'People you know' => 2.8, 'The phone' => 10.6, 'The long con' => 5, 'Nights over a precinct' => 2.4, 'What Grist wants to see' => 1.2, 'Darkroom, funny money' => 4, 'The Drafting Room' => 3, 'Breaking in' => 4.3, 'The Night Mail' => 7, 'The night roads' => 6, 'Night work' => 2.8, 'Names unmasked' => 1.3, 'Landmarks' => 4.7, 'Housebreaking' => 5.7, 'Letting to residents' => 1.8,
-    'Grid control' => 4.3, 'Cars, to those who ask' => 0.7];
+    'Grid control' => 4.3, 'Cars, to those who ask' => 0.7, 'Residents in trouble' => 2];
 /** The same, for what is paid by days_share(): percent of a day's work, which past level 40 is more than an ordinary day. */
 const BY_WORK = ['Spying' => 5.5, 'A crisis' => 3.2, 'Margin\'s sheet' => 1.5, 'The railway\'s copper' => 1.5];
 /** Percent of its whole haul that one careful player with three hired hands brings home from each place, before anybody is paid: tools/dev/score_odds.php. */
@@ -91,6 +91,7 @@ foreach ($levels as $l) {
     $rows['Gang operations'][$l] = syn_day($l);
     $rows['Season pass, the free side'][$l] = array_sum(array_map(fn (int $t): int => season_reward($t, $l)['free']['money'], range(1, MCC_SEASON_TIERS))) / 30;
     $rows['A good shift, well liked'][$l] = city_wage($l) * (MCC_CAREER_LIKED_PAY + MCC_CAREER_MARKS[3][1]) / 100;
+    $rows['A law on wages'][$l] = city_wage($l) * 3 / 100 * 14 / 28;    // engine/mods/NationLaws.php: three percent for two weeks at the very most, and then not again for two
     foreach (MEASURED as $name => $m) {
         $rows[$name][$l] = $measured($m, $l);
     }

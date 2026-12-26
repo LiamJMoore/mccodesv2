@@ -189,7 +189,8 @@ def trades(srv, s):
 
 
 def tick(times=1):
-    return php(f"for ($i = 0; $i < {times}; $i++) {{ $db->exec('UPDATE v4_coin_house SET tick = tick - 1'); $db->exec(\"UPDATE settings SET conf_value = '1' WHERE conf_name = 'engine_coin_due'\"); coins_tick(); }} "
+    # one move each, also when five minutes of the real clock have gone by since the last
+    return php(f"for ($i = 0; $i < {times}; $i++) {{ $db->exec('UPDATE v4_coin_house SET tick = ?', [intdiv(time(), MCC_COIN_TICK) - 1]); $db->exec(\"UPDATE settings SET conf_value = '1' WHERE conf_name = 'engine_coin_due'\"); coins_tick(); }} "
                "$db->exec(\"UPDATE settings SET conf_value = '4000000000' WHERE conf_name = 'engine_coin_due'\");")
 
 

@@ -5,7 +5,7 @@ declare(strict_types=1);
  * LMCodes: how The Strings look (staff_strings.php). StringsView.php says what there is to show, in plain text and numbers, and every word of it is made safe here.
  * The water, the gates, who was up and who is now, and the money. No queries, no script, and nothing drawn that is not in the figures.
  */
-const MCC_STRING_ICONS = ['flood' => 'rain', 'sick' => 'heat', 'war' => 'swords', 'gang' => 'users', 'hall' => 'hall', 'scandal' => 'news', 'trade' => 'chart', 'robbery' => 'mask', 'crack' => 'shield'];
+const MCC_STRING_ICONS = ['vote' => 'hall', 'flood' => 'rain', 'sick' => 'heat', 'war' => 'swords', 'gang' => 'users', 'hall' => 'hall', 'scandal' => 'news', 'trade' => 'chart', 'robbery' => 'mask', 'crack' => 'shield'];
 const MCC_STRING_FIRST = 20;               // sentences about what moved before the rest is folded away
 const MCC_STRING_FIELDS = ['hall' => 'hall', 'gang' => 'users', 'firm' => 'briefcase', 'city' => 'map', 'who' => 'user', 'money' => 'bank'];
 
@@ -416,7 +416,7 @@ function strings_flows_html(array $flows): string
 {
     $names = MCC_RESIDENT_BOOK;
     $o = '';
-    foreach (['Made' => ['in', ['wages', 'crimes', 'contracts', 'shares', 'arrived']], 'Spent and gone' => ['out', ['gear', 'stock', 'living', 'medicine', 'fines', 'prices']], 'To players, less what was taken' => ['ply', [...MCC_RESIDENT_TO_PLAYERS, 'mugged']], 'Moved from one pocket to another' => ['mid', ['firms', 'savings', 'dues', 'deposit', 'toll']]] as $title => [$class, $kinds]) {
+    foreach (['Made' => ['in', ['wages', 'crimes', 'contracts', 'shares', 'arrived']], 'Spent and gone' => ['out', ['gear', 'stock', 'living', 'medicine', 'fines', 'prices']], 'To players, less what was taken' => ['ply', [...MCC_RESIDENT_TO_PLAYERS, 'mugged']], 'Moved from one pocket to another' => ['mid', ['firms', 'savings', 'dues', 'deposit', 'toll', 'relief']]] as $title => [$class, $kinds]) {
         $has = [];
         foreach ($kinds as $k) {
             ($flows[$k][1] ?? 0) !== 0 && $has[$k] = $flows[$k][1];

@@ -60,7 +60,7 @@ function big_told_police(int $city): bool
     if (!big_cracked($city)) {
         return false;
     }
-    if (array_filter(strings_on(), fn (array $s): bool => $s['kind'] === 'crack' && $s['city'] === $city)) {
+    if (array_filter(strings_on(), fn (array $s): bool => $s['kind'] === 'crack' && $s['city'] === $city) || nation_police($city)) {
         return true;
     }
     $week = turf_week(big_pulse($city)['crack'] - MCC_BIG_CRACK);        // they may have been sent before Monday, by an office that has changed hands since

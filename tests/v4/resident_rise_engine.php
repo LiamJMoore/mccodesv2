@@ -109,6 +109,20 @@ $taken = array_map('intval', array_column($db->all('SELECT DISTINCT `city` FROM 
 check(count(array_diff($cities, $taken)) === MCC_RESIDENT_GANG_EMPTY && array_diff(array_slice($cities, 0, 3), $taken) !== [], 'however many are founded, four cities are left to players, one of them where newcomers go', $taken);
 $db->exec('DELETE FROM `v4_resident_gangs` WHERE `gang` >= 70000');
 
+/* a border that is shut, and a gang with a player in it */
+$pg = (int)$db->value('SELECT `gang` FROM `users` WHERE `userid` = 2');
+$sh = nation_deal_make('shut', $cities[1], $cities[0], 0, 4.0, 'A rope across the road.', time());
+nation_fresh();
+$open = [['gang' => $ga, 'city' => $cities[1]], ['gang' => 81234, 'city' => $cities[0]]];
+$far = [resident_club_far($cities[0], $open)];
+$db->exec('UPDATE `users` SET `gang` = ? WHERE `userid` = 2', [$ga]);
+$far[] = resident_club_far($cities[0], $open);
+$db->exec('UPDATE `users` SET `gang` = ? WHERE `userid` = 2', [$pg]);
+$db->exec('DELETE FROM `v4_nation_deals`');
+$db->exec('DELETE FROM `v4_nation_marks`');
+nation_fresh();
+check($sh > 0 && $far === [[$ga => 30, 81234 => 0], [$ga => 0, 81234 => 0]], 'a shut border counts against a gang behind it, and never against one with a player in it', $far);
+
 /* joining */
 $home = (int)$g['city'];
 $db->exec('UPDATE `v4_resident_gangs` SET `near` = 60, `city` = 1 WHERE `gang` = ?', [$ga]);
@@ -288,7 +302,10 @@ $db->exec('DELETE FROM `gangs` WHERE `gangID` = ?', [$gw]);
 $big = ['gang' => $ga, 'city' => 1, 'members' => 40];
 check(resident_turf_most($big) === MCC_RESIDENT_TURF_BIG[1] && resident_turf_most(['members' => 9] + $big) === MCC_RESIDENT_TURF && resident_turf_most(['members' => 15] + $big) === MCC_RESIDENT_TURF + 10, 'a big gang is felt more in a city of its own');
 $db->run('INSERT INTO `v3_turf` (`city`, `gang`, `week`, `points`) VALUES (1, 55555, ?, ?)', [turf_week(), MCC_TURF_MIN_POINTS]);
+check(resident_turf_most($big) === MCC_RESIDENT_TURF_BIG[1], 'what a gang that has closed had gathered is in nobody\'s way');
+$db->insert('gangs', ['gangID' => 55555, 'gangNAME' => 'The Foothold', 'gangDESC' => '', 'gangPREF' => '', 'gangSUFF' => '', 'gangAMENT' => '', 'gangPRESIDENT' => 2, 'gangVICEPRES' => 2, 'gangCAPACITY' => 5]);
 check(resident_turf_most($big) === MCC_RESIDENT_TURF, 'and no more than a small one where players have a foothold');
+$db->exec('DELETE FROM `gangs` WHERE `gangID` = 55555');
 
 /* how much of it at once */
 $db->exec('UPDATE `v4_resident_gangs` SET `feud` = ?, `due` = 1', [time() + 86400]);

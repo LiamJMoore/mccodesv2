@@ -120,10 +120,16 @@ function resident_firm_crowd(string $kind, float $more = 0.0): float
     return min(1.0, (resident_firm_feeds($kind, $t['here']) + MCC_RESIDENT_FIRM_SPARE) / max(0.1, ($t['pull'][$kind] ?? 0) + $more)) ** MCC_RESIDENT_FIRM_BITE;
 }
 
-/** The day as one of their companies meets it: a market of their own, and for a maker the city pays that much less too. Nothing is written down that a player's company reads. */
-function resident_firm_env(string $kind, array $env): array
+/** The day as one of their companies meets it: a market of their own, and for a maker the city pays that much less too. Nothing is written down that a player's company reads.
+ * $city: where it is, for how trade is there and what the city asks (Economy.php). $alone: nobody but residents is in it; where a player has a post, bad times and dear ones pass it by. */
+function resident_firm_env(string $kind, array $env, int $city = 0, bool $alone = true): array
 {
-    $env['crowd'] = resident_firm_crowd($kind);
+    $trade = econ_trade($city);
+    $fees = econ_fees($city);
+    $env['crowd'] = resident_firm_crowd($kind) * ($alone ? $trade : max(1.0, $trade));
+    if (($fees = $alone ? $fees : min(1.0, $fees)) !== 1.0) {
+        $env['fees'] = $fees;
+    }
     if (($good = MCC_FIRMS[$kind]['makes']) !== null) {
         $env['price'][$good] *= $env['crowd'];
     }
@@ -162,11 +168,14 @@ function resident_means(int $id, int $level): array
     $is = $db->value('SELECT 1 FROM `v4_resident_means` WHERE `userid` = ?', [$id]) !== null;       // a row that is not there is not held: that would hold up everybody new on either side of it
     $p = array_map('intval', ($is ? $db->row('SELECT * FROM `v4_resident_means` WHERE `userid` = ? FOR UPDATE', [$id]) : null) ?? ['userid' => $id, 'saved' => 0, 'worth' => 0, 'at' => time(), 'next' => 0, 'opened' => 0, 'failed' => 0]);
     if ($p['next'] === MCC_HANDS_NEVER) {                                // what a hand has put by out of a wage. Whoever asks here has other plans for them now
-        $p['saved'] = (int)($p['saved'] * exp(-MCC_HANDS_LIVING / 100 * max(0, time() - $p['at']) / 86400));
+        $p['saved'] = (int)($p['saved'] * exp(-MCC_HANDS_LIVING / 100 * econ_living_of($id) * max(0, time() - $p['at']) / 86400));
         [$p['at'], $p['next']] = [time(), 0];
         return $p;
     }
     [$in, $out] = resident_means_day($id, $level);
+    $living = econ_living_of($id);
+    $out *= $living > 1.0 && harrow_spared([$id]) ? 1.0 : $living;       // whoever may have to keep a company with a player in it open does not pay dear bread out of what that would take
+                                          // here and not there: what Old Man Harrow asks goes by the usual, whatever bread costs
     $days = max(0, time() - $p['at']) / 86400;
     $p['saved'] = max(0, (int)($in / $out + ($p['saved'] - $in / $out) * exp(-$out * $days)));
     [$rich, $more] = MCC_RESIDENT_MEANS_RICH;

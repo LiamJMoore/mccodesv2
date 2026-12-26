@@ -81,7 +81,7 @@ function tdesk_gossip(int $ref, int $now, array $used): ?array
         (int)$u['firm'] > 0 ? $has['works'][] = [[$id], $who + ['firm' => "[[f:{$u['firm']}]]"], $u] : null;
         (int)$u['gangPRESIDENT'] === $id ? $has['heads'][] = [[$id], $who + ['gang' => "[[g:{$u['gangID']}]]"], $u] : null;
     }
-    foreach ($db->all("SELECT `a`, `b`, `won_a` + `won_b` AS `n` FROM `v4_resident_ties` WHERE `kind` = 'feud' ORDER BY `a`, `b` LIMIT 12") as $t) {
+    foreach ($db->all("SELECT `a`, `b`, `won_a` + `won_b` AS `n` FROM `v4_resident_ties` WHERE `kind` = 'feud' AND `won_a` + `won_b` > 1 ORDER BY `a`, `b` LIMIT 12") as $t) {
         $has['tied'][] = [[(int)$t['a'], (int)$t['b']], ['who' => $p((int)$t['a']), 'them' => $p((int)$t['b']), 'n' => (string)(int)$t['n']]];
     }
     foreach ($db->all("SELECT `target`, SUM(`amount`) AS `sum` FROM `v3_bounties` WHERE `status` = 'open' AND `target` IN ({$ids}) GROUP BY `target`") as $b) {

@@ -13,7 +13,7 @@ declare(strict_types=1);
  * something about the election. Most weeks that comes to about 25 points with the crowd that is theirs. A player can do 56.
  *
  * VOTING. Everybody who lives in the city, in one statement for each city (hall_poll_city): what the policy means to their trade and temper, their own party, somebody
- * from their gang, one of their own great house or a house of kin, and never mind one it has a feud with (great_sides()), the way the wind blows for a party this week, whoever pays their wages, how they get on with a player who is standing, a candidate's name in the city and how they behaved in the office, never their rival, gladly their rival's rival, and a mood of their own.
+ * from their gang, one of their own great house or a house of kin, and never mind one it has a feud with (great_sides()), whoever sits in the same chapel (faith_sides()), the way the wind blows for a party this week, whoever pays their wages, how they get on with a player who is standing, a candidate's name in the city and how they behaved in the office, never their rival, gladly their rival's rival, and a mood of their own.
  * More of them make up their minds each day. It is counted afresh about four times a day until Monday.
  *
  * IN OFFICE. One look at each Don every hour or so (hall_resident_rule): a cut that suits party and temper, a public work when the fund has it, a promise kept or, by temper, broken
@@ -86,14 +86,14 @@ function hall_next_city(array &$m, string $key): int
 }
 
 /** Those in a city who would stand for next week, whoever wants it most first: rows of users with trade, temper, wants. One query, on the city's residents. */
-function hall_hopefuls(int $city, string $week, int $now): array
+function hall_hopefuls(int $city, string $week): array
 {
     global $db;
     return $db->all('SELECT `u`.*, `r`.`trade`, `r`.`temper`, `r`.`starts`, ' . MCC_HALL_DRIVE_SQL . ' AS `drive`, ' . MCC_HALL_DRIVE_SQL . " + 12 * LOG10(1 + COALESCE(`s`.`clout`, 0)) + CRC32(CONCAT('luck/', ?, '/', `r`.`userid`)) % 30 AS `wants`
         FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` LEFT JOIN `v4_resident_sway` AS `s` ON `s`.`userid` = `r`.`userid`
-        WHERE `r`.`state` = 1 AND `r`.`home` = ? AND `u`.`location` = ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND `u`.`level` >= ? AND `u`.`signedup` <= ? AND `u`.`money` >= ? AND " . MCC_HALL_DRIVE_SQL . ' >= ?
+        WHERE `r`.`state` = 1 AND `r`.`home` = ? AND `u`.`location` = ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND `u`.`level` >= ? AND `u`.`money` >= ? AND " . MCC_HALL_DRIVE_SQL . ' >= ?
             AND NOT EXISTS (SELECT 1 FROM `v4_hall_candidates` AS `c` WHERE `c`.`week` = ? AND `c`.`userid` = `r`.`userid`)
-        ORDER BY `wants` DESC, `r`.`userid` LIMIT ' . MCC_HALL_R_LOOK, [$week, $city, $city, MCC_HALL_STAND_LEVEL, $now - MCC_HALL_STAND_DAYS * 86400, MCC_HALL_DEPOSIT, MCC_HALL_R_DRIVE, $week]);
+        ORDER BY `wants` DESC, `r`.`userid` LIMIT ' . MCC_HALL_R_LOOK, [$week, $city, $city, MCC_HALL_STAND_LEVEL, MCC_HALL_DEPOSIT, MCC_HALL_R_DRIVE, $week]);
 }
 
 /** The parties of one city choose who stands, as far as they have not yet: at most MCC_HALL_R_AT_ONCE posters go up. Returns who, [userid => party]. */
@@ -101,8 +101,8 @@ function hall_nominate(int $city, ?int $now = null): array
 {
     global $db;
     $now ??= time();
-    $week = hall_next_week($now);
-    if (!hall_has_residents($week) || !hall_posters_open($now)) {
+    $week = hall_ahead($city, $now);
+    if (!hall_has_residents($week) || !hall_posters_open($now, $city)) {
         return [];
     }
     $up = array_column($db->all('SELECT `c`.`party` FROM `v4_hall_candidates` AS `c` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `c`.`userid` WHERE `c`.`week` = ? AND `c`.`city` = ?', [$week, $city]), 'party');
@@ -110,7 +110,7 @@ function hall_nominate(int $city, ?int $now = null): array
         return [];
     }
     $out = $passed = [];
-    foreach (hall_hopefuls($city, $week, $now) as $u) {
+    foreach (hall_hopefuls($city, $week) as $u) {
         if (count($out) >= MCC_HALL_R_AT_ONCE) {
             break;
         }
@@ -136,12 +136,12 @@ function hall_nominate(int $city, ?int $now = null): array
     return $out;
 }
 
-/** Every resident on a ballot who is up, in town and free goes round one crowd. One query, and one to write it down. Returns how many did. */
-function hall_canvass(?int $now = null): int
+/** Every resident on a ballot who is up, in town and free goes round one crowd. One query, and one to write it down. $week: next week's, or the key of an election that was called. Returns how many did. */
+function hall_canvass(?int $now = null, ?string $week = null): int
 {
     global $db;
     $now ??= time();
-    $week = hall_next_week($now);
+    $week ??= hall_next_week($now);
     if (!hall_has_residents($week)) {
         return 0;
     }
@@ -149,7 +149,7 @@ function hall_canvass(?int $now = null): int
     foreach ($db->all('SELECT `c`.`userid`, `c`.`city`, `r`.`trade`, `r`.`starts` FROM `v4_hall_candidates` AS `c` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `c`.`userid` INNER JOIN `users` AS `u` ON `u`.`userid` = `c`.`userid`
         WHERE `c`.`week` = ? AND `r`.`state` = 1 AND `u`.`location` = `c`.`city` AND `u`.`hospital` = 0 AND `u`.`jail` = 0', [$week]) as $c) {
         $crowds = array_keys(hall_crowds((int)$c['city']));
-        if (!$crowds || !resident_awake((int)$c['starts'], $now)) {
+        if (!$crowds || ($week[0] !== 'S' && !resident_awake((int)$c['starts'], $now))) {        // nobody sleeps through an election that takes an hour
             continue;
         }
         $own = array_values(array_intersect(hall_politics()['crowds'][$c['trade']] ?? [], $crowds))[0] ?? $crowds[0];
@@ -179,7 +179,7 @@ function hall_poll_city(int $city, ?int $now = null): array
 {
     global $db;
     $now ??= time();
-    $week = hall_next_week($now);
+    $week = hall_ahead($city, $now);
     if (!hall_has_residents($week)) {
         return [];
     }
@@ -207,6 +207,10 @@ function hall_poll_city(int $city, ?int $now = null): array
     $sides = great_sides($ids);                          // engine/mods/ResidentHouses.php
     if ($sides) {
         $joins[] = 'LEFT JOIN `v4_lives` AS `l` ON `l`.`userid` = `r`.`userid`';
+    }
+    $pews = faith_sides($ids, (bool)array_filter($names, fn (array $p): bool => !$p['resident'] && $p['soul'] === ''));      // engine/mods/FaithChapels.php: nothing of it with a player on the ballot
+    if ($pews) {
+        $joins[] = 'LEFT JOIN `v4_believers` AS `fb` ON `fb`.`userid` = `r`.`userid`';
     }
     $folk = array_column(hall_words()['folk'], 'n');
     $folk = array_combine(array_keys(hall_words()['folk']), $folk);
@@ -239,11 +243,17 @@ function hall_poll_city(int $city, ?int $now = null): array
             if (isset($sides[$id])) {                                    // family, and those the family does not speak to
                 $sum[] = $sides[$id];
             }
+            if (isset($pews[$id])) {                                     // somebody from the same pew, or from across the road
+                $sum[] = $pews[$id];
+            }
             if ($k['firms'] !== null) {                                  // whoever pays the wages
                 $sum[] = '6 * COALESCE(`j`.`firm` IN (' . implode(', ', array_map(intval(...), explode(',', (string)$k['firms']))) . '), 0)';
             }
             if ($p['resident'] && ($gate = string_votes($id, $now))) {   // what they said to people from a city that was under water
                 $sum[] = hall_case_sql('`r`.`temper`', $gate);
+            }
+            if ($p['resident'] && ($ran = act_votes($id, $now))) {       // and how they ran a city that burned, or struck gold
+                $sum[] = hall_case_sql('`r`.`temper`', $ran);
             }
             if (!$p['resident']) {                                       // a player they have had dealings with
                 $joins[] = "LEFT JOIN `v4_resident_bonds` AS `b{$i}` ON `b{$i}`.`resident` = `r`.`userid` AND `b{$i}`.`userid` = {$id}";
@@ -261,7 +271,7 @@ function hall_poll_city(int $city, ?int $now = null): array
         foreach (array_keys($sums) as $n => $candidate) {
             $pick .= " WHEN `x`.`s{$n}` THEN {$candidate}";
         }
-        $day = min(6, max(0, (int)(7 - turf_week_left($now) / 86400)));
+        $day = min(6, max(0, (int)hall_gone($city, $now)));
         foreach ($db->all("SELECT `v`, COUNT(*) AS `n` FROM (SELECT CASE {$best}{$pick} ELSE 0 END AS `v` FROM (SELECT " . implode(', ', $sums) . ' FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` LEFT JOIN `v4_firm_staff` AS `j` ON `j`.`userid` = `r`.`userid` ' . implode(' ', $joins)
             . " WHERE `r`.`state` = 1 AND `r`.`home` = ? AND CRC32(CONCAT('polls/{$week}/', `r`.`userid`)) % 100 < ?) AS `x`) AS `y` GROUP BY `v`", [$city, MCC_HALL_R_TURNOUT[0] + MCC_HALL_R_TURNOUT[1] * $day]) as $r) {
             $votes[(int)$r['v']] = (int)$r['n'];

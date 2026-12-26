@@ -361,7 +361,7 @@ function firm_wage_resident(array $f, int $who): bool
 /** Pay that has left the till of $f: to a player in the hand, to a resident among what they have put by, where nobody can get at it (resident_purses()). */
 function firm_wage_give(array $f, int $who, int $n): void
 {
-    firm_wage_resident($f, $who) ? resident_purses([$who => $n]) : wallet_give($who, 'money', $n);
+    firm_wage_resident($f, $who) ? resident_purses([$who => $n], econ_living((int)$f['city'])) : wallet_give($who, 'money', $n);
 }
 
 /** Pay what is owed in wages, as far as the till goes. The company is locked; $f['till'] is changed. Returns what was paid. */
@@ -569,7 +569,8 @@ function firm_settle(int $id, int $steps = MCC_FIRM_STEPS): int
             }
             $env = $world[$d] + ['day' => $d, 'dow' => firm_dow($d)];
             $env['sky'] = $d === $today - 1 ? firm_sky_now($env['sky'], $f['city']) : $env['sky'];
-            $env = $f['npc'] ? resident_firm_env($f['kind'], $env) : ['crowd' => firm_market($d, $f['kind'], $env['active'])] + $env;
+            $alone = !$f['npc'] || econ_alone($f);                 // no player at a post, owed a wage or asking for one: only then do bad times in the city reach it
+            $env = $f['npc'] ? resident_firm_env($f['kind'], $env, (int)$f['city'], $alone) : ['crowd' => firm_market($d, $f['kind'], $env['active'])] + $env;
             $end = firm_midnight($d);
             $staff = firm_not_out($f, firm_staff($id, $f['kind']));
             $staff = $f['npc'] ? resident_firm_hours($staff, $end) : $staff;
@@ -584,7 +585,7 @@ function firm_settle(int $id, int $steps = MCC_FIRM_STEPS): int
             $seen = $staff && $open && (!$f['npc'] || array_filter($staff, fn (array $s): bool => (int)$s['user_level'] !== 0)) ? firm_turns_night($f, $d) : [];      // what the workers saw to that day: FirmTurn.php
             [$f, $r] = firm_day($f, $staff, $env);
             if ($f['npc']) {                                      // the ordinary hands, whom no player's company has: engine/mods/ResidentHands.php
-                resident_hands_day($f, $r, (float)$env['crowd'], $end, $open);
+                resident_hands_day($f, $r, (float)$env['crowd'], $end, $open, $alone ? econ_cost((int)$f['city']) : max(1.0, econ_cost((int)$f['city'])), $alone && econ_striking($f, $d));
             }
             firm_event_turn($f, $d, $r['notes']);
             if (!empty($f['moved'])) {                            // an old question answered itself, and it cost something
@@ -594,7 +595,10 @@ function firm_settle(int $id, int $steps = MCC_FIRM_STEPS): int
             $npc = array_flip(array_column(array_filter($staff, fn (array $s): bool => (int)$s['user_level'] === 0), 'userid'));
             if ($npc) {                                            // a resident puts by what a post pays, and has no more in their pocket for it: one write for all of them, and nobody's row is held
                 $db->exec('UPDATE `v4_firm_staff` SET `earned` = `earned` + `wage` WHERE `userid` IN (' . implode(', ', array_keys($npc)) . ')');
-                resident_purses(array_intersect_key($r['paid'], $npc));
+                resident_purses(array_intersect_key($r['paid'], $npc), econ_living((int)$f['city']));
+            }
+            if (!$f['npc'] && $r['paid'] && !$r['owed'] && among_wages_real((int)$f['owner'], $r['paid'], $npc)) {
+                among_did((int)$f['owner'], 'wages', (int)$f['city'], 1, (string)$f['name']);      // everybody was paid, not only the owner's own other name, and in that city they know it (engine/mods/Among.php)
             }
             foreach (array_diff_key($r['paid'], $npc) as $uid => $n) {
                 if ($n > 0) {

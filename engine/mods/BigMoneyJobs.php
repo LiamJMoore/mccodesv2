@@ -115,21 +115,22 @@ function big_job_odds(array $job, array $pulse, string $lean, int $covered, arra
 }
 
 /**
- * What a robbery goes by: [how trade and the police stand, the lean of the Hall], for big_job_odds(). When somebody had the policy changed, or the police sent, that is kept out of it where a player is in the
+ * What a robbery goes by: [how trade and the police stand, the lean of the Hall], for big_job_odds(). When somebody had the policy changed, or the police sent, or trade is bad because cities fell out, that is kept out of it where a player is in the
  * company, in the gang that means to rob or in the gang it would cost: then it is as it would have been. $covered: the gang the company pays, or 0. $lock: under the locks of big_job_end().
  */
 function big_job_air(array $job, int $covered, bool $lock = false): array
 {
     $city = (int)$job['city'];
     [$pulse, $lean, $told, $sent] = [big_pulse($city), big_hall($city)['lean'], big_told($city), big_told_police($city)];
-    if (!$told && !$sent) {
+    $quarrel = nation_slump($city);
+    if (!$told && !$sent && !$quarrel) {
         return [$pulse, $lean];
     }
     $till = $job['kind'] === 'till';
     if ((!$till || string_firm_free((int)$job['target'], $lock)) && !string_players_in([(int)$job['gang'], $till ? $covered : (int)$job['target']], $lock)) {
         return [$pulse, $lean];
     }
-    return [($sent ? ['crack' => 0] : []) + $pulse, $told ? MCC_BIG_LEAN[hall_state()[$city]['own_policy']] ?? 'even' : $lean];
+    return [($sent ? ['crack' => 0] : []) + ($quarrel ? ['state' => 'even'] : []) + $pulse, $told ? MCC_BIG_LEAN[hall_state()[$city]['own_policy']] ?? 'even' : $lean];
 }
 
 /** Players on each side of these jobs: job => ['crew' => n, 'law' => n]. */

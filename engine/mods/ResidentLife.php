@@ -99,6 +99,12 @@ function resident_live(int $id): void
         if (resident_grudge($r, $u, $marks) || resident_war_turn($u) || resident_duels($id, $u)) {
             return;
         }
+        foreach ($GLOBALS['mcc_resident_leads'] as $lead) {                       // what another module has put in their head
+            if (($did = $lead($r, $u, $marks)) !== '') {
+                resident_did($id, $did);
+                return;
+            }
+        }
         $w = resident_words()['trades'][$r['trade']][2] ?? [];
         $does = ['work' => 1 + ($w['work'] ?? 0), 'train' => 2, 'market' => 2 + ($w['market'] ?? 0), 'auction' => $w['auction'] ?? 0, 'stocks' => $w['stocks'] ?? 0, 'street' => 1 + ($w['street'] ?? 0), 'travel' => $w['travel'] ?? 1];
         foreach ($GLOBALS['mcc_resident_does'] as $what => $more) {              // what other modules have added
@@ -169,7 +175,7 @@ function resident_news(string $kind, int $id, string $text, int $city = 0, int $
     $n = $db->insert('v4_resident_news', ['at' => time(), 'kind' => $kind, 'a' => $id, 'b' => $b, 'gang' => $gang, 'city' => $city, 'big' => $big, 'text' => substr($text, 0, 200)]);
     life_heard($kind, $id, $text, $big, $b);                             // it may be a line of their life (engine/mods/ResidentLives.php)
     if ($n % 200 === 0) {
-        $db->exec('DELETE FROM `v4_resident_news` WHERE `id` < ? AND (`big` < 2 OR `at` < ?)', [$n - MCC_RESIDENT_NEWS_KEEP[0], time() - MCC_RESIDENT_NEWS_KEEP[1]]);
+        $db->exec('DELETE FROM `v4_resident_news` WHERE `id` < ? AND (`big` < 2 OR `at` < ?) ORDER BY `id` LIMIT 1000', [$n - MCC_RESIDENT_NEWS_KEEP[0], time() - MCC_RESIDENT_NEWS_KEEP[1]]);
     }
 }
 
@@ -282,6 +288,9 @@ function resident_journey(array $r, array $u): bool
     global $db;
     [$at, $home] = [(int)$u['location'], (int)$r['home']];
     $to = $at !== $home && random_int(1, 3) > 1 ? $home : (int)$db->value('SELECT `cityid` FROM `cities` WHERE `cityminlevel` <= ? AND `cityid` <> ? ORDER BY RAND() LIMIT 1', [(int)$u['level'], $at], 0);
+    if ($to !== $home && random_int(1, 30) <= nation_border_weighs($home, $to)) {
+        return false;                                                // the border is shut to people from there, or there is a man with a tin (NationTies.php)
+    }
     return $to > 0 && random_int(1, 2) === 1 && travel_start((int)$u['userid'], $to) === null;
 }
 

@@ -271,14 +271,15 @@ function resident_as(array $user, callable $do): mixed
     }
 }
 
-/** Run some of the residents' business without waiting for locks, and without its trouble becoming the page's. */
+/** Run some of the residents' business without waiting for locks, and without its trouble becoming the page's. Inside another of these the database is not told again, nor told to wait before the outer one is over. */
 function resident_quietly(callable $do): mixed
 {
     global $db;
     $was = $GLOBALS['mcc_db_throw'] ?? false;
-    $GLOBALS['mcc_db_throw'] = true;
+    $inside = $GLOBALS['mcc_resident_hush'] ?? false;
+    $GLOBALS['mcc_db_throw'] = $GLOBALS['mcc_resident_hush'] = true;
     try {
-        $db->run('SET SESSION innodb_lock_wait_timeout = 0');
+        $inside || $db->run('SET SESSION innodb_lock_wait_timeout = 0');
         return $do();
     } catch (Throwable $e) {
         // 1205: somebody else holds the row. That is ordinary, and their turn comes round again
@@ -288,7 +289,8 @@ function resident_quietly(callable $do): mixed
         return null;
     } finally {
         $GLOBALS['mcc_db_throw'] = $was;
-        $db->run('SET SESSION innodb_lock_wait_timeout = ' . MCC_DB_WAIT);
+        $GLOBALS['mcc_resident_hush'] = $inside;
+        $inside || $db->run('SET SESSION innodb_lock_wait_timeout = ' . MCC_DB_WAIT);
     }
 }
 
@@ -470,11 +472,14 @@ function resident_arrive(int $here): int
     return $id;
 }
 
-/** Nobody is counting on `r`, a resident: no lot with their bid on it or a bid on theirs, no job a player has on that needs them, no fight they are in, no ballot they are on and no office they hold. */
-const MCC_RESIDENT_FREE_SQL = "NOT EXISTS (SELECT 1 FROM `v3_auctions` AS `a` WHERE `a`.`status` = 'open' AND (`a`.`bidder` = `r`.`userid` OR (`a`.`seller` = `r`.`userid` AND `a`.`bidder` > 0)))
-            AND NOT EXISTS (SELECT 1 FROM `v4_resident_jobs` AS `j` WHERE `j`.`state` = 'open' AND (`j`.`resident` = `r`.`userid` OR (`j`.`kind` = 'settle' AND `j`.`ref` = `r`.`userid`)))
+/** Nobody is counting on `r`, a resident: nothing a player is in the middle of with them (engine/mods/Among.php), no lot with their bid on it or a bid on theirs, no job a player has on that needs them, no fight they are in, no ballot they are on and no office they hold. */
+const MCC_RESIDENT_FREE_SQL = "NOT EXISTS (SELECT 1 FROM `v4_among_kept` AS `ak` WHERE `ak`.`resident` = `r`.`userid`) AND `r`.`userid` NOT IN (SELECT `ab`.`bidder` FROM `v3_auctions` AS `ab` WHERE `ab`.`status` = 'open') AND `r`.`userid` NOT IN (SELECT `ac`.`seller` FROM `v3_auctions` AS `ac` WHERE `ac`.`status` = 'open' AND `ac`.`bidder` > 0)
+            AND NOT EXISTS (SELECT 1 FROM `v4_resident_jobs` AS `j` WHERE `j`.`state` = 'open' AND `j`.`resident` = `r`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v4_resident_jobs` AS `js` WHERE `js`.`state` = 'open' AND `js`.`kind` = 'settle' AND `js`.`ref` = `r`.`userid`)
             AND NOT EXISTS (SELECT 1 FROM `v4_fights` AS `f` WHERE `f`.`defender` = `r`.`userid` AND `f`.`state` IN ('on', 'won'))
             AND NOT EXISTS (SELECT 1 FROM `v4_hall_candidates` AS `hc` WHERE `hc`.`userid` = `r`.`userid` AND `hc`.`settled` = 0) AND NOT EXISTS (SELECT 1 FROM `v4_hall_terms` AS `ht` WHERE `ht`.`userid` = `r`.`userid` AND `ht`.`closed` = 0 AND `ht`.`ousted` = 0)";
+/** And nobody is watching them (GodChosen.php): asked of whoever is to leave the city for good, and of nobody else. */
+const MCC_RESIDENT_GO_SQL = MCC_RESIDENT_FREE_SQL . '
+            AND NOT EXISTS (SELECT 1 FROM `v4_god_chosen` AS `gc` WHERE `gc`.`userid` = `r`.`userid` AND `gc`.`ended` = 0)';
 
 /** Send one away, those no player knows first. They take their goods off the market and are not seen again until the city needs them. */
 function resident_depart(int $id = 0): int
@@ -482,14 +487,14 @@ function resident_depart(int $id = 0): int
     global $db;
     if ($id === 0) {
         // nearly always there is somebody no player has met, with nothing to look after: the last of those to come
-        $id = (int)$db->value("SELECT `r`.`userid` FROM `v4_residents` AS `r` WHERE `r`.`state` = 1 AND " . MCC_RESIDENT_FREE_SQL . "
+        $id = (int)$db->value("SELECT `r`.`userid` FROM `v4_residents` AS `r` WHERE `r`.`state` = 1 AND " . MCC_RESIDENT_GO_SQL . "
             AND NOT EXISTS (SELECT 1 FROM `v4_resident_bonds` AS `b` WHERE `b`.`resident` = `r`.`userid`) AND NOT EXISTS (SELECT 1 FROM `gangs` AS `g` WHERE `g`.`gangPRESIDENT` = `r`.`userid`)
             AND NOT EXISTS (SELECT 1 FROM `v4_firms` AS `o` WHERE `o`.`owner` = `r`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v3_bounties` AS `y` WHERE `y`.`target` = `r`.`userid` AND `y`.`status` = 'open') ORDER BY `r`.`came` DESC, `r`.`userid` DESC LIMIT 1", [], 0);
     }
     if ($id === 0) {
         // not while they hold the top bid on a lot, whoever a player has paid a fee to have found last of all, and presidents late, and owners of companies before them: their people have to be seen to
         $id = (int)$db->value("SELECT `r`.`userid` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` LEFT JOIN `gangs` AS `g` ON `g`.`gangPRESIDENT` = `r`.`userid`
-            WHERE `r`.`state` = 1 AND " . MCC_RESIDENT_FREE_SQL . "
+            WHERE `r`.`state` = 1 AND " . MCC_RESIDENT_GO_SQL . "
             ORDER BY EXISTS (SELECT 1 FROM `v3_bounties` AS `y` WHERE `y`.`target` = `r`.`userid` AND `y`.`status` = 'open' AND `y`.`placer` NOT IN (SELECT `userid` FROM `v4_residents`)), `g`.`gangID` IS NOT NULL, EXISTS (SELECT 1 FROM `v4_firms` AS `o` WHERE `o`.`owner` = `r`.`userid`), (SELECT COUNT(*) FROM `v4_resident_bonds` AS `b` WHERE `b`.`resident` = `r`.`userid`), `r`.`came` DESC LIMIT 1", [], 0);
     }
     if ($id === 0) {

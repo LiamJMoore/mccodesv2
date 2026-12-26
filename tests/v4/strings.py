@@ -26,6 +26,8 @@ def php(*args):
 c = dict(re.findall(r"['\"](hostname|username|password|database)['\"]\s*=>\s*['\"]([^'\"]*)", open(os.path.join(ROOT, "config.php")).read()))
 r = php("tools/dev/setup.php", f"--host={c['hostname']}", f"--user={c['username']}", f"--pass={c['password']}", f"--db={c['database']}", "--force", "--world")
 sql("UPDATE settings SET conf_value = '4000000000' WHERE conf_name = 'engine_resident_due'")
+sql("DELETE FROM settings WHERE conf_name = 'engine_acts_alone'")
+sql("INSERT INTO settings (conf_name, conf_value, data_type) VALUES ('engine_acts_alone', '0', 'string')")        # no fire of its own accord in the weeks this plays through: a city that burns cannot be flooded
 sql("UPDATE cron_times SET last_run = NOW() + INTERVAL 1 DAY")
 check(r.returncode == 0, "a whole world, with fourteen cities", r.stdout[-300:] + r.stderr[-300:])
 r = php("tests/v4/strings_engine.php")
@@ -103,7 +105,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     n = num(STRINGS)
     flood = {"do": "pull", "kind": "flood", "city": 1}
     body = a.get(P, dict(flood, verf=token(a.get(P)[2], "value='flood'")))[2]
-    check(num(STRINGS) == n and "residents live there" in body and "name='confirm' value='1'" in body, "a flood is looked at first, and nothing has happened yet", page_of(body)[:400])
+    check(num(STRINGS) == n and "residents live there" in body and "name='confirm' value='1'" in body, "a flood is looked at first, and nothing has happened yet", [num(STRINGS) - n, re.findall(r"<[^>]*(?:notice|data-outcome)[^>]*>.*?</", body, re.S)[:3], sql("SELECT id, kind, slot, ended FROM v4_strings WHERE slot IS NOT NULL"), sql("SELECT home, COUNT(*) FROM v4_residents WHERE state = 1 GROUP BY home")])
     for bad in ({"city": 999}, {"city": "1 OR 1=1"}, {"city": ""}, {"city[]": 1}, {"kind": "earthquake"}, {"kind": "gang", "a": 999999, "strength": 3}, {"kind": "gang", "a": 1, "strength": 77}):
         code, _, back = a.get(P, {**flood, "city": 999, **bad, "confirm": 1, "verf": token(a.get(P)[2], "value='flood'")})
         if code != 200 or num(STRINGS) != n or "Warning" in back:
