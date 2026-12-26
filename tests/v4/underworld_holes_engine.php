@@ -123,11 +123,11 @@ foreach ($db->all("SELECT `c`.`TABLE_NAME` AS `t`, `c`.`COLUMN_NAME` AS `c` FROM
         $of[$c['t']][] = "`{$c['c']}` IN ({$P1}, {$frozen})";
     }
 }
-/** All of it, as it is now: table => its rows. A gang's own strength for war is read off its people, who have lives of their own, but nobody lives here while this runs; and whom a gang of residents is cross with is its own affair. */
+/** All of it, as it is now: table => its rows. A gang's own strength for war is read off its people, who have lives of their own, but nobody lives here while this runs. */
 $rows = function () use ($db, $of, $P1, $frozen, $lodger, $hand, $backed, $priced, $odd): array {
     $out = [];
     foreach ($of as $t => $by) {
-        $all = array_map(fn (array $r): string => (string)json_encode(array_diff_key($r, $t === 'v4_resident_gangs' ? ['foe' => 1, 'foe_why' => 1, 'feud' => 1] : []), JSON_PARTIAL_OUTPUT_ON_ERROR), $db->all("SELECT * FROM `{$t}` WHERE " . implode(' OR ', $by)));
+        $all = array_map(fn (array $r): string => (string)json_encode($r, JSON_PARTIAL_OUTPUT_ON_ERROR), $db->all("SELECT * FROM `{$t}` WHERE " . implode(' OR ', $by)));
         sort($all);
         $out[$t] = $all;
     }
@@ -292,6 +292,46 @@ $try('two days', function () use (&$turns): ?string {
     return null;
 });
 check($turns > 100 && $harm === [], 'a hundred turns and more, and everything of the players is as it was', [$turns, $harm]);
+
+echo "# what gives it away\n";
+$rest();
+$db->exec("UPDATE `v4_uw_cases` SET `slot` = NULL, `ended` = 1, `stage` = 'closed'");
+$db->exec('DELETE FROM `v4_uw_ears`');
+[$x, $y] = uw_test_city([[4, 14, 300000], [4, 14, 300000]]);
+$purse = fn (array $who): array => array_column($db->all('SELECT `userid`, `money` FROM `users` WHERE `userid` IN (' . implode(', ', $who) . ')'), 'money', 'userid');
+$charges = function (string $kind) use ($db, $x): string {               // every word it can be read out in
+    return implode(' / ', array_unique(array_map(fn (int $n): string => uw_bureau_charge(uw_bureau_piece($kind, 5, 'x', '', $n, true, time())), range(1, 40))));
+};
+$plain = array_merge(...array_values(array_filter(require 'engine/underworld/bureau.php', fn (string $k): bool => str_starts_with($k, 'charge_') && !in_array($k, ['charge_ear', 'charge_other'], true), ARRAY_FILTER_USE_KEY)));
+check(!array_diff(explode(' / ', $charges('ear')), $plain), 'what somebody inside has told is read out in court in words that are used for other things too', $charges('ear'));
+check(!array_diff(explode(' / ', $charges('tip')), $plain), 'and so is what came by telephone', $charges('tip'));
+$who = $people($x)[2];
+$was = $purse([$who]);
+$no = uw_ear_plant($x, 'gang', $y, time(), $who);
+check($no === null && $purse([$who]) === $was, 'whoever talks to another gang has no more on them after it: everybody can read that on their page', [$no, $was, $purse([$who])]);
+$file($x, 'charge');
+$GLOBALS['mcc_bureau_luck'] = ['present' => true, 'juror' => true] + $quiet;
+uw_bureau_with(uw_case($x)['id'], time(), function (array &$c) use ($boss, $x): void {
+    $c['st'] = ['charges' => ['x', 'y', 'z'], 'boss' => $boss($x), 'boss_name' => 'X'] + $c['st'];
+});
+uw_bureau_turn(uw_case($x), time());
+$jury = array_column(uw_case($x)['st']['jury'], 'id');
+$was = $purse($jury);
+uw_bureau_turn(uw_case($x), time() + 60);
+check(array_sum(array_column(uw_case($x)['st']['jury'], 'paid')) > 0 && $purse($jury) === $was, 'nor has one of the jury, who are named', [$was, $purse($jury)]);
+for ($n = $gone = 0; $n < 60; $n++) {                                    // one treaty in three is a quiet one
+    $db->exec('DELETE FROM `v4_pacts` WHERE `a` IN (?, ?)', [$x, $y]);
+    uw_tie_set($x, $y, ['kind' => 'friend', 'trust' => 60, 'pact' => 0, 'since' => time() - 2 * 86400]);
+    uw_paper($x, $y, time());
+    $gone += array_filter(uw_ties_shown(), fn (array $t): bool => $t['a'] === min($x, $y) && $t['b'] === max($x, $y)) ? 0 : 1;
+}
+check($gone === 0, 'two who have been friends for all to read do not vanish from the page the day they sign', $gone);
+$db->exec('UPDATE `v4_resident_gangs` SET `foe` = 0, `foe_why` = "", `feud` = ? WHERE `gang` = ?', [$long = time() + 8 * 86400, $member]);
+foreach ([[$x, $y], [$x, $member]] as [$by, $on]) {
+    uw_tie_set($by, $on, ['kind' => 'truce', 'trust' => 0, 'since' => time() - 86400, 'until' => time() + 9 * 86400]);
+}
+uw_truce_broken($x, $y, time());
+check($one('SELECT `feud` FROM `v4_resident_gangs` WHERE `gang` = ?', [$member]) === $long, 'a gang with a player in it is not sent to war a week sooner over somebody else\'s truce', $one('SELECT `feud` FROM `v4_resident_gangs` WHERE `gang` = ?', [$member]) - time());
 
 echo "\n" . ($failed ? "{$failed} failed" : 'all good') . "\n";
 exit($failed ? 1 : 0);

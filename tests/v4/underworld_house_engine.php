@@ -185,9 +185,10 @@ $db->exec('UPDATE `users` SET `level` = 30, `money` = 40000 WHERE `gang` IN (?, 
 $sum = $money();
 $talks = array_values(array_diff($in($d), [$boss($d)]));
 check(uw_ear_plant($d, 'law', 0, $now, $boss($d)) !== null && uw_ear_plant($d, 'aunt', 0, $now) !== null && uw_ear_plant($d, 'gang', $d, $now) !== null && uw_ear_plant($d, 'gang', $theirs, $now) !== null && uw_ear_plant($theirs, 'law', 0, $now, 3) !== null, 'not the boss, nor to an aunt, to themselves or to players');
-$had = [$kitty($b), (int)$db->value('SELECT `money` FROM `users` WHERE `userid` = ?', [$talks[0]])];
+$spent = fn (): int => -(int)$db->value("SELECT COALESCE(SUM(`money`), 0) FROM `v4_resident_book` WHERE `kind` = 'living'");
+$had = [$kitty($b), (int)$db->value('SELECT `money` FROM `users` WHERE `userid` = ?', [$talks[0]]), $spent()];
 check(($no = uw_ear_plant($d, 'gang', $b, $now, $talks[0])) === null, 'one is bought', $no);
-check($kitty($b) < $had[0] && $had[0] - $kitty($b) === (int)$db->value('SELECT `money` FROM `users` WHERE `userid` = ?', [$talks[0]]) - $had[1] && $money() === $sum, 'out of one kitty and into one pocket');
+check($kitty($b) < $had[0] && $had[0] - $kitty($b) === $spent() - $had[2] && $money() === $sum - ($spent() - $had[2]) && (int)$db->value('SELECT `money` FROM `users` WHERE `userid` = ?', [$talks[0]]) === $had[1], 'out of one kitty and spent by the evening, so that nobody sees it in a pocket');
 $db->exec('UPDATE `users` SET `jail` = 101 WHERE `userid` = ?', [$talks[1]]);
 check(uw_ear_plant($d, 'law', 0, $now, $talks[1]) === null && $jail($talks[1]) === 51, 'one has their time cut in half by a detective');
 check(uw_ear_plant($d, 'law', 0, $now, $talks[0]) !== null && uw_ear_plant($d, 'law', 0, $now, $talks[2]) !== null && count(uw_ears($d)) === 2, 'nobody talks twice, and two in one gang is enough');

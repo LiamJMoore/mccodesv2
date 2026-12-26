@@ -49,8 +49,7 @@ PAGES = ["underworld.php" + at for at in ("", "?at=gangs", "?at=sides", "?at=law
     + ["gangcentral.php", "gangwars.php", "wire.php", "newspaper.php", "power.php", "record.php", "pacts.php", "follow.php", "world.php", "year.php", "history.php", "chronicle.php", "stories.php", "residents.php", "kingmaker.php", "heist.php", "turf.php",
        "firms.php", "jail.php", "hospital.php", "halloffame.php", "bounties.php", "spy.php", "vaults.php", "founders.php", "dynasties.php", "explore.php", "streets.php", "events.php", "mailbox.php", "userlist.php", "search.php", "thetwelve.php", "ledger.php"] \
     + [f"pacts.php?g={x}" for x in g[:4]] + [f"viewuser.php?u={u}" for u in who[:40]]
-CASH = r"(?<=<dt>Cash on them</dt><dd>)[^<]*|"                        # what a resident has on them goes up and down all day
-CLOCK = re.compile(CASH + r"\d+ queries.*?(?=<)|verf[\"'= a-z]*value=[\"'][^\"']*[\"']|data-[a-z-]*=[\"'][^\"']*[\"']|\b\d+ (?:second|minute|hour)s?\b|\b\d?\d:\d\d(?::\d\d)?(?: ?[ap]m)?\b|(?i:just now|a moment ago)|\b[0-9a-f]{32,}\b|\d+(?:\.\d+)? ?ms", re.S)
+CLOCK = re.compile(r"\d+ queries.*?(?=<)|verf[\"'= a-z]*value=[\"'][^\"']*[\"']|data-[a-z-]*=[\"'][^\"']*[\"']|\b\d+ (?:second|minute|hour)s?\b|\b\d?\d:\d\d(?::\d\d)?(?: ?[ap]m)?\b|(?i:just now|a moment ago)|\b[0-9a-f]{32,}\b|\d+(?:\.\d+)? ?ms", re.S)
 
 
 def read(s):

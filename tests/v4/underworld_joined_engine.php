@@ -85,7 +85,8 @@ $players = fn (string $near): array => [
 ];
 /** Every dollar there is among residents. */
 $money = fn (): int => $one("SELECT (SELECT SUM(`kitty`) FROM `v4_resident_gangs`) + (SELECT SUM(`gangMONEY`) FROM `gangs`) + (SELECT SUM(`till`) FROM `v4_firms`) + (SELECT SUM(`money`) FROM `users`) + (SELECT COALESCE(SUM(`purse`), 0) FROM `v4_uw_cops`)
-    + (SELECT COALESCE(SUM(`held_a` + `held_b` + `held_d`), 0) FROM `v4_pacts` WHERE `state` = 'on') + (SELECT COALESCE(SUM(`saved`), 0) FROM `v4_resident_club`) + (SELECT COALESCE(SUM(`saved`), 0) FROM `v4_resident_means`)");
+    + (SELECT COALESCE(SUM(`held_a` + `held_b` + `held_d`), 0) FROM `v4_pacts` WHERE `state` = 'on') + (SELECT COALESCE(SUM(`saved`), 0) FROM `v4_resident_club`) + (SELECT COALESCE(SUM(`saved`), 0) FROM `v4_resident_means`)
+    - (SELECT COALESCE(SUM(`money`), 0) FROM `v4_resident_book` WHERE `kind` = 'living')");           // what was spent the same day and written down is not lost
 
 /* ---- a week ---- */
 

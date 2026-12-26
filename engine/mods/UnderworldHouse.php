@@ -865,9 +865,10 @@ function uw_ear_plant(int $gang, string $kind, int $for, int $now, int $who = 0)
             $paid = 0;
             if ($kind === 'gang') {
                 $paid = uw_house_ear_price((int)$u['level']);
-                if (!uw_kitty($for, -$paid) || !resident_pay($who, $paid, 'dues')) {
+                if (!uw_kitty($for, -$paid)) {
                     string_no('They cannot pay for one.');
                 }
+                resident_book('living', -$paid);         // spent, and not to be seen in their pocket
             } elseif ((int)$u['jail'] > 0) {             // what the law pays with is time
                 $why = 'cell';
                 $db->exec('UPDATE `users` SET `jail` = CEIL(`jail` / 2) WHERE `userid` = ? AND `user_level` = 0', [$who]);

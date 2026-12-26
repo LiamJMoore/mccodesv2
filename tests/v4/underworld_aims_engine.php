@@ -76,7 +76,8 @@ function at(int $gang, string $stage, array $st = [], int $tries = 0): void
 function all_money(): int
 {
     global $db;
-    return (int)$db->value('SELECT (SELECT SUM(`money` + `bankmoney`) FROM `users`) + (SELECT SUM(`kitty`) FROM `v4_resident_gangs`) + (SELECT SUM(`till`) FROM `v4_firms`) + (SELECT SUM(`gangMONEY`) FROM `gangs`) + (SELECT COALESCE(SUM(`held_a` + `held_b` + `held_d`), 0) FROM `v4_pacts`)');
+    return (int)$db->value('SELECT (SELECT SUM(`money` + `bankmoney`) FROM `users`) + (SELECT SUM(`kitty`) FROM `v4_resident_gangs`) + (SELECT SUM(`till`) FROM `v4_firms`) + (SELECT SUM(`gangMONEY`) FROM `gangs`) + (SELECT COALESCE(SUM(`held_a` + `held_b` + `held_d`), 0) FROM `v4_pacts`)')
+        - (int)$db->value("SELECT COALESCE(SUM(`money`), 0) FROM `v4_resident_book` WHERE `kind` = 'living'");           // spent the same day, and written down
 }
 
 function last_plan(int $gang): array

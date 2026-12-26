@@ -303,6 +303,8 @@ function uw_paper(int $a, int $b, int $now): int
                 if ($on === 0 || $db->value('SELECT `state` FROM `v4_pacts` WHERE `id` = ?', [$on]) !== 'on') {
                     string_no('Nobody signed.');
                 }
+                $t = uw_tie($a, $b);                     // friends everybody has been able to read about do not vanish from the page: this one is no secret
+                $t['kind'] === 'friend' && $t['since'] < $now && $db->exec('UPDATE `v4_pacts` SET `hidden` = 0 WHERE `id` = ?', [$on]);
             });
         } catch (DomainException) {
             return 0;
@@ -438,6 +440,9 @@ function uw_turn_now(int $gang, int $friend, int $now): ?string
 function uw_grudge(int $gang, int $with, int $now): void
 {
     global $db;
+    if (uw_free([$gang, $with]) !== null) {
+        return;                                          // it would be a player's war as well
+    }
     $db->exec("UPDATE `v4_resident_gangs` SET `foe` = ?, `foe_why` = 'grudge', `feud` = IF(EXISTS (SELECT 1 FROM `v4_uw_ties` WHERE `kind` = 'truce' AND `until` > ? AND (`a` = ? OR `b` = ?)), `feud`, LEAST(`feud`, ?)) WHERE `gang` = ?", [$with, $now, $gang, $gang, $now + random_int(12, 48) * 3600, $gang]);
 }
 

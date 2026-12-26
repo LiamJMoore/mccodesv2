@@ -334,9 +334,10 @@ $court = ['charges' => ['x', 'y', 'z'], 'boss' => uw_gang($b)['boss'], 'boss_nam
 $set($b, 'trial', [20, 20, 20], $court);
 $GLOBALS['mcc_bureau_luck'] = ['present' => true, 'juror' => true] + $quiet;
 $money = $value('SELECT SUM(`money`) FROM `users` WHERE `userid` IN (' . implode(', ', $ids) . ')');
+[$sum, $living] = [$all(), $book('living')];
 $turn($b, $now);
 $paid = array_values(array_filter(uw_case($b)['st']['jury'], fn (array $j): bool => $j['paid'] > 0));
-check(count($paid) === 1 && $value('SELECT SUM(`money`) FROM `users` WHERE `userid` IN (' . implode(', ', $ids) . ')') - $money === $paid[0]['paid'] && 400000 - $kitty($b) === $paid[0]['paid'] && $all() === $sum, 'a present for one of them comes out of the kitty', $paid);
+check(count($paid) === 1 && $value('SELECT SUM(`money`) FROM `users` WHERE `userid` IN (' . implode(', ', $ids) . ')') === $money && 400000 - $kitty($b) === $paid[0]['paid'] && $living - $book('living') === $paid[0]['paid'] && $all() === $sum, 'a present for one of them comes out of the kitty, and is spent before anybody can count it', $paid);
 check(!uw_bureau_vote(['evidence' => 100] + uw_case($b), $paid[0], 90, '') && uw_bureau_vote(['evidence' => 100] + uw_case($b), ['paid' => 0] + $paid[0], 90, '') && !uw_bureau_vote(['evidence' => 10] + uw_case($b), ['paid' => 0] + $paid[0], 90, ''), 'who sees it their way; the others go by the evidence');
 check(!in_array('paid', array_keys(uw_case_shown(uw_case($b), false)), true) && !str_contains(implode(' ', array_slice($public(), -1)), $paid[0]['name'] . ' '), 'and that is not in the paper');
 $GLOBALS['mcc_bureau_luck'] = ['present' => true] + $quiet;

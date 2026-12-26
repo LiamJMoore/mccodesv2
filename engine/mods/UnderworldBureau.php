@@ -78,6 +78,7 @@ function uw_bureau_charge(array $p): string
 {
     static $words = null;
     $words ??= require dirname(__DIR__) . '/underworld/bureau.php';
+    $p['kind'] = in_array($p['kind'], ['ear', 'tip'], true) ? 'rounds' : $p['kind'];      // nobody is to hear that somebody of theirs talked, or rang
     $key = isset($words['charge_' . $p['kind']]) ? 'charge_' . $p['kind'] : 'charge_other';
     return uw_line('bureau', $key, "{$p['kind']}/{$p['ref']}/{$p['at']}", ['what' => $p['what'] ?? '']);
 }
@@ -973,7 +974,7 @@ function uw_bureau_present(array $c, array $g, int $now): bool
             return false;
         }
         return uw_bureau_paid($c['gang'], $takes ? $sum : 0, function () use ($c, $g, $who, $sum, $takes, $now): void {
-            $takes && !resident_pay($who['id'], $sum, 'between') && string_no('It did not arrive.');
+            $takes && resident_book('living', -$sum);            // spent before anybody can count what they have on them
             uw_bureau_with($c['id'], $now, function (array &$c) use ($g, $who, $sum, $takes, $now): void {
                 if ($takes) {
                     foreach ($c['st']['jury'] as &$j) {
