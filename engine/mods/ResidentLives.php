@@ -276,6 +276,7 @@ function life_wed(int $a, int $b): bool
     life_apart($a);
     life_apart($b);
     $db->exec('UPDATE `v4_lives` SET `spouse` = IF(`userid` = ?, ?, ?), `wed` = ?, `met` = ?, `warmth` = 3 WHERE `userid` IN (?, ?)', [$a, $b, $a, $now, $now, $a, $b]);
+    among_moves_in($a, $b);                                              // and has their door (engine/mods/Among.php)
     $db->exec("UPDATE `v4_lives` SET `kin` = 'kin' WHERE `userid` IN (?, ?) AND `kin` = 'wed'", [$a, $b]);      // that was by an earlier marriage: they are simply of the family by now
     resident_pay($a, -min(MCC_RING_PRICE, max(0, intdiv((int)$two[$a]['money'], MCC_LIFE_RING[1]))), 'living');
     [$how, $house] = great_wedding($two[$a], $two[$b]);
@@ -299,6 +300,7 @@ function life_part(int $id, string $why = ''): bool
     }
     life_apart($id);
     life_apart($b);
+    among_moves_out($id, $b);
     [$x, $y] = [resident_plain((string)$two[$id]['username']), resident_plain((string)$two[$b]['username'])];
     $words = ['feud' => ', after one fight too many', 'war' => ', their gangs being at war'][$why] ?? '';
     $sore = $why !== '' || in_array($two[$id]['temper'], ['hot', 'proud'], true) || in_array($two[$b]['temper'], ['hot', 'proud'], true);
@@ -407,7 +409,7 @@ function life_hand_over(int $id, string $only = ''): array
             if ((int)$two[$heir]['gang'] === 0 && (int)$n['all'] < (int)$g['gangCAPACITY'] && (int)$n['npc'] >= 2 && (int)$two[$heir]['level'] >= $least) {
                 crew_seat($g, $heir);
                 $db->exec('UPDATE `v4_resident_gangs` SET `members` = `members` + 1 WHERE `gang` = ?', [$has['gang']]);
-                $city > 0 && $db->exec('UPDATE `v4_residents` SET `home` = ? WHERE `userid` = ?', [$city, $heir]);
+                $city > 0 && $db->exec('UPDATE `v4_residents` SET `home` = ? WHERE `userid` = ? AND ' . MCC_TROUBLE_STAY, [$city, $heir]);
                 $two[$heir]['gang'] = $has['gang'];
                 $n['npc']++;
             }

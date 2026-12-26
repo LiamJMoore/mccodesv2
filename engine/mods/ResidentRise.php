@@ -170,6 +170,12 @@ function resident_club_join(array $r, array $u, array $c, int $city = 0): bool
     if ($c['rest'] > time() && random_int(1, 5) > 1) {
         return false;                                                    // somebody who has just come out of one is in no hurry
     }
+    if ($city !== (int)$r['home'] && $db->value('SELECT 1 FROM `v4_among_kept` WHERE `resident` = ? LIMIT 1', [$id]) !== null) {
+        if ($city > 0) {
+            return false;
+        }
+        $city = (int)$r['home'];                                         // a player was promised that they stay where they are (among_keep()): one round the corner will have to do
+    }
     $open = $db->all('SELECT `x`.`gang`, `x`.`charter`, `x`.`city`, `x`.`members`, `x`.`near`, `x`.`form`, `x`.`broke`, `g`.`gangRESPECT`, `g`.`gangPRESIDENT`, `p`.`username` AS `boss`, COALESCE(`c`.`cityminlevel`, 1) AS `least` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang`
         INNER JOIN `users` AS `p` ON `p`.`userid` = `g`.`gangPRESIDENT` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `x`.`city` WHERE `g`.`gangCAPACITY` > `x`.`members` + ' . MCC_RESIDENT_GANG_KEEP . ' AND `x`.`gang` <> ?' . ($city > 0 ? " AND `x`.`city` = {$city}" : ''), [$c['was']]);
     if (!$open) {
@@ -578,7 +584,7 @@ function resident_gang_merge(int $gang): bool
         $boss = (int)$x['gangPRESIDENT'];
         [$name, $other] = [gang_plain($gangs[$gang]['gangNAME']), gang_plain($gangs[$into]['gangNAME'])];
         $db->exec("UPDATE `users` SET `gang` = ?, `daysingang` = 0 WHERE `userid` IN ({$ids})", [$into]);
-        $db->exec("UPDATE `v4_residents` SET `home` = ? WHERE `userid` IN ({$ids})", [(int)$to['city']]);
+        $db->exec("UPDATE `v4_residents` SET `home` = ? WHERE `userid` IN ({$ids}) AND " . MCC_TROUBLE_STAY, [(int)$to['city']]);
         $db->exec('UPDATE `v4_resident_gangs` SET `members` = `members` + ? WHERE `gang` = ?', [$n, $into]);
         $who = ($n === 1 ? 'the last of them' : "all {$n} of them");
         gang_log($into, e($name) . " have come in with us, {$who}.");

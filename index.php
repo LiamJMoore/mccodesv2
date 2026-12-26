@@ -48,11 +48,12 @@ echo $said . "<div class='home'>
 </section>";
 $tried = $start['begin'] && $start['st']['steps']['crime']['done'];     // they have had their first look round: from here the way to other people stands where the bars were explained
 $card = $start['begin'] ? faces_home($ir, $tried) : '';
-echo $start['begin'] ? ($tried ? '' : guide_bars($ir)) . $card . faces_here($ir) : ready_html($todo) . faces_new($ir);
+$three = $start['begin'] ? among_home($ir, true) : '';                // the three they are met by (engine/mods/AmongFirst.php)
+echo $start['begin'] ? ($tried ? '' : guide_bars($ir)) . $card . $three . faces_here($ir) : ready_html($todo) . faces_new($ir);
 $shown = $card === '' ? 0 : 1;
 $later = '';                                          // at the start, everything but the list and the story waits in a fold further down
 $told = $start['begin'] && ($start['st']['steps']['story']['done'] ?? false);
-$slots = ['guide_home' => [$ir], 'faces_home' => [$ir, false], 'blackout_home' => [$ir], 'crisis_home' => [$ir], 'act_home' => [$ir], 'story_home' => [$ir], 'saga_home' => [$ir], 'living_home' => [$ir], 'operator_home' => [$ir], 'kin_home' => [$ir], 'happening_html' => [], 'wanted_home' => []];
+$slots = ['guide_home' => [$ir], 'among_home' => [$ir], 'faces_home' => [$ir, false], 'blackout_home' => [$ir], 'crisis_home' => [$ir], 'act_home' => [$ir], 'story_home' => [$ir], 'saga_home' => [$ir], 'living_home' => [$ir], 'operator_home' => [$ir], 'kin_home' => [$ir], 'happening_html' => [], 'wanted_home' => []];
 foreach ((home_facts($ir)['back'] ? ['kin_home' => [$ir]] : []) + $slots as $fn => $with) {          // somebody who has been away is told how they stand before anything else
     if ($fn === ($start['begin'] ? 'faces_home' : 'blackout_home')) {
         continue;                           // it is above

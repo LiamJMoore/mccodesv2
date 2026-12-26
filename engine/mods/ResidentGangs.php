@@ -316,7 +316,7 @@ function resident_gang_open(array $who, string $full, string $tag, string $about
     $gang = $db->insert('gangs', ['gangNAME' => e($full), 'gangPREF' => $tag, 'gangDESC' => nl2br(e($about . "\n\nThis gang is run by residents, who are played by the computer. Players can join it.")), 'gangRESPECT' => MCC_GANG_START_RESPECT, 'gangPRESIDENT' => $who[0], 'gangVICEPRES' => $who[1] ?? $who[0], 'gangCAPACITY' => $room, 'gangAMENT' => '']);
     $db->insert('v4_gang', ['gang' => $gang, 'week' => turf_week()]);
     $db->exec("UPDATE `users` SET `gang` = ?, `daysingang` = 0 WHERE `userid` IN ({$in})", [$gang]);
-    $db->exec("UPDATE `v4_residents` SET `home` = ? WHERE `userid` IN ({$in})", [$city]);
+    $db->exec("UPDATE `v4_residents` SET `home` = ? WHERE `userid` IN ({$in}) AND " . MCC_TROUBLE_STAY, [$city]);
     $db->insert('v4_resident_gangs', ['gang' => $gang, 'charter' => $key[0] === '+' ? $key . str_pad(base_convert((string)$gang, 10, 36), 6, '0', STR_PAD_LEFT) : $key, 'city' => $city, 'made' => $now, 'feud' => $now + random_int(...MCC_RESIDENT_FEUD_FIRST), 'size' => min(255, count($who)), 'due' => $now + random_int(60, MCC_RESIDENT_GANG_TURN[1]),
         'members' => count($who), 'near' => (int)$db->value("SELECT ROUND(AVG(`level`)) FROM `users` WHERE `userid` IN ({$in})"), 'rent_at' => $now, 'chair_at' => $now, 'war' => (int)$db->value('SELECT COALESCE(MAX(`id`), 0) FROM `v4_wars`', [], 0)]);
     unset($GLOBALS['mcc_pact_manners']);
@@ -353,7 +353,7 @@ function resident_gang_door(array $have): ?array
         // what they gathered this week stays behind with nobody: a player who has the gang after them must not find it there
         $db->exec('UPDATE `v3_turf` AS `t` INNER JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `t`.`gang` AND `x`.`city` = `t`.`city` AND `x`.`week` = `t`.`week` SET `t`.`points` = GREATEST(0, `t`.`points` - CAST(`x`.`turf` AS SIGNED)) WHERE `x`.`gang` = ?', [$gang]);
         $db->exec('UPDATE `v4_resident_gangs` SET `city` = ?, `turf` = 0 WHERE `gang` = ?', [(int)$city['cityid'], $gang]);
-        $db->exec('UPDATE `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` SET `r`.`home` = ? WHERE `u`.`gang` = ?', [(int)$city['cityid'], $gang]);
+        $db->exec('UPDATE `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` SET `r`.`home` = ? WHERE `u`.`gang` = ? AND ' . str_replace('`v4_residents`', '`r`', MCC_TROUBLE_STAY), [(int)$city['cityid'], $gang]);
         return null;
     }
     $been = array_column($db->all('SELECT `charter`, `rest` FROM `v4_resident_charters`'), 'rest', 'charter');

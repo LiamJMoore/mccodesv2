@@ -117,6 +117,9 @@ word = php("$ir = $db->row('SELECT * FROM `users` WHERE `userid` = 1'); echo jso
 god = php("$ir = $db->row('SELECT * FROM `users` WHERE `userid` = 1'); echo json_encode(god_do('bless', (int)$db->value('SELECT `userid` FROM `v4_residents` WHERE `state` = 1 ORDER BY `userid` LIMIT 1'), 1));")
 check(god.startswith('{"ok":true,'), "and is kind to somebody, which goes on for days", god)
 check(word.startswith('{"ok":true,'), "somebody on the staff pulls a string, whose work is only done while there is one", word)
+sql("UPDATE users SET laston = UNIX_TIMESTAMP() WHERE userid = 2")
+php("among_wake(2);")
+check(sql("SELECT 1 FROM v4_among_me WHERE userid = 2 AND next > 0")[0][0] == "1", "a player was about on the first day, and the residents who look after players have one to look after")
 now = int(php("echo time();"))
 r = subprocess.run(["php", "tools/dev/society.php", "--days=9", "--tick=60", "--turns=40", "--every=4", "--again=1"], cwd=ROOT, capture_output=True, text=True, errors="replace")
 out = r.stdout

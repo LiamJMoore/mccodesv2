@@ -55,7 +55,7 @@ const MCC_HUBS = [
         'Out of town' => ['monorail.php', 'port.php', 'island.php', 'weather.php'],
     ]],
     'people' => ['People', 'chat', 'Who is about, what they are saying, and who is winning.', [
-        'Talk' => ['chat.php', 'forums.php', 'feed.php', 'friendslist.php', 'souls.php', 'residents.php', 'thetwelve.php', 'kingmaker.php', 'blacklist.php'],
+        'Talk' => ['chat.php', 'forums.php', 'feed.php', 'friendslist.php', 'souls.php', 'known.php', 'block.php', 'residents.php', 'thetwelve.php', 'kingmaker.php', 'blacklist.php'],
         'News' => ['announcements.php', 'stories.php', 'wire.php', 'newspaper.php', 'newspaper.php?see=ads', 'press.php', 'polling.php', 'cityhall.php', 'nations.php', 'blackout.php', 'disaster.php'],
         'Find somebody' => ['search.php', 'userlist.php', 'usersonline.php', 'welcome.php', 'invite.php', 'stafflist.php'],
         'Who is winning' => ['world.php', 'power.php', 'record.php', 'ladders.php', 'halloffame.php', 'history.php', 'founders.php', 'stats.php'],
@@ -85,7 +85,7 @@ const MCC_PLACE_LINES = [
     'friendslist.php' => 'People you trust.', 'blacklist.php' => 'People you do not.', 'preferences.php' => 'Your name, password, picture and sounds.', 'app.php' => 'The bar at the bottom, text size and notifications.', 'apidocs.php' => 'A key for tools of your own.', 'tickets.php' => 'Ask the staff.',
     'preport.php' => 'Tell the staff about somebody.', 'helptutorial.php' => 'How everything works, by topic.', 'gamerules.php' => 'What gets you put out.', 'apply.php' => 'Help run the place.', 'decisions.php' => 'What the staff have decided about you, and why.', 'staff.php' => 'The staff\'s own rooms.',
     'grid.php' => 'The country\'s electricity, live, and a share of it.', 'control.php' => 'Two shifts a day, keeping the lights on.', 'operator.php' => 'The machine that runs the system, and what it asks.', 'lab.php' => 'Racks, models, and people who pay for answers.', 'meter.php' => 'Your power bill, and who sells it to you.',
-    'mate.php' => 'Ask it anything about how you are doing.', 'showroom.php' => 'New cars. Sit in one, drive one, pay by the week.',
+    'mate.php' => 'Ask it anything about how you are doing.', 'known.php' => 'What they say about you in each city, and who wants a word.', 'block.php' => 'Who lives round about, and who has gone.', 'showroom.php' => 'New cars. Sit in one, drive one, pay by the week.',
 ];
 /** The parts of a city that have no walks in them (engine/mods/Streets.php names the rest, city by city): [name, line]. */
 const MCC_PLACE_STREETS = [
@@ -96,7 +96,7 @@ const MCC_PLACE_STREETS = [
 ];
 /** The level a place is first shown at; one that is not here has always been there. */
 const MCC_PLACE_LEVELS = [
-    'residents.php' => 2, 'power.php' => 2, 'world.php' => 2, 'casino.php' => 2, 'cardroom.php' => 2, 'taxi.php' => 2, 'landmark.php' => 2, 'under.php' => 2, 'outfit.php' => 2, 'itemmarket.php' => 2, 'museum.php' => 2, 'tip.php' => 2, 'pet.php' => 2,
+    'residents.php' => 2, 'known.php' => 2, 'block.php' => 2, 'power.php' => 2, 'world.php' => 2, 'casino.php' => 2, 'cardroom.php' => 2, 'taxi.php' => 2, 'landmark.php' => 2, 'under.php' => 2, 'outfit.php' => 2, 'itemmarket.php' => 2, 'museum.php' => 2, 'tip.php' => 2, 'pet.php' => 2,
     'firms.php' => 2, 'weather.php' => 2, 'disaster.php' => 2, 'mate.php' => 2, 'targets.php' => 2, 'slotsmachine.php' => 2, 'roulette.php' => 2, 'lucky.php' => 2, 'hardbench.php' => 2,
     'trade.php' => 3, 'monorail.php' => 3, 'still.php' => 3, 'business.php' => 3, 'turf.php' => 3, 'heist.php' => 3, 'bounties.php' => 3, 'craft.php' => 3, 'works.php' => 3, 'cityhall.php' => 3, 'nations.php' => 3, 'cases.php' => 3, 'track.php' => 3, 'vaults.php' => 3, 'showroom.php' => 3,
     'insider.php' => 3, 'estate.php' => 3, 'cmarket.php' => 3, 'gangwars.php' => 3, 'loanshark.php' => 3, 'notebook.php' => 3, 'films.php' => 3, 'criminal.php?see=name' => 3, 'kingmaker.php' => 3,

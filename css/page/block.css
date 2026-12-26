@@ -1,0 +1,44 @@
+@charset "ISO-8859-1";
+@import url("../people.css?3");
+/* Your block: a street drawn a house at a time, with a window for everybody in it (engine/mods/AmongBlock.php). */
+.page .bk{display:grid;gap:18px;max-width:920px;margin:0 auto;text-align:left}
+.bk section>h4{margin:0 0 6px}.bk section>p{margin:0 0 10px}
+.bk-top h4{margin:0;font:900 34px/1.05 var(--disp)}.bk-top p{margin:4px 0 0;max-width:68ch}
+.bk-sky{overflow:hidden;border:1px solid var(--line);border-radius:var(--r)}
+.bk-row{display:flex;flex-wrap:wrap;align-items:flex-end;margin:0;padding:18px 0 0;list-style:none}
+.bk-row li{flex:1 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;margin-top:12px;padding-bottom:16px;background:linear-gradient(#4A4640 0 3px,#2E2C2A 3px 100%) bottom/100% 16px no-repeat}
+.bk-row:has(small) li{padding-bottom:24px;background-size:100% 24px}.bk-row:has(small) .bk-far{bottom:24px}
+.bk-row small{height:20px;margin-bottom:-22px;padding:0 6px;color:#DAD3C2;font-size:12.5px;line-height:20px;white-space:nowrap}
+.bk-row svg{display:block;flex:none}
+.bk-row .bk-end{position:relative;overflow:hidden;flex:1000 0 60px;min-height:170px}
+.bk-row .bk-far{position:absolute;left:0;bottom:16px;max-width:none}.bk-far~svg{position:relative}.bk-far .bl{opacity:.6}
+.bk .bl{fill:#E9B548}.bk .bh{fill:#F7DC92}.bk .bs{fill:#4A3212}.bk .bc{fill:#A8702A;opacity:.72}.bk .bd{fill:#14161C}.bk .bq{fill:#2B2C35}.bk .bp{fill:#5B5648}.bk .bw{fill:#C8665E}
+.bk .bf,.bk .bx{fill:#B9AE98}.bk .bb{fill:none;stroke:#8B8F98;stroke-width:2}.bk .bm{fill:none;stroke:#2A2622;stroke-width:1.6}
+.bk .bo{fill:none;stroke:#FFF3CF;stroke-width:3}.bk .br{fill:none;stroke:var(--acc);stroke-width:3}
+.bk .bn{fill:#191A20}.bk .bn.on{fill:#E9B548}.bk .bt{fill:#D8CFBB;font:900 13.5px var(--disp);text-anchor:middle}.bk .bt.on{fill:#241805}
+.bk .bz{fill:#C9C4BA;opacity:.35}.bk .bi{fill:#16171B}.bk .bg{fill:#F2C14E;opacity:.22}.bk .be{fill:var(--ink)}
+.bk .bnow{stroke:var(--ink);stroke-width:1.4}
+.bk-row a{outline:0}.bk-row a:hover .bf,.bk-row a:focus-visible .bf{fill:#FFF3CF}.bk-row a:focus-visible .bm{stroke:#FFF3CF}
+.bk-key{display:flex;flex-wrap:wrap;gap:4px 16px;margin:-8px 0 0;color:var(--mute);font-size:13.5px}
+.bk-key span::before{content:"";display:inline-block;box-sizing:border-box;width:11px;height:13px;margin-right:6px;vertical-align:-2px;background:#2B2C35;border:1px solid #B9AE98}
+.bk-key .k-up::before{background:#E9B548}.bk-key .k-away::before{background:linear-gradient(#5B5648 65%,#14161C 65%)}.bk-key .k-cell::before{background:repeating-linear-gradient(90deg,#14161C 0 2px,#8B8F98 2px 3px)}.bk-key .k-ward::before{background:#C8665E}.bk-key .k-real::before{border:2px solid var(--acc)}
+.bk-one{scroll-margin-top:70px;padding:16px;border:1px solid var(--line2);border-radius:var(--r);background:var(--card2)}
+.bk-one header{display:flex;gap:14px;align-items:flex-start}.bk-one header h4{margin:0;font-size:25px;overflow-wrap:anywhere}.bk-one header p{margin:2px 0 0}.bk-one .bk-now{color:var(--acc3)}
+.bk-one h5{margin:14px 0 4px;font-size:16px}
+.bk-clock{max-width:600px;margin:14px 0 10px}.bk-clock svg{display:block;width:100%;height:auto}
+.bk-clock p{display:flex;justify-content:space-between;max-width:none;margin:2px 0 0;color:var(--mute);font-size:12.5px}
+.bk-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 20px;margin:12px 0 0}
+.bk-facts dt{color:var(--mute);font-size:13.5px}.bk-facts dd{margin:0;font-weight:600}.bk-facts small{display:block;font-weight:400}
+.bk-seen,.bk-silent{margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}
+.bk-seen li{display:grid;grid-template-columns:136px minmax(0,1fr);gap:4px 14px;padding:9px 2px;border-bottom:1px solid var(--line)}
+.bk-seen time{color:var(--mute);font-size:14px}.bk-seen a:not(:hover){color:var(--ink)}
+.bk-silent li{padding:10px 2px;border-bottom:1px solid var(--line)}
+.bk-do{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:14px}.bk-do form{margin:0}.bk-do button{min-height:46px}.bk-do small{color:var(--mute)}
+.bk-one .bk-not{margin:14px 0 0}
+.bk-list .btn{display:inline-flex;align-items:center;min-height:44px;margin:0}
+@media (prefers-reduced-motion:no-preference){
+  .bk .bz{animation:bk-smoke 5s ease-in-out infinite alternate}
+  .bk-row li:nth-child(3n+1) .bz{animation-delay:-2s}
+  @keyframes bk-smoke{from{transform:none;opacity:.4}to{transform:translate(5px,-3px);opacity:.15}}
+}
+@media (max-width:640px){.bk-one{padding:14px 12px}.bk-seen li{grid-template-columns:1fr}.bk-list .pp-right{align-self:center}}

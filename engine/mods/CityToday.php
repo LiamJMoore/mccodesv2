@@ -182,7 +182,7 @@ function today_mine(int $userid, int $now): array
     foreach (streets_waiting($memory) as $city => $faces) {
         $out[] = ['c' => $city, 'w' => 65, 't' => today_text(streets_town($city)['faces'][$faces[0]]['name']) . ' has more to say to you', 'h' => 'streets.php', 'from' => 0, 'until' => $now + 60, 'lv' => 1];
     }
-    return $out;
+    return [...$out, ...among_today($userid, $now)];                    // and who would like a word (engine/mods/Among.php)
 }
 
 /** What to say about each city to one player: [city => [line, ...]], the most important first. Cities with nothing on are not in it. */
