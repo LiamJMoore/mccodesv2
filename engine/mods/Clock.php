@@ -24,7 +24,7 @@ const MCC_ROUND_PAGE = [150.0, 25];        // milliseconds and turns, when the p
 const MCC_ROUND_LIVE = [80.0, 8];          // ...before the answer to an open tab, where PHP cannot send that first...
 const MCC_ROUND_RIDE = [3.0, 1];           // ...inside a page, on a host where it can do neither...
 const MCC_ROUND_TIMER = [1000.0, 80];      // ...and from the timer. It stops as soon as nobody is due, which takes a fifth of this on most minutes...
-const MCC_ROUND_THRONG = [2500.0, 120];    // ...or this, when there are more than two thousand of them
+const MCC_ROUND_THRONG = [4000.0, 160];    // ...or this, when there are more than two thousand of them
 const MCC_ROUND_TIMES = 5;                 // a timer that has not been for a while gets as many minutes' worth at once, up to this many: some hosts allow one only every five minutes
 const MCC_CLOCK_SEEN = 360;                // seconds after which clock.php counts as not running: more than five minutes, or a host's five-minute timer would seem to stop now and then
 const MCC_CLOCK_GRACE = 20;                // seconds a page leaves what is due to a clock.php that runs. When it has stopped, pages are this late until MCC_CLOCK_SEEN is over, and then not at all
@@ -175,6 +175,7 @@ function resident_run(float $ms, int $most, ?bool &$more = null, int $steps = 3)
     $s = resident_settings();                                           // again, now that nobody else writes the marks: a round that has only just ended would be forgotten
     $GLOBALS['mcc_resident_crowd'] = $s['target'] > MCC_RESIDENT_CROWD[0] ? max(MCC_RESIDENT_CROWD[0] + 1, resident_here_count()) : 0;
     $GLOBALS['mcc_resident_ganged'] = (int)($s['marks']['ganged'] ?? 0);
+    $GLOBALS['mcc_resident_pace'] = (float)($s['marks']['pace'] ?? 1);
     // whoever's page this follows has no part in it
     $page = [];
     foreach (['ir', 'userid', 'mcc_ledger_page', 'mcc_loan_share'] as $k) {
@@ -195,6 +196,7 @@ function resident_run(float $ms, int $most, ?bool &$more = null, int $steps = 3)
         for ($n = 0; $n < $steps * MCC_STEP_MOST && $left(0.5) > 0 && ($n < $steps || (hrtime(true) - $from) / 1e6 < $ms * MCC_STEP_SHARE) && resident_steps() !== ''; $n++);
         $due = array_column($db->all('SELECT `userid` FROM `v4_residents` WHERE `state` = 1 AND `due` <= ? ORDER BY `due` LIMIT ' . ($most + 1), [time()]), 'userid');
         $more = count($due) > $most;
+        $first = hrtime(true);
         $due && resident_quietly(function () use ($due, $most, $left, &$turns, &$more): void {          // round all of them, so that the database is told once and not twice a turn
             foreach (array_slice($due, 0, $most) as $id) {
                 if ($turns > 0 && $left() <= 0) {                       // one at least, however long the rest took: nobody is to be put off for ever
@@ -210,6 +212,9 @@ function resident_run(float $ms, int $most, ?bool &$more = null, int $steps = 3)
         $m['round_at'] = time();
         $m['round_ms'] = (int)round((hrtime(true) - $began) / 1e6);
         $m['round_turns'] = $turns;
+        if (resident_timed()) {
+            resident_pace_note($m, (hrtime(true) - $began) / 1e6, (hrtime(true) - $first) / 1e6, $turns, $more);
+        }
         $m['round_tens'] = array_filter([$part => ($m['round_tens'][$part] ?? 0) + $turns] + ($m['round_tens'] ?? []), fn (int $k): bool => $k > $part - 6, ARRAY_FILTER_USE_KEY);
         // how many get up at each hour of the day, for the pages that count them (ResidentLists.php): read again when somebody has come or gone, and once an hour
         if (array_sum($m['starts'] ?? []) !== resident_here_count() || ($m['starts_at'] ?? 0) !== intdiv(time(), 3600)) {
@@ -256,7 +261,60 @@ function resident_gap(bool $war = false): int
     if ($here <= MCC_RESIDENT_CROWD[0]) {
         return random_int(...MCC_RESIDENT_TURN);
     }
-    return (int)(random_int(...MCC_RESIDENT_CROWD[1]) * max(1, ($war ? (int)($GLOBALS['mcc_resident_ganged'] ?? 0) : $here) / MCC_RESIDENT_THRONG));
+    return (int)(random_int(...MCC_RESIDENT_CROWD[1]) * max(1, ($war ? (int)($GLOBALS['mcc_resident_ganged'] ?? 0) : $here) / MCC_RESIDENT_THRONG / max(1, $GLOBALS['mcc_resident_pace'] ?? 1)));
+}
+
+/** How many times as often as in any other throng of this size they have a turn just now: 1 in a smaller city, where nobody waits longer for being one of many. */
+function resident_quicker(): float
+{
+    $slow = max(1, (int)($GLOBALS['mcc_resident_crowd'] ?? 0) / MCC_RESIDENT_THRONG);
+    return $slow / max(1, $slow / max(1, $GLOBALS['mcc_resident_pace'] ?? 1));
+}
+
+/** Turns a minute that fall due in a throng at its ordinary pace, whatever its size. */
+function resident_pace_rate(): float
+{
+    return 60 * MCC_RESIDENT_AWAKE / 24 * MCC_RESIDENT_THRONG / (array_sum(MCC_RESIDENT_CROWD[1]) / 2);
+}
+
+/** The timer's round, written down for resident_pace_next(), which is asked every ten minutes. $ms: the whole round, $turning: the turns in it. */
+function resident_pace_note(array &$m, float $ms, float $turning, int $turns, bool $more): void
+{
+    global $db;
+    $now = time();
+    $here = resident_here_count();
+    if ($here <= MCC_RESIDENT_THRONG) {
+        unset($m['pace'], $m['pace_sum']);
+        return;
+    }
+    $sum = $m['pace_sum'] ?? [$now, 0, 0, 0, 0, 0];
+    $sum = [$sum[0], $sum[1] + 1, $sum[2] + (int)round($ms), $sum[3] + (int)round($turning), $sum[4] + $turns, $sum[5] + (int)$more];
+    if ($now - $sum[0] >= 600) {
+        $late = (int)$db->value('SELECT COUNT(*) FROM `v4_residents` WHERE `state` = 1 AND `due` <= ?', [$now - 600]);
+        $m['pace'] = resident_pace_next((float)($m['pace'] ?? 1), $sum, ($now - $sum[0]) / 60, $here, $late * MCC_RESIDENT_LATE > $here);
+        $sum = [$now, 0, 0, 0, 0, 0];
+    }
+    $m['pace_sum'] = $sum;
+}
+
+/**
+ * How fast a throng of $here should live from now on, 1 being the pace any host can carry. What a turn costs here is known, so this asks what the host
+ * could carry and goes towards it, and does not go faster until something breaks: a new pace is only felt when everybody has had a turn, hours later.
+ * $sum: since when, rounds, their milliseconds, those of the turns, turns, and rounds that left somebody waiting. $late: too many have waited ten minutes.
+ */
+function resident_pace_next(float $pace, array $sum, float $minutes, int $here, bool $late): float
+{
+    [, $rounds, $ms, $turning, $turns, $left] = $sum;
+    [$most, $up, $down, $part] = MCC_RESIDENT_PACE;
+    $most = max(1.0, min($most, $here / MCC_RESIDENT_THRONG));
+    if ($late || $left * 3 > $rounds) {
+        $want = 1.0;
+    } elseif ($turns < 50) {
+        return min($pace, $most);                                        // too few to tell what one costs
+    } else {
+        $want = (MCC_ROUND_THRONG[0] * $part - ($ms - $turning) / $minutes) / max(0.01, $turning / $turns) / resident_pace_rate();
+    }
+    return round(max(1.0, min($most, $want, $pace + $up), min($pace, $most) - $down), 2);
 }
 
 /**
@@ -338,8 +396,9 @@ function clock_state(): array
     $s = resident_settings();
     $m = $s['marks'];
     $part = intdiv($now, 600);
-    return ['at' => $at, 'runs' => $at > $now - MCC_CLOCK_SEEN, 'here' => (int)$n['here'], 'due' => (int)$n['due'], 'late' => (int)$n['late'], 'behind' => !$s['paused'] && (int)$n['late'] * 4 > (int)$n['here'], 'hour' => (int)array_sum(array_filter($m['round_tens'] ?? [], fn (int $k): bool => $k > $part - 6, ARRAY_FILTER_USE_KEY)),
-        'ms' => (int)($m['round_ms'] ?? 0), 'turns' => (int)($m['round_turns'] ?? 0), 'round' => (int)($m['round_at'] ?? 0)];
+    $runs = $at > $now - MCC_CLOCK_SEEN;
+    return ['at' => $at, 'runs' => $runs, 'here' => (int)$n['here'], 'due' => (int)$n['due'], 'late' => (int)$n['late'], 'behind' => !$s['paused'] && (int)$n['late'] * 4 > (int)$n['here'], 'hour' => (int)array_sum(array_filter($m['round_tens'] ?? [], fn (int $k): bool => $k > $part - 6, ARRAY_FILTER_USE_KEY)),
+        'ms' => (int)($m['round_ms'] ?? 0), 'turns' => (int)($m['round_turns'] ?? 0), 'pace' => $runs && (int)$n['here'] > MCC_RESIDENT_THRONG ? max(1.0, (float)($m['pace'] ?? 1)) : 1.0, 'round' => (int)($m['round_at'] ?? 0)];
 }
 
 /**
