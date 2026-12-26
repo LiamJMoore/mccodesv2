@@ -332,6 +332,7 @@ if ($part === 'hall') {
         $GLOBALS['userid'] = $id;
     };
     $all = implode(',', $who);
+    $kept = $db->all("SELECT `userid`, `level`, `money`, `bankmoney`, `location`, `signedup` FROM `users` WHERE `userid` IN ({$all}) OR `userid` IN (3, 4)");
     $db->exec("UPDATE `users` SET `level` = 9, `money` = 100000, `bankmoney` = 0, `location` = 1, `signedup` = 1 WHERE `userid` IN ({$all}) OR `userid` IN (3, 4)");
     $bad = array_filter(MCC_CAST_HALL, fn (array $w, string $k): bool => !isset(MCC_CAST[$k], MCC_HALL_POLICIES[$w['policy']]) || !in_array($w['wants'], ['desk', 'ear'], true), ARRAY_FILTER_USE_BOTH);
     check(count(MCC_CAST_HALL) === 12 && $bad === [], 'each of the twelve wants the desk or the ear of whoever has it', array_keys($bad));
@@ -414,6 +415,11 @@ if ($part === 'hall') {
     $gold = $one('SELECT `crystals` FROM `users` WHERE `userid` = ?', [$who['nina']]);
     hall_settle($now + 7 * 86400);
     check($one('SELECT `closed` FROM `v4_hall_terms` WHERE `city` = 2 AND `userid` = ?', [$who['nina']]) === 1 && $one('SELECT `crystals` FROM `users` WHERE `userid` = ?', [$who['nina']]) === $gold, 'the week over, they get no gold for it');
+    // as they were, for whatever comes after
+    $db->exec("UPDATE `settings` SET `conf_value` = ? WHERE `conf_name` = 'engine_hall_week'", [turf_week()]);
+    foreach ($kept as $k) {
+        $db->exec('UPDATE `users` SET `level` = ?, `money` = ?, `bankmoney` = ?, `location` = ?, `signedup` = ? WHERE `userid` = ?', [$k['level'], $k['money'], $k['bankmoney'], $k['location'], $k['signedup'], $k['userid']]);
+    }
 }
 
 if ($part === 'words') {
