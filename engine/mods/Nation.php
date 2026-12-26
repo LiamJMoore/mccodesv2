@@ -381,7 +381,7 @@ function nation_ties(): array
     return nation_kept('ties', function () use ($db): array {
         $out = [];
         foreach ($db->all('SELECT * FROM `v4_nation_ties` ORDER BY `a`, `b`') as $r) {
-            $out["{$r['a']}/{$r['b']}"] = ['a' => (int)$r['a'], 'b' => (int)$r['b'], 'score' => (int)$r['score'], 'was' => (int)$r['was'], 'mood' => (string)$r['mood'], 'since' => (int)$r['since'], 'base' => (int)$r['base'], 'live' => json_decode((string)$r['live'], true) ?: []];
+            $out["{$r['a']}/{$r['b']}"] = ['a' => (int)$r['a'], 'b' => (int)$r['b'], 'score' => (int)$r['score'], 'was' => (int)$r['was'], 'mood' => (string)$r['mood'], 'since' => (int)$r['since'], 'base' => (int)$r['base'], 'live' => firm_unpack_st((string)$r['live'])];
         }
         return $out;
     });
@@ -485,7 +485,7 @@ function nation_count(int $now, int $a = 0, int $b = 0): void
         $score = max(-100, min(100, $t['base'] + array_sum(array_column($now_live, 1)) + ($sum[$key] ?? 0)));
         $mood = nation_turns($t['mood'], $score);
         if ($score !== $t['score'] || $mood !== $t['mood'] || $now_live !== $t['live']) {
-            $rows[] = [$t['a'], $t['b'], (string)json_encode($now_live), $score, $mood, $mood === $t['mood'] ? $t['since'] : $now, $now];
+            $rows[] = [$t['a'], $t['b'], firm_pack($now_live), $score, $mood, $mood === $t['mood'] ? $t['since'] : $now, $now];
             $mood !== $t['mood'] && $turned[] = [$t['a'], $t['b'], $t['mood'], $mood];
         }
     }

@@ -30,6 +30,11 @@ if (($argv[1] ?? '') === 'pull') {                       // one of several hands
     echo json_encode(nation_pull($argv[2], ['a' => $argv[3], 'b' => $argv[4], 'id' => $argv[5] ?? 0], 1));
     exit(0);
 }
+if (($argv[1] ?? '') === 'accent') {                     // trade and the ties are counted by somebody who has only just read what the cities are called
+    $db->transaction(fn () => big_pulse_take((int)$argv[2]));
+    $db->transaction(fn () => nation_count(time()));
+    exit(0);
+}
 $failed = 0;
 function check(bool $ok, string $what, mixed $detail = ''): void
 {
@@ -233,6 +238,25 @@ $w = $row();
 check($w['st']['word'] >= MCC_NWAR_WORD && $w['st']['why'][0][1] === $w['st']['word'], 'it is one more reason among the others, and it is written with them', $w['st']['why']);
 check($one("SELECT COUNT(*) FROM `stafflog` WHERE `action` LIKE 'Nations: Start a war%'") === 1, 'the staff log has it');
 $pull = fn (string $k, array $x): array => nation_pull($k, $x, 1);
+/** What anybody may read of this war, at every stage it can be in: the reasons on its card, before, in the middle and long after. */
+$read = function () use ($db, $row): array {
+    $w = $row();
+    $out = [];
+    foreach (['talk' => 0, 'war' => 0, 'over' => time()] as $phase => $ended) {
+        $db->exec('UPDATE `v4_nation_wars` SET `phase` = ?, `ended` = ?, `how` = ? WHERE `id` = ?', [$phase, $ended, $ended ? 'even' : '', $w['id']]);
+        nation_fresh();
+        $out[$phase] = nation_cards(false, $ended ? 'past' : 'cards', 'war')[0]['why'];
+    }
+    $db->exec('UPDATE `v4_nation_wars` SET `phase` = ?, `ended` = 0, `how` = ? WHERE `id` = ?', [$w['phase'], '', $w['id']]);
+    nation_fresh();
+    return $out;
+};
+$open_why = $read();
+check(!str_contains(serialize($open_why), 'cannot go on') && count(array_unique($open_why, SORT_REGULAR)) === 1 && min(array_column($open_why['talk'], 1)) > 0 && array_sum(array_column($open_why['talk'], 1)) <= 100 + count($open_why['talk'])
+    && str_contains(serialize(nation_war_reasons($row(), true)), 'cannot go on'), 'at no stage does anybody outside read that the Don was asked, nor that the rest was not enough', $open_why);
+$x = ['why' => 'a goat'];
+check(nation_war_reasons($x + ['st' => ['word' => 45, 'why' => [['asked', 45], ['one', 3], ['two', 1], ['not', -4]]]], false) === nation_war_reasons($x + ['st' => ['word' => 0, 'why' => [['one', 60], ['two', 20], ['not', -4]]]], false)
+    && nation_war_reasons($x + ['st' => ['word' => 45, 'why' => [['asked', 45], ['not', -4]]]], false) === [['The matter was a goat', 100]], 'one that was asked for and one that was not read alike');
 check(!$pull('war_start', ['a' => $A, 'b' => $D])['ok'] && !$pull('war_tip', ['a' => $A])['ok'] && !$pull('war_gates', ['a' => $C])['ok'] && !$pull('war_end', ['id' => 77])['ok'], 'what makes no sense yet is refused');
 $r = $pull('war_peace', ['id' => $w['id']]);
 check($r['ok'] && $row()['how'] === 'calm', 'and the letter can be taken back', $r);
@@ -245,6 +269,15 @@ $start($A, $B, $T);
 $open($T);
 $w = $row();
 check($w['phase'] === 'war' && $w['ends'] - $T >= 2 * 86400 && $w['ends'] - $T < 4 * 86400 && $w['front'] === 0, 'a proud Don does not answer, and it is war for two to four days', [$w['phase'], $w['ends'] - $T]);
+$called = $one('SELECT 1 FROM `cities` WHERE `cityid` = ?', [$B]) ? city_name($B) : '';
+$db->exec('UPDATE `cities` SET `cityname` = ? WHERE `cityid` = ?', ["Saint-R\xe9my", $B]);
+$db->exec("INSERT INTO `v4_big_pulse` (`city`, `mood`, `state`, `since`, `at`, `why`) VALUES (?, -90, 'slump', 1, 1, '[]') ON DUPLICATE KEY UPDATE `mood` = -90, `state` = 'slump'", [$A]);
+$hands(1, 'accent', (string)$A);
+nation_fresh();
+$p = big_pulses(true)[$A];
+$l = nation_tie($A, $B)['live'];
+check($p['state'] === 'slump' && nation_slump($A) && str_contains(serialize($p['why']), "Saint-R\xe9my") && $l !== [] && array_sum(array_column($l, 1)) < 0, 'a city with an accent in its name keeps its reasons, and players\' companies are still spared', [$p['state'], bin2hex(serialize($p['why'])), $l]);
+$db->exec('UPDATE `cities` SET `cityname` = ? WHERE `cityid` = ?', [$called, $B]);
 check(nation_war_trade($A)[0][1] < 0 && nation_war_trade($C) === [] && nation_war_live()[0][3] === -40, 'trade suffers in both, and how they get on');
 $funds = fn (): int => $one('SELECT SUM(`balance`) FROM `v4_hall_fund`');
 $tills = fn (): int => $one('SELECT SUM(`till`) FROM `v4_firms` WHERE `id` IN (?, ?, ?)', [$F1, $F2, $F3]);

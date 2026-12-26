@@ -162,6 +162,18 @@ function resident_club_save(array $u, array $c): bool
 
 /* ---- in and out ---- */
 
+/** What a shut border or a toll between their home and a gang's city takes off each of these gangs (NationTies.php): gang => points. Nothing that cities do to each other keeps anybody out of one with a player in it. */
+function resident_club_far(int $home, array $open): array
+{
+    global $db;
+    $far = array_map(fn (array $g): int => nation_border_weighs($home, (int)$g['city']), array_column($open, null, 'gang'));
+    $some = array_map(intval(...), array_keys(array_filter($far)));
+    foreach ($some ? $db->all('SELECT DISTINCT `gang` FROM `users` WHERE `user_level` <> 0 AND `gang` IN (' . implode(', ', $some) . ')') : [] as $p) {
+        $far[(int)$p['gang']] = 0;
+    }
+    return $far;
+}
+
 /** The gang that suits them best, and in. $city: only one that has its home there. */
 function resident_club_join(array $r, array $u, array $c, int $city = 0): bool
 {
@@ -187,12 +199,13 @@ function resident_club_join(array $r, array $u, array $c, int $city = 0): bool
     $family = resident_surname((string)$u['username']);
     $house = great_backs($id, array_column($open, 'gangPRESIDENT'));      // 3 for their own great house, 2 for kin, -2 for one they do not speak to
     [$best, $most] = [null, (float)MCC_CLUB_ENOUGH];
+    $far = resident_club_far((int)$r['home'], $open);
     foreach ($open as $g) {
         $charter = resident_charter((string)$g['charter']);
         if ($level < (int)$g['least'] || $level < (int)($charter[4] ?? 0) || ($rival > 0 && (int)$g['gangPRESIDENT'] === $rival)) {
             continue;
         }
-        $worth = random_int(0, 25) + ((int)$g['city'] === (int)$r['home'] ? 14 : 0) - nation_border_weighs((int)$r['home'], (int)$g['city']) - min(35, abs($level - (int)$g['near'])) + (($charter[6] ?? '') === resident_club_manner((string)$r['temper']) ? 8 : 0)
+        $worth = random_int(0, 25) + ((int)$g['city'] === (int)$r['home'] ? 14 : 0) - $far[(int)$g['gang']] - min(35, abs($level - (int)$g['near'])) + (($charter[6] ?? '') === resident_club_manner((string)$r['temper']) ? 8 : 0)
             + 4 * log(max(1, (int)$g['members']), 2) + max(-12, min(15, 3 * (int)$g['form'])) + min(12, ((int)$g['gangRESPECT'] - MCC_GANG_START_RESPECT) / 15) - min(20, 4 * (int)$g['broke'])
             + max(resident_surname((string)$g['boss']) === $family ? 20 : 0, 10 * ($house[(int)$g['gangPRESIDENT']] ?? 0)) + min(0, 10 * ($house[(int)$g['gangPRESIDENT']] ?? 0)) - ($theirs === (int)$g['gang'] ? 25 : 0) + (in_array((int)$g['gang'], $against, true) ? 12 : 0);
         if ($worth > $most) {
