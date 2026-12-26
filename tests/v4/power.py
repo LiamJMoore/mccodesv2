@@ -110,7 +110,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check(not re.search(r"PHP (Warning|Fatal|Notice|Deprecated)|SQL", log), "nothing went wrong behind them", re.findall(r".*(?:PHP (?:Warning|Fatal|Notice)|SQL).*", log)[:3])
 
 print("Living fast")
-before = set(glob.glob(os.path.join(tempfile.gettempdir(), "society-*")))
+own = tempfile.mkdtemp()                             # a folder of its own: another game on this machine may be living fast as well
 sql("UPDATE settings SET conf_value = '200' WHERE conf_name = 'resident_target'")
 sql("DELETE FROM v4_power_log")
 word = php("$ir = $db->row('SELECT * FROM `users` WHERE `userid` = 1'); echo json_encode(string_pull('trade', ['city' => 1, 'strength' => 1], 1));")
@@ -121,7 +121,7 @@ sql("UPDATE users SET laston = UNIX_TIMESTAMP() WHERE userid = 2")
 php("among_wake(2);")
 check(sql("SELECT 1 FROM v4_among_me WHERE userid = 2 AND next > 0")[0][0] == "1", "a player was about on the first day, and the residents who look after players have one to look after")
 now = int(php("echo time();"))
-r = subprocess.run(["php", "tools/dev/society.php", "--days=9", "--tick=60", "--turns=40", "--every=4", "--again=1"], cwd=ROOT, capture_output=True, text=True, errors="replace")
+r = subprocess.run(["php", "tools/dev/society.php", "--days=9", "--tick=60", "--turns=40", "--every=4", "--again=1"], cwd=ROOT, env=dict(os.environ, TMPDIR=own), capture_output=True, text=True, errors="replace")
 out = r.stdout
 check(r.returncode == 0 and "did not come back well" not in out and r.stderr == "", "nine days go by", (r.stderr[-300:], out[-500:]))
 check(out.count("========") == 3 and "after 4 days" in out and "after 9 days: today" in out and "Most powerful:" in out and "Money:" in out and "What the work took" in out, "with a report every four and one at the end")
@@ -132,7 +132,7 @@ lost = [s for s in steps if not re.search(rf"^  {s} +\d+ times", out, re.M)]
 check(lost == [], "every piece of work there is has been done, whoever's it is", lost)
 check(int(one("SELECT conf_value FROM settings WHERE conf_name = 'engine_clock_at'")) <= int(php("echo time();")) and int(one("SELECT MAX(at) FROM v4_resident_news")) <= int(php("echo time();")), "it ends today and not later")
 check(int(one(f"SELECT COUNT(DISTINCT week) FROM v4_hall_terms WHERE week <= '{week}'")) >= 2 and one("SELECT conf_value FROM settings WHERE conf_name = 'engine_hall_week'") == php("echo turf_week();"), "with a Monday behind it", sql("SELECT week, COUNT(*) FROM v4_hall_terms GROUP BY week"))
-check(set(glob.glob(os.path.join(tempfile.gettempdir(), "society-*"))) <= before, "and clears up after itself")
+check(os.listdir(own) == [], "and clears up after itself", os.listdir(own))
 sql("UPDATE users SET user_level = 1 WHERE user_level = 0 ORDER BY userid LIMIT 60")
 r = subprocess.run(["php", "tools/dev/society.php", "--days=1"], cwd=ROOT, capture_output=True, text=True)
 check("no game to move the clocks of" in r.stdout and "Ready in" not in r.stdout, "a game with people in it is left alone", r.stdout)
