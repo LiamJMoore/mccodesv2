@@ -25,7 +25,7 @@ const MCC_UW_HOUSE_REST = [                // days before the same again
     'rounds' => 4, 'thrown' => 9, 'hunt' => 7, 'bought' => 8, 'blow' => 12];
 const MCC_UW_HOUSE_NEW = 6;                // days a new boss is left in peace, and is left without an heir
 const MCC_UW_HOUSE_OLD = 25;               // days after which people have heard all the stories
-const MCC_UW_HOUSE_CROWD = 60;             // members from which a president cannot know them all: for every ten more it is harder to keep hold of them, so that nobody grows for ever
+const MCC_UW_HOUSE_CROWD = 60;             // members from which a president cannot know them all: for every five more it is harder to keep hold of them, so that nobody grows for ever
 const MCC_UW_HOUSE_SORE = 5;               // who is remembered as grumbling
 const MCC_UW_HOUSE_LEAST = [8, 4];         // people it takes for a walk-out, and that have to be left after one
 /** temper => how likely, in a hundred, in one turn, once there is reason: a round, somebody thrown out, a hunt for traitors, buying an ear elsewhere, getting up for the heir. */
@@ -627,7 +627,7 @@ function uw_house_day(array $g): array
         'they keep losing' => $g['form'] <= -2 ? -2 : 0,
         'they keep winning' => $g['form'] >= 2 ? 1 : 0,
         'everybody has heard the stories' => $days > MCC_UW_HOUSE_OLD ? -1 - min(3, intdiv($days - MCC_UW_HOUSE_OLD, 9)) : 0,
-        'there are too many of them to know by name' => $g['members'] >= MCC_UW_HOUSE_CROWD ? -intdiv($g['members'] - MCC_UW_HOUSE_CROWD + 10, 10) : 0,
+        'there are too many of them to know by name' => $g['members'] >= MCC_UW_HOUSE_CROWD ? -intdiv($g['members'] - MCC_UW_HOUSE_CROWD + 5, 5) : 0,
         'nobody listens much' => $g['grip'] > 25 && sway_of($g['boss']) < 8 ? -1 : 0,
         'things settled down' => $g['grip'] < 40 ? 1 : 0,
         'nobody can keep that up' => $g['grip'] > 74 ? -intdiv($g['grip'] - 68, 6) : 0,
