@@ -1,0 +1,218 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * What is said of what the big gangs want (engine/mods/UnderworldAims.php). uw_line('aims', key, seed) picks one and puts the {names} in. Plain ASCII.
+ *
+ * Only what begins with open_ is ever told to the city, and flow_ and diary_ to whoever follows the money: what everybody could have seen, and never what for. rumour_ and late_rumour_ are what is guessed, and
+ * guess at nobody, nowhere and no next step. war_why comes after both names on the record. All the rest is the truth, and is for the owner's room.
+ */
+return [
+    /* ---- names of things ---- */
+    'title_city' => ['A city: {city}'],
+    'title_trade' => ['A trade: {trade}'],
+    'title_revenge' => ['A score to settle'],
+    'title_name' => ['To be spoken of'],
+    'title_chair' => ['The head of the table'],
+    'stage_look' => ['Look round'],
+    'stage_friend' => ['Find a friend'],
+    'stage_money' => ['Get the money together'],
+    'stage_call' => ['Call on people'],
+    'stage_lean' => ['Lean on people'],
+    'stage_war' => ['The war'],
+    'stage_job' => ['A big job'],
+    'stage_gift' => ['A kindness'],
+    'stage_help' => ['Somebody else\'s rent'],
+    'stage_table' => ['Supper for everybody'],
+    'stage_hold' => ['Keep it'],
+    'kinds_stand' => ['newsstands'],
+    'kinds_cart' => ['hot dog carts'],
+    'kinds_garage' => ['garages'],
+    'kinds_laundry' => ['laundries'],
+    'kinds_press' => ['printing presses'],
+    'kinds_brewery' => ['breweries'],
+    'kinds_club' => ['dance halls'],
+    'kinds_trucks' => ['trucking firms'],
+    'kinds_studio' => ['film studios'],
+    'kinds_ships' => ['shipping lines'],
+    'kinds_mine' => ['mining companies'],
+    'kinds_airline' => ['airlines'],
+    'kinds_casino' => ['casinos'],
+    'kinds_rig' => ['oil rigs'],
+
+    /* ---- the whole truth in a sentence ---- */
+    'want_city' => ['{gang} want to be first in {city}, and {other} are first there now.', '{gang} mean to have {city}, which is to say that {other} are not to have it any more.'],
+    'want_city_open' => ['{gang} want to be first in {city}, where nobody is at the moment.'],
+    'want_trade' => ['{gang} want the {trade} to pay them and nobody else, whatever city they are in.', '{gang} mean to look after the {trade}: all of the ones worth looking after.'],
+    'want_revenge' => ['{gang} want to be even with {other}, and then a little more than even.', '{gang} mean to see {other} sorry for what they did.'],
+    'want_name' => ['{gang} want to be spoken of: something large, something kind, and both of them in public.', '{gang} want their name said when they come into a room, by the people already in it.'],
+    'want_chair' => ['{gang} want to be the ones the others ask first, and mean to get there by feeding them.', '{gang} want the chair at the head of the table, and nobody on the floor when they sit down in it.'],
+
+    /* ---- why ---- */
+    'why_city' => ['{other} have had the best table in {city} for long enough, and never once offered to move up.', 'They walked across {city} and were asked twice whose guests they were. The answer was: {other}\'s.', 'Every envelope in {city} seems to go past their door on its way to {other}.', 'The president counted what {other} make of {city}, and then counted it again out loud.'],
+    'why_city_open' => ['Nobody is first in {city}, and it seems a waste of a city.', '{city} pays nobody in particular, which struck them as untidy.'],
+    'why_trade' => ['Somebody worked out what all the {trade} in the country bring in, and could not sleep afterwards.', 'They know how {trade} work by now. It would be a pity to let that go to waste on one or two.', 'It is easier to remember one kind of door. They have settled on {trade}.', 'Their bookkeeper likes a tidy page, and a page with nothing but {trade} on it is the tidiest there is.'],
+    'why_revenge_split' => ['{other} walked out on them, and took the good chairs.', 'Half the faces at {other} used to eat at their table. They still know what was on the plates.'],
+    'why_revenge_gate' => ['There was a gate, and it was raining, and {other} were on the dry side of it.'],
+    'why_revenge_words' => ['Something was said, or was not said, and {other} have not taken it back.', 'There is bad blood with {other}. Nobody has written down who began it.'],
+    'why_revenge_lost' => ['They lost to {other}, and the ones who were there have not stopped telling it.', '{other} beat them. There is a dent in the front door that nobody is allowed to mend until it is settled.'],
+    'why_revenge_betrayed' => ['{other} gave them their hand on it, and then took it back with something in it.', 'There was a treaty with {other}. They have kept their copy, to look at.'],
+    'why_revenge_word' => ['Something was said about {other}, and once it had been said there was no taking it back.', 'It is about {other}. It has been about {other} for some time.'],
+    'why_name' => ['The president said who he was at a dance, and was asked how that is spelt.', 'They were left out of a list. It was not even a good list.', 'Two boys on the corner could name every gang in the city but one. They named the others twice.', 'Nobody has crossed the road to avoid them since the spring.'],
+    'why_chair' => ['Somebody has to go first through a door, and they have begun to think it might be them.', 'Everybody shouts and nobody listens. They thought they might try it the other way about, and see who notices.', 'The president has bought a longer table, and it would look foolish with nobody at it.'],
+
+    /* ---- looking round ---- */
+    'done_look_city' => ['They have walked every street of {city} with a newspaper under one arm. They know who pays {other}, and on which days.', 'A man has been selling matches outside the places that pay {other}. He has sold no matches, and learnt a good deal.', 'They have a map of {city} with pins in it. The pins that are {other}\'s are the red ones, and there are too many red ones.'],
+    'done_look_open' => ['{city} is all odds and ends. Nobody has ever sat down and taken it seriously.', 'They have been round {city} twice. Nobody asked them what they were doing there, which was the answer they had hoped for.', 'They have a list of doors in {city}. Nobody else seems to have one.'],
+    'done_look_trade' => ['They have a list of the {trade}, with a tick by those who pay nobody and a cross by those who pay the wrong people.', 'Somebody has been round the {trade} asking about work. He did not want any.'],
+    'done_look_revenge' => ['They know where {other} eat, where they sleep, and who sits with his back to the door.', 'They have watched {other} for some days, from a tram that has gone past more often than trams do.'],
+    'done_look_name' => ['They asked round what people say about them. People say very little, and one of them asked who they were.', 'They have been through the last month\'s papers and found themselves in it once, under lost property.'],
+    'done_look_chair' => ['The house is quiet, and everybody in it knows whose house it is. That is where it has to begin.', 'They have counted who is speaking to whom. It did not take long, because hardly anybody is.'],
+    'fail_look' => ['It is not what they took it for. Too many new faces, and too few of them frightened.', 'They have looked at it from every side, and there is less to it than there was a week ago.'],
+    'late_look' => ['They have looked for so long that it has all moved.', 'They are still looking, and by now people are looking back.'],
+    'fail_grip' => ['It is hard to sit at the head of anybody else\'s table while they are throwing plates at your own.', 'Half the house is not speaking to the president. It is too soon to be giving suppers.'],
+    'fail_target' => ['{other} are not to be touched any more: there are people about them now whom nobody has a quarrel with.', 'They thought again about {other}. It would ask something of people who have nothing to do with it.'],
+
+    /* ---- a friend ---- */
+    'done_friend' => ['{friend} will stand by them. It was settled over soup, and nobody took their hat off.', 'They have shaken hands with {friend}. Both sides counted their fingers afterwards, and were satisfied.', '{friend} are with them, for as long as it is worth something to be.', 'They can count on {friend}. They have been told so three times, which is once more than they liked.'],
+    'late_friend' => ['Nobody would have them. They were very polite about it, some of them through a closed door.', 'They asked round for a friend, and everybody had a cousin to see that week.', 'There is no friend to be had. They say they would only have got in the way.'],
+    'alone' => ['They will do it by themselves. A friend is somebody you have to share it with.', 'The president was asked who else would be coming, and looked at the man until he sat down.', 'They have not asked anybody for help, and would like that to be known afterwards.'],
+
+    /* ---- money ---- */
+    'done_money' => ['There is enough in the tin. It has been counted by two people who do not like each other, and they agree.', 'The money is together. The tin has been moved, and only four people know where to.'],
+    'done_money_arms' => ['{sum} went over the counter at {shop}, and some long boxes came out at the back. The receipt says plumbing.', 'They have paid {shop} {sum} for what they are going to need. It took three men to carry it, and none of them asked.', 'A van came from {shop} with the lights off. That was {sum}, and nobody signs for it.'],
+    'done_money_only' => ['The money is there, but nobody will sell them anything with it. It will have to be done with what is in the kitchen drawer.', 'They have the money and no one to give it to. They will manage with their hands.'],
+    'did_lent' => ['{friend} have put in {sum}, and said there was no hurry, looking at the calendar.', '{sum} came from {friend} in a cake tin. The tin is to go back.'],
+    'did_hat' => ['The hat has been round. There was {sum} in it, and a button.', 'Everybody has paid their dues once more, whether it was the day for it or not. That is {sum}.'],
+    'late_money' => ['The tin is lighter than the plan. It has been turned upside down to make sure.', 'There is the rent, and there are the lawyers, and after that there is a very short silence.', 'They have been round with the hat until people began to cross the road from the hat.'],
+    'again_money' => ['They will wait for the end of the month, and eat at home until then.', 'It will have to be saved for. The president has given up cigars, and is telling everybody.'],
+
+    /* ---- calling, and leaning ---- */
+    'did_call' => ['{shop} pays them from now on. There was hardly any need to say what for.', 'They had a look at the windows of {shop}, and by the evening they had been asked to look after them.', '{shop} had been wondering when somebody would call. They seemed almost relieved.',
+        'They asked at {shop} whether it was a quiet street. It is going to be.', '{shop} keeps an envelope under the clock for them now. The clock is slow, and they have offered to see to that too.', 'They left {shop} with a handshake and a pie. The money comes on Friday.'],
+    'did_moved' => ['There was a man from {other} in the chair at {shop}. There is another chair now, and another man.', '{shop} was told that it could pay {other} for windows, or have windows.', 'The cook at {shop} has been asked not to serve anybody from {other}, and has said that he never liked cooking for them.',
+        'They sat in {shop} all afternoon and drank one coffee between them. By closing time it was not {other}\'s any more.', '{shop} pays them now, and not {other}. It took one visit and a chair being moved a little to the left.', 'They explained to {shop} that {other} were busy these days. {shop} thought that very likely.', '{shop} has been paying {other}. It has now been paid a call, and will be paying somebody else.', '{other} will find nothing under the counter at {shop} this week but a note, and the note is not signed.'],
+    'did_miss' => ['Somebody told them to come back tomorrow, and then moved house.', 'Two doors have been shut in their faces, and one of them was a heavy one.', 'It is slower than they thought. People have begun to say no, and one of them laughed.'],
+    'done_call' => ['{n} of the {trade} are theirs, and they have not had to raise their voices.', 'That makes {n}. They have begun to be offered tea.'],
+    'done_call_none' => ['There is nobody left who pays nobody. The rest will have to be asked to change their minds.', 'Everybody they have not called on yet has been called on by somebody else.'],
+    'done_lean' => ['They have stopped knocking. {n} doors are left on the latch for them.', 'It has gone the way they wanted, a door at a time. That was {n} doors.', 'Enough people have thought it over. {n} of them thought it over with a hand on their shoulder.'],
+    'late_call' => ['They have knocked on doors all week. The ones that were going to open have opened.'],
+    'fail_lean' => ['They are known at the door by now, and the door has a new bolt on it.', 'A woman with a broom saw them off. It is hard to go back after a thing like that.', 'Too many of them have said no, and one of them wrote to his brother about it.', 'It has stopped working. They lean, and people lean back.', 'They have been round once too often. There was a dog this time.'],
+    'fail_lean_none' => ['There is nobody left to lean on. It will have to be the other way.', 'The doors that matter have a good deal of company behind them. They have gone home without knocking.'],
+    'late_lean' => ['They have leaned on people for as long as a man can without falling over.'],
+    'again_lean' => ['They will go round again, more quietly, and with a different hat.', 'It did not go the loud way. They are going to be very civil to a lot of people.', 'They are back to knocking on doors. The president says it was the plan all along, and is alone in saying so.'],
+    'did_vault' => ['They have been asking when {other} change the lock on the vault. Two of them have bought soft shoes.'],
+    'done_vault' => ['There is less in {other}\'s vault than there was, and it was done without anybody waking the cat.'],
+    'fail_vault' => ['They went for {other}\'s vault and were expected. Somebody had even put the kettle on.'],
+
+    /* ---- the war ---- */
+    'war_why' => ['over something one of them said at a funeral', 'over who had the pavement first', 'over a debt that both of them say the other one owes', 'over a hat, though it was never about the hat', 'over a door that was left open', 'over a table by the window', 'over whose turn it was',
+        'over an invitation that did not come', 'over a dog, a coat and an old photograph', 'over how somebody\'s name was said'],
+    'did_war' => ['It is a war now. The long table has been pushed against the door.', 'They have gone to war with {other}. Everybody has been told to walk on the inside of the pavement.', 'That is that: a war. The president slept well, which worried people.'],
+    'done_war' => ['They have beaten {other}. There was singing, and then there was the bill.', 'It is over, and {other} lost. Some of them have come round to say that they never liked the others anyway.'],
+    'fail_war_lost' => ['They lost to {other}. Nobody says so in the house, and everybody has stopped whistling.', '{other} had the better of it. The president has been sitting with his back to the map.'],
+    'fail_war_draw' => ['It stopped before it was settled. Both sides have gone home to say that they won.'],
+    'fail_war_no' => ['It cannot be a war. There are things in the way that a war would only make worse.', 'They looked at it on paper, with {other} on one side and themselves on the other, and folded the paper up.'],
+    'fail_war_busy' => ['Everybody is at war with somebody just now. There was no room for theirs.', 'They waited for the streets to be quiet enough to start something, and they never were.'],
+    'late_war' => ['The moment for it went past, and everybody was tying a shoelace.'],
+    'did_spoils' => ['{shop} came to them of its own accord. It had been {other}\'s, before.', 'One of {other}\'s old regulars, {shop}, has started leaving the envelope with them.'],
+    'did_back' => ['{other} have been back to {shop}, and stayed until it was theirs again.', '{shop} is paying {other} once more. It says that it was all a misunderstanding.', 'Somebody from {other} was seen helping {shop} to remember who its friends are.', '{other} want it back, and have begun with {shop}.'],
+    'even' => ['There will not be a war, and there does not have to be. {other} have paid for it one way and another.', 'It was meant to end louder than this, but {other} know what they lost and who has it.'],
+
+    /* ---- being spoken of ---- */
+    'did_job' => ['They mean to do {shop}. It is large, it is well lit, and somebody is bound to talk about it.', 'It is to be {shop}. There are easier ones, but nobody would mention those.'],
+    'did_job_paid' => ['{shop} paid them {sum} to be somewhere else that night. It is money, but nobody makes a song about it.', 'There was an envelope waiting at {shop}, with {sum} in it. They took it, and went home early, and felt foolish.'],
+    'did_job_off' => ['Nothing came of {shop}. Somebody had the ladder, and somebody else had the address.', 'They stood across the road from {shop} for an hour, and then it rained.'],
+    'done_job' => ['They came out of {shop} with {sum}. It was all round the city by breakfast, and larger each time.', '{sum} from {shop}, and everybody knows who. That was the point of it.'],
+    'done_job_war' => ['They have won a war since this began, and nobody needs to be robbed to get into that conversation.'],
+    'fail_job' => ['They were expected at {shop}. People are talking about it, but not in the way that was meant.', 'It went wrong at {shop}. The story is a good one, and they are the wrong people in it.'],
+    'fail_job_none' => ['There was nothing worth doing. Everything large has somebody large standing next to it.'],
+    'late_job' => ['The big job is still on a piece of paper, and the paper has gravy on it.'],
+    'again_job' => ['They will try something else, and this time they will leave the cousin at home.', 'Another one, then. A bigger one would only be fair.'],
+    'done_gift' => ['They paid {sum} towards the wages at {shop}, and stayed just long enough to be recognised.', '{shop} was {sum} short, and is not any more. They would like it kept quiet, and have told everybody so.'],
+    'fail_gift' => ['There is nothing in the tin to be kind with.', 'A kindness costs money, and the money has gone on the rent.'],
+    'late_gift' => ['They have been meaning to do something kind. It has not been a week for it.'],
+
+    /* ---- being asked ---- */
+    'done_help' => ['They paid {sum} of what {other} owe the landlord. Nothing was said about paying it back, and it was said slowly.', '{other} were behind with the rent. They are not now, and they know whose {sum} it was.'],
+    'fail_help' => ['They cannot pay their own rent and somebody else\'s as well.'],
+    'late_help' => ['They looked for somebody who would let them help. People would sooner owe money to a stranger.'],
+    'done_table' => ['The chairs are out, and everybody has been asked. Whoever stays away will be talked about by the ones who come.', 'They have called the others to a table, and paid for the soup themselves.'],
+    'done_table_two' => ['Two of the others came to supper and stayed for the cards. That is a table, near enough.', 'There were three hats on the stand by eight o\'clock. It is a beginning.'],
+    'late_table' => ['They laid for nine. The soup was very good, and there was a lot of it left.', 'Everybody was asked, and everybody was sorry.'],
+    'again_friend' => ['One friend is a guest. They will need another before it is a table.', 'They will try it again, with better soup.'],
+
+    /* ---- keeping it ---- */
+    'fail_hold_city' => ['They had {city} for a moment, and then somebody else had it.', 'It did not keep. Half of {city} has remembered another arrangement.'],
+    'fail_hold_trade' => ['The {trade} have begun to pay other people again. It was a good week while it lasted.'],
+    'fail_hold_revenge' => ['It is not settled after all.'],
+    'fail_hold_name' => ['It was a good story, and people have stopped telling it.', 'They were spoken of on Tuesday. By Friday it was the weather again.'],
+    'fail_hold_chair' => ['The others have gone back to asking each other.', 'The table is still there. It is a matter of who comes to it.'],
+    'late_hold' => ['It did not last long enough to be called anything.'],
+    'won_city' => ['{city} is theirs, and has stayed theirs. The president has had a chair put where he can see it from.', 'Nobody in {city} asks whose guests they are any more.'],
+    'won_trade' => ['The {trade} are theirs. The bookkeeper has framed the page.', 'They have the {trade}, and have had them for long enough to be bored of it already.'],
+    'won_revenge' => ['They are even with {other}. The dent in the door can be mended now.', 'It is settled with {other}, and everybody who was meant to know it does.'],
+    'won_name' => ['People say their name now, and get it right. A few of them say it quietly.', 'The two boys on the corner named them first.'],
+    'won_chair' => ['When something happens now, somebody comes and asks them about it before it happens.', 'They sit at the head of it, and nobody remembers having voted.'],
+
+    /* ---- thinking again ---- */
+    'turn_city' => ['{was} can keep itself. Somebody has a cousin in {city} who says that it is wide open.', 'They have given up on {was}. It is {city} they want now, and they say that they always did.', 'If it cannot be {was} it can be {city}. The pins have been moved to another map.'],
+    'turn_trade' => ['No more {was}. It is going to be {trade}, and there is a new list.', 'The {was} were a mistake. Somebody\'s uncle knows a lot about {trade}.'],
+    'turn_revenge' => ['They have stopped wanting the city. They want {other}.', 'It was business until {other} beat them. It is not business now.'],
+    'turn_name' => ['They have let it go, and would rather be remembered for something else.', 'If it is not to be that, then let it be something people will talk about.'],
+    'end_heart' => ['It has gone wrong once too often. Nobody said that it was over, but nobody brought it up at breakfast either.', 'They have lost the heart for it. The map has been used to light the stove.'],
+    'end_long' => ['It has gone on for a month, and half of them have forgotten what it was for.', 'After a month nobody would say whose idea it had been.'],
+    'end_held' => ['There is new company in the house, and it is not the time for this sort of thing.', 'They have put it away until things are quieter at home.'],
+    'end_coup' => ['It was the old president\'s idea. The new one has ideas of his own, and has begun with the curtains.', 'There is somebody else in the chair, who asked what all this was for, and did not wait for the answer.'],
+    'end_peace' => ['They have shaken hands with {other}, and have decided to mean it.', 'It was put right at a table, with witnesses. They have been told that they are no longer angry with {other}.'],
+
+    /* ---- what they hear of ---- */
+    'heard_war_won' => ['They have won a war in the meantime, and walk differently.', 'There was a war to win first. They won it, and nobody has had to ask twice since.'],
+    'heard_war_lost' => ['They have lost a war in the meantime, and have fewer people to send.', 'A war went badly. The plan has been moved to the bottom drawer until the bandages come off.'],
+    'heard_betrayed' => ['The friend they were counting on has turned out to be counting too.', 'They have lost their friend, and a good deal of what they told him.'],
+    'heard_split' => ['Some of them have walked out, and took what they knew about it with them.', 'There are empty chairs since the walk-out, and one of them was the one with the map.'],
+    'heard_raid' => ['The police have been through the house, and nobody can find the list.', 'There were boots on the stairs at six in the morning. Everything will take a little longer now.'],
+    'heard_convicted' => ['Some of them have gone away for a while, and it was not the sea.', 'The judge had a good deal to say. There is one plan fewer that anybody dares to write down.'],
+    'heard_coup' => ['There is a new president, who has read it through and will go on with it, for now.', 'The chair has changed hands. The plan has been passed on with the keys.'],
+    'heard_peace' => ['Hands have been shaken with {other}. They may still want what they want, but they will have to ask nicely.'],
+
+    /* ---- what the city is told ---- */
+    'open_city' => ['It is {gang} who are first in {city} these days. Nobody was asked, and everybody seems to have been told.', 'People in {city} have started to say good morning to {gang} before they say it to each other.', '{city} has settled down under {gang}. The barbers there have stopped talking altogether.',
+        'There is a new name to know in {city}, and it is {gang}. The old name is not being used any more.', 'If you lose something in {city} now, you ask {gang}. If you find something, likewise.', '{gang} have got {city}. They have let it be known by not mentioning it.'],
+    'open_trade' => ['Most {trade} have the same friends now, and the friends are {gang}.', 'It is said that you cannot open a door on any of the {trade} without {gang} feeling the draught.', '{gang} have taken an interest in {trade}. The {trade} have taken it very well.', 'Ask any of the {trade} who looks after them. They look at the floor, and then they say {gang}.',
+        '{gang} know more about {trade} than the people who own them, and call more often.'],
+    'open_revenge' => ['{gang} say that they are even with {other}. {other} have not said anything.', 'Something between {gang} and {other} has been settled. The flowers were from {gang}.', '{gang} have crossed a name off a list, and the name was {other}.', 'It took {gang} some time to answer {other}, but they have answered.',
+        '{gang} have mended their front door at last. {other} will know why.'],
+    'open_name' => ['{gang} walked down the middle of the road on Sunday, and the trams waited.', 'A barber in the city offers a haircut called the {gang}. It costs more, and nobody has complained.', 'Mothers have begun to use {gang} to get people to finish their soup.', 'Everybody has a story about {gang} this week, and some of them were there.', '{gang} were given the good table without asking for it. People stood up.', 'There is a song about {gang}. It does not scan, and nobody has told them.', 'Two boys were seen being {gang}, on a corner, with sticks. The others had to be the police.',
+        '{gang} are what people talk about now, in between looking over their shoulders.'],
+    'open_chair' => ['When two gangs fall out these days, somebody goes and asks {gang}. They are said to be good listeners.', 'Nobody has put {gang} at the head of the table. It is only that nobody sits down before they do.', 'It has been noticed that the others wait for {gang} to finish speaking.', 'There is a queue outside {gang} in the mornings, and most of it runs a gang of its own.',
+        '{gang} have started settling other people\'s arguments. It is quicker than the courts, and there is soup.'],
+    'open_lost' => ['{gang} have gone quiet, and have started paying for their own drinks.', 'Something has not worked out for {gang}. They are being very civil to everybody.', '{gang} have taken a map down off the wall, according to the man who was cleaning the windows.', 'There was going to be a dinner at {gang}. The cook has been sent home.',
+        '{gang} were very sure of something last week. This week they would rather talk about the weather.', 'Whatever {gang} had in mind, they have stopped having it.', '{gang} have cancelled an order for a banner. The printer would like to know who is paying for the letters.', 'The lights went out early at {gang}, and nobody was singing.'],
+    'open_lean' => ['{n} companies in {city} have changed whom they pay to have windows, and none of them would say why.', 'Some of the shopkeepers in {city} have been sleeping badly. {n} of them have new friends to thank for it.', '{n} envelopes in {city} went to a different address this week.', 'In {city} they have been saying good evening to somebody new. {n} shops say it twice.'],
+    'open_lean_trade' => ['{n} of the {trade} have had the locks looked at, by somebody who did not say who had sent him.', 'People who own {trade} have been comparing notes. {n} of them had the same visitor.', 'It costs what it always did to be left alone, but {n} of the {trade} have been given a new address for it.',
+        '{n} of the {trade} had a man in to look at the windows. There was nothing wrong with the windows.', 'There is a new calendar on the wall at {n} of the {trade}, with the Fridays ringed.', '{n} of the {trade} have found somebody new to be grateful to.', 'It has been a week of visits for the {trade}. {n} of them have bought better curtains.', '{n} of the {trade} pay a different man on Fridays now. He is said to be punctual.'],
+    'open_gift' => ['The baker, the coalman and everybody at {shop} have all been paid. {gang} seem to have had {sum} they did not need.', '{gang} stopped at {shop} and left {sum} behind. It was not forgotten there: somebody checked.', '{gang} paid the wages at {shop} when nobody else would: {sum}. They have asked for it not to be mentioned, one person at a time.', '{shop} was in trouble, and is not any more. {gang} left {sum} on the counter and somebody to point at it.', '{gang} have given {sum} to {shop}. Nobody there had asked, and nobody there dared to give it back.',
+        'The people at {shop} had their wages after all. {gang} brought the {sum} round themselves, with a photographer.', 'There was {sum} on the mat at {shop} this morning, and a card. The card said not to thank {gang}.', '{gang} have been kind to {shop}, to the sum of {sum}. The neighbours are waiting to hear what it cost.'],
+    'open_help' => ['{other} are up to date with the rent, and the landlord is as surprised as anybody. {gang} are looking the other way with great care.', '{gang} have paid somebody\'s rent for them. {other} would rather not talk about it.', 'The landlord went round to {other} with a hammer, and came away with {gang}\'s money and a biscuit.', '{other} owe the landlord nothing. Whether they owe {gang} anything is a longer conversation.'],
+
+    /* ---- what is guessed ---- */
+    'rumour_city' => ['{gang} have been buying maps, and are said not to be travelling.', 'Somebody at {gang} has been counting lamp posts. It may be for a bet.', '{gang} have asked the tailor for bigger coats. People are drawing conclusions.', 'They say that {gang} do not have enough room, and that they have noticed it themselves.'],
+    'rumour_trade' => ['{gang} have been reading the business page, with a finger under the words.', 'The bookkeeper at {gang} has bought a new ledger. It is a thick one.', '{gang} have started asking people what they do for a living, and listening to the answer.'],
+    'rumour_revenge' => ['{gang} have gone very quiet about somebody. Nobody will say who, and that is what is quiet about it.', 'There is a name nobody says at {gang}. Visitors are told not to guess.', 'They are sharpening pencils at {gang}, if they are pencils.'],
+    'rumour_name' => ['The president of {gang} has had his photograph taken, from both sides.', '{gang} have asked what it costs to have a song written.', 'Somebody at {gang} is keeping a scrapbook. There is not much in it yet.'],
+    'rumour_chair' => ['{gang} have been seen being polite to people. It has upset several of them.', 'They have bought a great many soup plates at {gang}.', 'There is talk that {gang} would like everybody to calm down. Nobody knows what they want for it.'],
+    'late_rumour_city' => ['{gang} have stopped looking at maps, and have started folding them.', 'The lights at {gang} have been on past midnight all week, and they are not card players.', 'Whatever {gang} are after, they are walking as if they could see it from here.'],
+    'late_rumour_trade' => ['{gang} have been out calling, in their good shoes.', 'There are more hats than usual going in and out at {gang}, and fewer of them empty.'],
+    'late_rumour_revenge' => ['People at {gang} have stopped joking. Somebody ought to be told, and nobody knows whom.', '{gang} are eating early and going out late.'],
+    'late_rumour_name' => ['{gang} mean to be in the papers, and are not saying which page.', 'The scrapbook at {gang} is filling up. They have sent out for glue.'],
+    'late_rumour_chair' => ['Three gangs have been seen on the stairs at {gang} in one evening, and all of them came down again.', 'They have run out of chairs at {gang}, and are borrowing some from people who did not ask for them back.'],
+
+    /* ---- for whoever follows the money ---- */
+    'flow_call' => ['{gang} called on {shop}, and were there for as long as it takes to look at a window.', '{gang} asked {shop} whether they slept well. They do, now.'],
+    'flow_moved' => ['{shop} pays {gang} from now on. The other people have been told, though not by anybody in particular.', '{gang} had a word with {shop}, and the envelope goes to another address from today.', '{shop} has changed whom it pays. {gang} say that it was a matter of service.'],
+    'diary_call' => ['A quiet man came in, bought nothing, and is to have an envelope every day.', 'Somebody called about the windows. He was not a glazier.'],
+    'diary_moved' => ['The envelope goes to a different man from now on. The old one has not been in to say goodbye.', 'Two men came about the envelope. Neither of them was the usual one, and the usual one will not be coming.'],
+    'diary_arms' => ['Some crates went out by the back gate, paid for in cash. The book says plumbing.', 'A customer paid in full for something out of the locked shed, and carried it himself.'],
+    'diary_gift' => ['Somebody has put money in the till, which is not the way it usually goes.', 'The wages were short this week, and then they were not. There was a card.'],
+];

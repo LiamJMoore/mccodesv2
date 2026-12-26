@@ -16,7 +16,7 @@ if ($page === 1) {
     echo "<p class='lede'>" . ($count['here'] > 0 ? number_format($count['here']) . ' residents got off the same train with the same nothing. Nobody told them what to do about it. This is what became of them.' : 'Nobody lives here but players, so nobody else is in charge. Enjoy it.') . '</p>'
         . power_government_html(power_government()) . power_split_html($count)
         . '<section><h4>Whose word counts</h4>' . "<p class='quiet'>Clout comes from what they do, and a tenth of it wears off every week. The arrows are since Monday.</p>" . power_steps_html($people) . '</section>' . power_you_html($ir)
-        . "<div class='pw-two'><section><h4>The biggest gangs</h4>" . power_gangs_html(power_gangs()) . '</section><section><h4>The biggest companies</h4>' . power_firms_html(power_firms()) . '</section></div>'
+        . "<div class='pw-two'><section><h4>The biggest gangs</h4>" . power_gangs_html(power_gangs()) . '<p><a href="underworld.php">Who holds what in the underworld, and who pays them</a></p></section><section><h4>The biggest companies</h4>' . power_firms_html(power_firms()) . '</section></div>'
         . power_feuds_html(power_feuds(array_column($people, 'userid')));
     if ($count['money'] > 0 && $count['rich']) {
         [$id, $name, $has] = $count['rich'][0];

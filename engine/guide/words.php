@@ -93,6 +93,7 @@ return [
     ['mortgage|rent|landlord|tenant', 'property', 'The bank lends from level ' . MCC_MORTGAGE_LEVEL . '. A house you do not live in can be let.'],
     ['heir|retire|family', 'family', 'From level ' . MCC_FAMILY_LEVEL . ', and only if you want to.'],
     ['mentor|newcomer', 'friends', 'For your first ' . MCC_KIN_NEW_DAYS . ' days. Both of you are paid when you get somewhere.'],
+    ['underworld|protection|truce|detective|bureau|syndicates', 'underworld', 'The big gangs of residents: who has which city, who pays them, and who is on trial.'],
     ['power|government|clout|pecking order', 'order', 'Who leads the government, the biggest gangs and companies, and who is rising.'],
     ['resident|bot|npc', 'folk', 'Played by the computer, always marked, and by your rules.'],
     ['chapel|preacher|prophet|sermon|candle|heresy|omen', 'faith', 'What residents believe about whoever is above them, and a seat in one of their chapels.'],

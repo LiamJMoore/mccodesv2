@@ -31,6 +31,7 @@ const MCC_CLUB_ENOUGH = 20;                // a gang has to be worth this much t
 const MCC_CLUB_VOTE = [70, 4, 14 * 86400, 20 * 86400];     // drive it takes to call a vote, days in the gang first, how long a president is left in peace, and how long one who has lost waits
 const MCC_CLUB_AFTER = 30 * 86400;         // before somebody who has lost a gang tries for another
 const MCC_CLUB_WALK = 25;                  // leave together at most: every one of them is a row to lock and a pocket to turn out
+const MCC_CLUB_FULL = 80;                  // nobody goes in with a gang that has so many: whoever was winning in a city used to end up with every small gang in it
 const MCC_CLUB_SMALL = [4, 14 * 86400];    // so few residents, in a gang so old, look round for a bigger one
 
 /** Whether this is a resident who is in the city. */
@@ -420,8 +421,9 @@ function resident_gang_seat(int $gang, int $boss, int $vice): void
 /**
  * Somebody wants the chair, and every resident in the gang says who they are for: whoever counts for more in their eyes, with a grudge, a family, a run of
  * lost wars or an empty kitty thrown in. The president has the advantage of sitting there. Players are not asked. Whether it came to a vote.
+ * $may(list of residents): list, who of them may walk out over it, where that is not everybody; it does not change how they vote.
  */
-function resident_gang_vote(array $r, array $u, array $x): bool
+function resident_gang_vote(array $r, array $u, array $x, ?callable $may = null): bool
 {
     global $db;
     [$id, $gang, $old] = [(int)$u['userid'], (int)$x['gang'], (int)$x['gangPRESIDENT']];
@@ -444,10 +446,11 @@ function resident_gang_vote(array $r, array $u, array $x): bool
     }
     [$yes, $no] = [count($for) + 1, count($not) + 1];
     $won = $yes > $no;
+    $go = $won ? [] : array_slice($may === null ? $for : array_values($may($for)), 0, MCC_CLUB_WALK);          // whoever may walk out with them
     $name = gang_plain((string)$x['gangNAME']);
     [$mine, $theirs] = [resident_plain($me['name']), resident_plain($boss['name'])];
-    $done = $db->transaction(function () use ($db, $gang, $id, $old, $for, $won, $yes, $no, $me, $boss, $people): bool {
-        $rows = gang_lock('SELECT `userid`, `gang` FROM `users` WHERE `userid` IN (%s) ORDER BY `userid` FOR UPDATE', 'userid', [$id, $old, ...($won ? [] : array_slice($for, 0, MCC_CLUB_WALK))]);          // and whoever may walk out with them, before the gang
+    $done = $db->transaction(function () use ($db, $gang, $id, $old, $for, $go, $won, $yes, $no, $me, $boss, $people): bool {
+        $rows = gang_lock('SELECT `userid`, `gang` FROM `users` WHERE `userid` IN (%s) ORDER BY `userid` FOR UPDATE', 'userid', [$id, $old, ...$go]);          // and whoever may walk out with them, before the gang
         $g = $db->row('SELECT `gangPRESIDENT`, `gangVICEPRES` FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$gang]);
         if ($g === null || (int)$g['gangPRESIDENT'] !== $old || (int)($rows[$id]['gang'] ?? 0) !== $gang || (int)($rows[$old]['gang'] ?? 0) !== $gang) {
             return false;
@@ -480,7 +483,7 @@ function resident_gang_vote(array $r, array $u, array $x): bool
     power_note('gang', 'vote', "{$mine} wanted the chair of {$name}. {$theirs} kept it, {$no} votes to {$yes}", ['weight' => 1, 'city' => $city, 'who' => $old, 'other' => $id, 'gang' => $gang, 'amount' => $size]);
     sway_give($id, -5);
     sway_give($old, 5);
-    if (count($for) < 2 || !resident_gang_walk($r, $u, $x, array_slice($for, 0, MCC_CLUB_WALK), 'vote')) {
+    if (count($go) < 2 || !resident_gang_walk($r, $u, $x, $go, 'vote')) {
         resident_club_set($id, ['rest' => time() + MCC_CLUB_VOTE[3]]);
         if (random_int(1, 2) === 1) {
             resident_club_leave($u, $x);
@@ -565,7 +568,7 @@ function resident_gang_merge(int $gang): bool
         || gang_close_gangs($gang) || $db->value('SELECT 1 FROM `users` WHERE `gang` = ? AND `user_level` <> 0 LIMIT 1', [$gang]) !== null || resident_gang_night($gang)) {
         return false;
     }
-    $to = $db->row('SELECT `y`.`gang`, `y`.`city`, `g`.`gangNAME`, `g`.`gangPRESIDENT` FROM `v4_resident_gangs` AS `y` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `y`.`gang` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `y`.`city` WHERE `y`.`gang` NOT IN (?, ?) AND `y`.`members` > ? AND `g`.`gangCAPACITY` + FLOOR((`y`.`kitty` + ?) / ' . MCC_GANG_ROOM_PRICE . ') >= `y`.`members` + ?
+    $to = $db->row('SELECT `y`.`gang`, `y`.`city`, `g`.`gangNAME`, `g`.`gangPRESIDENT` FROM `v4_resident_gangs` AS `y` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `y`.`gang` LEFT JOIN `cities` AS `c` ON `c`.`cityid` = `y`.`city` WHERE `y`.`gang` NOT IN (?, ?) AND `y`.`members` > ? AND `y`.`members` < ' . MCC_CLUB_FULL . ' AND `g`.`gangCAPACITY` + FLOOR((`y`.`kitty` + ?) / ' . MCC_GANG_ROOM_PRICE . ') >= `y`.`members` + ?
         AND `y`.`broke` = 0 AND ABS(CAST(`y`.`near` AS SIGNED) - ?) <= 20 AND COALESCE(`c`.`cityminlevel`, 1) <= (SELECT MIN(`level`) FROM `users` WHERE `gang` = ?) ORDER BY `y`.`city` = ? DESC, `y`.`form` DESC, ABS(CAST(`y`.`near` AS SIGNED) - ?) LIMIT 1',
         [$gang, (int)$x['foe'], (int)$x['members'], (int)$x['kitty'], (int)$x['members'], (int)$x['near'], $gang, (int)$x['city'], (int)$x['near']]);
     if ($to === null) {

@@ -285,7 +285,9 @@ def wallet(srv, s, other):
     sql("UPDATE v4_coin_moves SET lands = 1")
     php("coins_land();")
     check(qty() == 495000 and php("echo coins_hidden(2);") == "0", "and it is back on the exchange, without another fee")
-    act(s, do="hide", coin="2", sum="999999999")
+    sql("UPDATE v4_coin_house SET shut_until = 0")                    # it may have shut by itself: that has a check of its own
+    text, _ = act(s, do="hide", coin="2", sum="999999999")
+    check("On its way" in text and qty() == 0 and qty("way") > 0, "all of it goes in again", text)
     sql("UPDATE v4_coin_moves SET lands = 1")
     s.get("/crypto.php")
     for _ in range(5):

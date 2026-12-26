@@ -122,7 +122,7 @@ if ($news) {
 }
 
 echo '</div>' . siege_precincts($at, $cities[$at]['precincts']) . "<section class='whole' id='cities'><h4>Whole cities</h4>
-<p class='lede'>What you do in a city earns your gang influence there. The gang with the most holds it, and on Monday the city pays its vault. Each block pays its holder's gang as well, whoever has the city. Then the count starts again.</p>
+<p class='lede'>What you do in a city earns your gang influence there. The gang with the most holds it, and on Monday the city pays its vault. Each block pays its holder's gang as well, whoever has the city. Then the count starts again. <a href='underworld.php'>The map of who holds what</a></p>
 <p class='quiet'>A gang is paid in full for as many cities as it has people who earned something, the ones it did the most in first. Any other it holds pays in full for " . MCC_TURF_PEOPLE . ' people or ' . MCC_TURF_WORK . " influence, and a part of it for less.</p>
 <ul class='counts'>" . implode('', array_map(fn (array $c): string => "<li><b>{$c[1]}</b> {$c[0]}</li>", turf_counts())) . "</ul>
 <dl class='facts'><div><dt>Until it pays</dt><dd>" . intdiv($left, 86400) . 'd ' . intdiv($left % 86400, 3600) . "h</dd></div>
