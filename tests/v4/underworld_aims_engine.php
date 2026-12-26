@@ -421,6 +421,56 @@ clean();
 turf_add(1, 987654, 500);
 check(uw_aim_towns(1)[1]['players'] === 0 && ($no = uw_plan_start($a, 'city', ['city' => 1], time())) === null, 'one that a gang had which is no more is not theirs', $no ?? '');
 
+echo "# a robbery they planned, and a player who has come in since\n";
+$night = function (int $job) use ($db): string {
+    $db->transaction(fn () => big_job_end($job, [100, 1]));
+    return (string)$db->value('SELECT `state` FROM `v4_big_jobs` WHERE `id` = ?', [$job]);
+};
+$vault = function () use ($db, $a, $b): int {
+    clean();
+    $db->exec('UPDATE `gangs` SET `gangMONEY` = 60000 WHERE `gangID` = ?', [$b]);
+    $db->exec('UPDATE `users` SET `hospital` = 0, `jail` = 0 WHERE `gang` = ?', [$a]);
+    uw_plan_start($a, 'revenge', ['target' => $b], time());
+    at($a, 'lean', [], 1);
+    think($a);
+    return (int)(uw_plan($a)['st']['job'] ?? 0);
+};
+$had = fn (): int => (int)$db->value('SELECT `gangMONEY` FROM `gangs` WHERE `gangID` = ?', [$b]);
+$j = $vault();
+check($j > 0 && $night($j) === 'won', 'with nobody in the way it goes ahead', $j);
+$ends = [
+    'while they still want it' => fn () => null,
+    'after they have given it up' => fn () => uw_plan_end($a, 'left', 'x', time()),
+    'after they have found something else to want' => fn () => uw_aim_turn_to(uw_plan($a), uw_gang($a), 'name', [], 'turn_name', time()),
+];
+foreach ($ends as $what => $f) {
+    $j = $vault();
+    $f();
+    $db->exec('UPDATE `users` SET `gang` = ? WHERE `userid` = 3', [$b]);
+    $s = $night($j);
+    check($j > 0 && $s === 'off' && $had() === 60000, "a vault a player has a share in is left shut, {$what}", [$j, $s, $had()]);
+}
+clean();
+$till = function () use ($db, $a): array {
+    clean();
+    $db->exec('UPDATE `users` SET `hospital` = 0, `jail` = 0 WHERE `gang` = ?', [$a]);
+    uw_plan_start($a, 'name', [], time());
+    at($a, 'job');
+    think($a);
+    $j = (int)(uw_plan($a)['st']['job'] ?? 0);
+    return [$j, (int)$db->value('SELECT `target` FROM `v4_big_jobs` WHERE `id` = ?', [$j])];
+};
+[$j] = $till();
+check($j > 0 && $night($j) === 'won', 'nor is there anything the matter with a till', $j);
+[$j, $f] = $till();
+$db->run('INSERT INTO `v4_firm_staff` (`firm`, `userid`) VALUES (?, 3)', [$f]);
+check($j > 0 && $night($j) === 'off' && (int)$db->value('SELECT `till` FROM `v4_firms` WHERE `id` = ?', [$f]) === 900000, 'unless a player has taken a post there', $j);
+$db->exec('DELETE FROM `v4_firm_staff` WHERE `userid` = 3');
+clean();
+$db->exec("UPDATE `v4_resident_gangs` SET `foe` = ?, `foe_why` = 'words' WHERE `gang` = ?", [$b, $a]);
+uw_gangs(true);
+check(uw_plan_start($a, 'revenge', [], time()) === null && !str_contains(uw_plan($a)['why'], 'lost to') && !str_contains(uw_plan($a)['why'], 'beat them'), 'bad blood is not a war that was lost', uw_plan($a)['why'] ?? '');
+
 echo "# what is refused\n";
 clean();
 foreach (['aim' => [$a, 'moon', []], 'gang' => [$small, 'name', []], 'self' => [$a, 'revenge', ['target' => $a]], 'reason' => [$a, 'revenge', []], 'place' => [$a, 'city', ['city' => 9999]], 'trade' => [$a, 'trade', ['trade' => 'circus']]] as $k => [$g, $aim, $where]) {

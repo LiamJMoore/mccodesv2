@@ -54,6 +54,7 @@ return [
     'why_trade' => ['Somebody worked out what all the {trade} in the country bring in, and could not sleep afterwards.', 'They know how {trade} work by now. It would be a pity to let that go to waste on one or two.', 'It is easier to remember one kind of door. They have settled on {trade}.', 'Their bookkeeper likes a tidy page, and a page with nothing but {trade} on it is the tidiest there is.'],
     'why_revenge_split' => ['{other} walked out on them, and took the good chairs.', 'Half the faces at {other} used to eat at their table. They still know what was on the plates.'],
     'why_revenge_gate' => ['There was a gate, and it was raining, and {other} were on the dry side of it.'],
+    'why_revenge_words' => ['Something was said, or was not said, and {other} have not taken it back.', 'There is bad blood with {other}. Nobody has written down who began it.'],
     'why_revenge_lost' => ['They lost to {other}, and the ones who were there have not stopped telling it.', '{other} beat them. There is a dent in the front door that nobody is allowed to mend until it is settled.'],
     'why_revenge_betrayed' => ['{other} gave them their hand on it, and then took it back with something in it.', 'There was a treaty with {other}. They have kept their copy, to look at.'],
     'why_revenge_word' => ['Something was said about {other}, and once it had been said there was no taking it back.', 'It is about {other}. It has been about {other} for some time.'],

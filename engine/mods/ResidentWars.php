@@ -106,7 +106,7 @@ function resident_gang_feud(int $g, int $id): bool
     global $db;
     $next = fn (int $at): int => $db->exec('UPDATE `v4_resident_gangs` SET `feud` = ? WHERE `gang` = ?', [$at, $g]);
     $next(time() + random_int(...MCC_RESIDENT_FEUD));
-    $grudge = $db->exec("UPDATE `v4_resident_gangs` SET `foe_why` = 'lost' WHERE `gang` = ? AND `foe_why` = 'grudge'", [$g]) === 1;          // sooner than it would have been, over somebody of their own (uw_grudge())
+    $grudge = $db->exec("UPDATE `v4_resident_gangs` SET `foe_why` = 'words' WHERE `gang` = ? AND `foe_why` = 'grudge'", [$g]) === 1;          // sooner than it would have been, over somebody of their own (uw_grudge())
     if (gang_close_gangs($g) || (int)$db->value('SELECT `gangRESPECT` FROM `gangs` WHERE `gangID` = ?', [$g], 0) < MCC_RESIDENT_WAR_FIT) {
         return false;
     }
@@ -131,7 +131,7 @@ function resident_gang_feud(int $g, int $id): bool
             }
             $theirs[] = (int)$o['gangID'];
             $why[(int)$o['gangID']] = match (true) {
-                (int)$o['gangID'] === (int)$x['foe'] => match ($x['foe_why']) { 'split' => ['over who walked out on whom', 1.2], 'gate' => ['over a gate that was shut in the rain', 1.1], default => ['to settle the last one', 1.0] },
+                (int)$o['gangID'] === (int)$x['foe'] => match ($x['foe_why']) { 'split' => ['over who walked out on whom', 1.2], 'gate' => ['over a gate that was shut in the rain', 1.1], 'words' => ['over bad blood between the two of them', 1.0], default => ['to settle the last one', 1.0] },
                 (int)$x['rival'] > 0 && (int)$o['gangPRESIDENT'] === (int)$x['rival'] => ['because their presidents cannot stand each other', 1.0],
                 ($kin[(int)$o['gangID']] ?? '') === 'feud' => ['because their families are not speaking', 1.0],
                 (int)$o['city'] === (int)$x['city'] => ['over one city too small for both', 0.3],

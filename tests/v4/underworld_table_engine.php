@@ -491,6 +491,25 @@ uw_gangs(true);
 $x = uw_city_goes(1, ['how' => 'rot'] + $C, $now);
 check($one('SELECT `grip` FROM `v4_uw_gangs` WHERE `gang` = ?', [$a]) < 60 && $x['how'] === 'rot' && uw_city_goes(1, $x, $now + 60) === $x, 'left alone with it they fall out among themselves, a little every day');
 
+echo "# what is between secret friends\n";
+$quietly = function (bool $quiet) use ($db, $a, $b, $now, $clean, $temper, &$told, $public, $kitty, $one): array {
+    $clean();
+    uw_befriend($a, $b, '', $now);
+    $db->exec('UPDATE `v4_pacts` SET `hidden` = ?', [(int)$quiet]);
+    $db->exec('UPDATE `v4_resident_gangs` SET `kitty` = IF(`gang` = ?, 80000, 0) WHERE `gang` IN (?, ?)', [$a, $a, $b]);
+    $n = count($public());
+    $lent = uw_loan($a, $b, $now) === null ? count($public()) - $n : -1;
+    $temper($a, 'kind');
+    uw_turn_plan($a, $b, $now);
+    $n = count($public());
+    $done = uw_turn_now($a, $b, $now);
+    return [$lent, $done, count($public()) - $n, in_array('betrayed', array_column(uw_gang($a)['st']['desk'] ?? [], 'kind'), true), pact_between($a, $b)['notice'] ?? '', uw_tie($a, $b)['kind'], $told];
+};
+$x = $quietly(false);
+check(array_slice($x, 0, 4) === [1, null, 1, true] && $x[4] !== '' && $x[5] === 'foe', 'of friends everybody knows, the city hears of the loan and of the notice, and the bureau writes it down', $x);
+$x = $quietly(true);
+check(array_slice($x, 0, 4) === [0, null, 0, false] && $x[4] !== '' && $x[5] === 'foe' && count($x[6]) === 1, 'of friends nobody knows, neither; and they are friends no more all the same', $x);
+
 echo "# a grudge is between the two of them\n";
 $clean();
 $who = array_map('intval', array_column($db->all('SELECT `userid` FROM `users` WHERE `user_level` <> 0 ORDER BY `userid` LIMIT 3'), 'userid'));
@@ -517,6 +536,8 @@ for ($i = $n = 0; $i < 80; $i++) {
     $n += $hit(true);
 }
 check($n === 0, 'but one that was hurried by somebody else\'s doing is not a player\'s to bear', $n);
+$says = fn (string $what): int => $one("SELECT COUNT(*) FROM `v4_power_log` WHERE `kind` = 'war' AND `gang` = ? AND `line` LIKE ?", [$a, "%{$what}%"]);
+check($says('over bad blood between the two of them') > 0 && $says('to settle the last one') === 0, 'and it says what it is over: nobody has lost a war to anybody', $says('over bad blood'));
 foreach (['gangwars', 'v4_wars'] as $t) {
     $db->exec("DELETE FROM `{$t}`");
 }

@@ -280,6 +280,26 @@ foreach ($who as $i => $w) {
 check(uw_raid($a, $now) === null && !array_diff(array_map('intval', array_column($db->all('SELECT `userid` FROM `users` WHERE `jail` > 0'), 'userid')), $spare), 'nobody a player counts on is taken in a raid');
 $db->exec('DELETE FROM `v4_lodgings` WHERE `deed` >= 2000');
 
+echo "# a sentence on top of another\n";
+foreach ([[5000, 5000], [30, 0]] as [$jail, $stays]) {
+    $wipe();
+    $trial($a);
+    $boss = uw_case($a)['st']['boss'];
+    $db->exec("UPDATE `users` SET `jail` = ?, `hospital` = 90, `hospreason` = 'x' WHERE `userid` = ?", [$jail, $boss]);
+    $id = uw_case($a)['id'];
+    for ($i = 0; $i < 9 && uw_case($a) !== null; $i++) {
+        uw_bureau_with($id, $now, function (array &$x): void {
+            foreach ($x['st']['pieces'] as &$p) {
+                [$p['points'], $p['gone']] = [30, 0];
+            }
+        });
+        uw_bureau_verdict(uw_case($a), uw_cop(uw_case($a)['cop']), '', $now);
+    }
+    $u = $db->row('SELECT `jail`, `hospital` FROM `users` WHERE `userid` = ?', [$boss]);
+    check(uw_case($a) === null && (int)$u['hospital'] === 0 && ($stays > 0 ? (int)$u['jail'] === $stays : (int)$u['jail'] >= 360), $stays > 0 ? 'the longer of two sentences is the one that is sat out, and not in two places' : 'and a short one gives way to a long one', $u);
+}
+$db->exec('UPDATE `users` SET `jail` = 0, `hospital` = 0 WHERE `user_level` = 0');
+
 echo "# envelopes\n";
 $wipe();
 $sum = $all();

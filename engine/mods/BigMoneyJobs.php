@@ -167,8 +167,8 @@ function big_job_end(int $id, ?array $dice = null): void
         big_flow($city, 'off', ['gang', $by, $us], [$till ? 'firm' : 'gang', $target, $them], 0, 0, "Nothing came of the business at {$them}. Somebody did not turn up, and it was the one with the keys.");
         return;
     }
-    if (string_job_off($id, $till ? $target : 0, [$by, $till ? $paid : $target])) {
-        big_job_close($j, 'off', 0, true);               // one that was asked for from above costs no player anything: Strings.php
+    if (string_job_off($id, $till ? $target : 0, [$by, $till ? $paid : $target]) || uw_job_off($id, $by, $till ? $target : 0, [$by, $till ? $paid : $target])) {
+        big_job_close($j, 'off', 0, true);               // one that was asked for from above, or that a gang planned for weeks, costs no player anything: Strings.php, UnderworldAims.php
         big_flow($city, 'off', ['gang', $by, $us], [$till ? 'firm' : 'gang', $target, $them], 0, 0, "{$us} thought better of the business at {$them}.");
         return;
     }

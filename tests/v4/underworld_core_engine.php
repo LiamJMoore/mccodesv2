@@ -73,6 +73,10 @@ check($up === 60 && $clout($x) === 60, 'a good word is worth something, and noth
 uw_sway($x, -10);
 check($clout($x) === 50, 'a bad one is always worth something');
 $db->exec('DELETE FROM `v4_hall_candidates`');
+$db->run('INSERT INTO `v4_king_patrons` (`climber`, `userid`) VALUES (?, 3)', [$x]);
+uw_sway($x, -10);
+check($clout($x) === 50, 'but not to somebody a player stands behind', $clout($x));
+$db->run('DELETE FROM `v4_king_patrons` WHERE `climber` = ?', [$x]);
 echo "# a war, and the book\n";
 $seen = [];
 $n = (int)$db->value('SELECT COUNT(*) FROM `v4_power_log`');
@@ -101,5 +105,47 @@ try {
 $stop = false;
 uw_roster($now);
 check($db->value('SELECT 1 FROM `v4_uw_plans` WHERE `slot` = ?', [$b]) === null && uw_gang($b) === null, 'and if that goes wrong they are told the next time, and nothing of it stays for ever', uw_plan($b));
+echo "# a place for whoever is bigger\n";
+$made = [];
+$make = function (int $members) use ($db, &$made): int {
+    $made[] = $g = $db->insert('gangs', ['gangNAME' => 'Number ' . count($made), 'gangDESC' => '', 'gangPREF' => 'N', 'gangPRESIDENT' => 0, 'gangVICEPRES' => 0, 'gangCAPACITY' => 99, 'gangRESPECT' => 100, 'gangAMENT' => '']);
+    $db->run('INSERT INTO `v4_resident_gangs` (`gang`, `city`, `members`, `charter`) VALUES (?, 1, ?, ?)', [$g, $members, 'n' . count($made)]);
+    return $g;
+};
+$sized = fn (int $g, int $n) => $db->exec('UPDATE `v4_resident_gangs` SET `members` = ? WHERE `gang` = ?', [$n, $g]);
+$db->exec('DELETE FROM `v4_uw_gangs`');
+$sized($a, 14);
+for ($i = 1; $i < MCC_UW_MOST; $i++) {
+    $make($i === 1 ? 15 : 30);
+}
+uw_roster($now);
+$new = $make(20);
+uw_roster($now);
+check(count(uw_gangs(true)) === MCC_UW_MOST && uw_gang($a) !== null && uw_gang($new) === null, 'every place is taken, and somebody who is a little bigger waits');
+$sized($new, 21);
+$busy = [
+    'a file' => ["INSERT INTO `v4_uw_cases` (`slot`, `gang`, `began`, `next`, `st`) VALUES (?, ?, 1, 1, '[]')", [$a, $a], 'DELETE FROM `v4_uw_cases`'],
+    'a truce' => ["INSERT INTO `v4_uw_ties` (`a`, `b`, `kind`, `until`) VALUES (?, ?, 'truce', 4000000000)", [$a, $new], 'DELETE FROM `v4_uw_ties`'],
+    'a chair at the table' => ["INSERT INTO `v4_uw_tables` (`slot`, `began`, `due`, `st`) VALUES ('on', 1, 1, ?)", [uw_pack(['who' => 'x', 'in' => [$a => ['name' => 'x', 'said' => 'comes', 'why' => '']]])], 'DELETE FROM `v4_uw_tables`'],
+    'a city of its own' => ["INSERT INTO `v4_uw_marks` (`key`, `next`, `st`) VALUES ('city', 0, ?)", [uw_pack(['cities' => [1 => ['g' => $a, 'from' => 1, 'ruled' => 1]]])], "DELETE FROM `v4_uw_marks` WHERE `key` = 'city'"],
+];
+$db->exec("DELETE FROM `v4_uw_marks` WHERE `key` = 'city'");
+foreach ($busy as $what => [$in, $with, $out]) {
+    $db->run($in, $with);
+    uw_roster($now);
+    check(uw_gang($a) !== null && uw_gang($new) === null, "nobody is asked to make room in the middle of {$what}");
+    $db->exec($out);
+}
+uw_plan_start($a, 'name', [], $now);
+$other = $make(40);
+$seen = [];
+uw_roster($now);
+check(uw_gang($a) === null && uw_gang($other) !== null && uw_gang($new) === null && $seen === [$a] && count(uw_gangs()) === MCC_UW_MOST, 'the biggest of those outside has the place of the smallest inside, one at a time, and the others are told', [$seen, array_keys(uw_gangs())]);
+check($db->value('SELECT 1 FROM `v4_uw_plans` WHERE `slot` = ?', [$a]) === null && $db->value('SELECT 1 FROM `v4_resident_gangs` WHERE `gang` = ?', [$a]) !== null, 'who goes wants nothing any more, and is a gang like any other');
+$sized($a, 6);
+$sized($made[0], 7);
+$sized($new, 8);
+uw_roster($now);
+check(uw_gang($made[0]) === null && uw_gang($new) !== null, 'and one with too few people makes room for one that has enough');
 echo $failed ? "\n{$failed} failed\n" : "\nall good\n";
 exit($failed ? 1 : 0);
