@@ -115,6 +115,10 @@ $till = function (int $till) use ($db, $now, $one): array {            // a news
     return [$one("SELECT `n` FROM `v4_among_deeds` WHERE `userid` = 3 AND `city` = 4 AND `deed` = 'wages'"), $one('SELECT `earned` FROM `v4_firm_staff` WHERE `userid` = 4'), $one('SELECT `day` FROM `v4_firms` WHERE `id` = ?', [$id]) - $today];
 };
 check(($got = $till(500000)) === [1, 500, -1], 'a night on which everybody was paid is on the owner\'s name, in the company\'s city', $got);
+$db->exec("INSERT INTO `v4_marks` (`userid`, `mark`, `first_at`, `last_at`) VALUES (3, 'one-hand', {$now}, {$now}), (4, 'one-hand', {$now}, {$now})");
+check(!nw_strangers(3, 4) && ($got = $till(500000)) === [0, 500, -1], 'nor is one on which nobody was paid but the owner by another name', $got ?? null);
+$db->exec("DELETE FROM `v4_marks` WHERE `mark` = 'one-hand'");
+check(among_wages_real(3, [4 => 1], []) && !among_wages_real(3, [4 => 0], []) && !among_wages_real(3, [], []) && among_wages_real(3, [$last ?? 9 => 5], [$last ?? 9 => 0]) && !among_wages_real(3, [9 => 0], [9 => 0]), 'a stranger or a resident will do, if there was money in it');
 check(($got = $till(-900000))[0] === 0 && $got[2] === -1, 'one on which they were not is not', $got);
 $db->exec("DELETE FROM `v4_among_deeds` WHERE `deed` = 'crisis'");
 $db->exec('UPDATE `users` SET `laston` = ? WHERE `userid` IN (2, 3, 4)', [$now]);
@@ -242,6 +246,17 @@ check(!among_moves($c, 2) && !among_moves($b, 999), 'nobody leaves a gang behind
 among_keep($b, $twin, 'first', $now + 1000);
 check(!among_moves($b, 2, $a), 'nor away from somebody new who was told that they live round the corner');
 among_release($b, $twin, 'first');
+$db->exec('INSERT INTO `v4_king_patrons` (`userid`, `climber`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `climber` = VALUES(`climber`)', [$twin, $b]);
+check(among_move_bar($b, $me) === 'no' && !among_moves($b, 2, $a, $me) && among_move_bar($b, $twin) === '', 'nor whoever another player stands behind, though that player may ask them to');
+$db->exec('DELETE FROM `v4_king_patrons` WHERE `userid` = ?', [$twin]);
+among_keep($b, $twin, 'door', $now + 1000);
+check(among_move_bar($b, $me) === 'busy' && !among_moves($b, 2, $a, $me) && among_move_bar($b, $twin) === '', 'nor away from a table that is kept for another player, for as long as it is');
+among_release($b, $twin, 'door');
+foreach (['jail', 'hospital'] as $bar) {
+    $db->exec("UPDATE `users` SET `{$bar}` = 9 WHERE `userid` = ?", [$b]);
+    check(among_move_bar($b, $me) === $bar && !among_moves($b, 2, $a, $me), "nor from where they are just now: {$bar}");
+    $db->exec("UPDATE `users` SET `{$bar}` = 0 WHERE `userid` = ?", [$b]);
+}
 check(among_moves($b, 2, $a) && $db->row('SELECT `r`.`home`, `r`.`flat`, `u`.`location` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` USING (`userid`) WHERE `r`.`userid` = ?', [$b]) == ['home' => 2, 'flat' => null, 'location' => 2], 'a move is a real one, and nobody lives beside somebody in another city');
 check(among_moves($a, 2, $b) && $lot($a) === $lot($b) && $one('SELECT `home` FROM `v4_residents` WHERE `userid` = ?', [$a]) === 2, 'but beside somebody in this one they do');
 
@@ -304,6 +319,23 @@ for ($p = 1000; $p < 1012; $p++) {
 $asked = $db->num_queries;
 among_round($m);
 check($one('SELECT COUNT(*) FROM `v4_among_me` WHERE `next` IN (1, 2)') === 14 - MCC_AMONG_FEW && $db->num_queries - $asked < 20, 'only a few at a time', $db->num_queries - $asked);
+$db->exec('DELETE FROM `v4_among_trouble`');
+$old = $now - MCC_AMONG_KEEP['over'];
+$put = fn (int $ended, string $state): int => $db->insert('v4_among_trouble', ['userid' => $me, 'resident' => $ids[0], 'kind' => 'work', 'state' => $state, 'city' => 1, 'facts' => '{}', 'made' => 5, 'ends' => 5, 'ended' => $ended]);
+$left = [1 => $put($old - 50, 'done'), 2 => $put($old + 500, 'gone'), 3 => $put(0, 'open')];
+$m = ['among_tidy' => ''];
+$db->exec('UPDATE `v4_among_me` SET `next` = 0');
+among_round($m);
+check(array_map('intval', array_column($db->all('SELECT `id` FROM `v4_among_trouble` ORDER BY `id`'), 'id')) === [$left[2], $left[3]], 'troubles that ended long ago are cleared away, and no others');
+$plan = $db->row('EXPLAIN DELETE FROM `v4_among_trouble` WHERE `ended` BETWEEN 1 AND 5 ORDER BY `ended` LIMIT 1000');
+check($plan['key'] === 'over', 'by an index', $plan);
+$db->exec('DELETE FROM `v4_among_trouble`');
+$name = "Ren\xE9e d'\xC9t\xE9";
+$db->insert('v4_among_trouble', ['userid' => $me, 'resident' => $ids[0], 'kind' => 'work', 'state' => 'open', 'stage' => 'a', 'city' => 1, 'facts' => living_pack(['rn' => $name, 'n' => 7]), 'made' => 5, 'ends' => $now + 500]);
+$db->transaction(fn () => among_gone($ids[0]));
+$t = $db->row('SELECT * FROM `v4_among_trouble`');
+check($t['state'] === 'gone' && (int)$t['ended'] >= $now && living_unpack($t['facts']) == ['why' => 'self', 'rn' => $name, 'n' => 7], 'when somebody leaves, a name with an accent in it is as it was', $t['state']);
+$db->exec('DELETE FROM `v4_among_trouble`');
 $steps = array_filter(array_keys($GLOBALS['mcc_resident_steps']), fn (string $k): bool => str_starts_with($k, 'among'));
 check(array_values($steps) === ['among'] && $GLOBALS['mcc_resident_steps']['among']['due'] !== null, 'there is one step in the residents\' minute, and it can say that it has nothing to do');
 $plans = [];

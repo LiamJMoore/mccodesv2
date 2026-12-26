@@ -32,6 +32,8 @@ const MCC_TROUBLE_ODDS = [10, 95];
 const MCC_TROUBLE_BAND = 6;                     // points for each step of the name they have in that city
 /** SQL, on `v4_residents`: nobody counts on finding them where they live now. Whoever is kept for a player does not move because their gang does. */
 const MCC_TROUBLE_STAY = 'NOT EXISTS (SELECT 1 FROM `v4_among_kept` AS `ak` WHERE `ak`.`resident` = `v4_residents`.`userid`)';
+/** SQL, on `v4_among_trouble` as `t`: one that is not over yet, with this somebody in it. The third one of an heir's or a ward's is its `ref`. */
+const MCC_TROUBLE_NEEDS = "`t`.`state` IN ('offered', 'open') AND (`t`.`resident` = %1\$s OR `t`.`other` = %1\$s OR (`t`.`kind` IN ('heir', 'ward') AND `t`.`ref` = %1\$s))";
 const MCC_TROUBLE_HELD = ['cell' => 10, 'till' => 15, 'hurt' => 15, 'hurt2' => 10, 'longer' => 20, 'rcell' => 40];       // minutes. The words say them as well
 
 /** The twelve, and '*' for what they have in common. */
@@ -39,6 +41,12 @@ function among_trouble_words(): array
 {
     static $w = null;
     return $w ??= (require dirname(__DIR__) . '/among/trouble.php') + (require dirname(__DIR__) . '/among/trouble_more.php');
+}
+
+/** Everybody who is in it, besides the player: whoever asked, whom it is about, and the third one in an heir's or a ward's. */
+function among_trouble_all(array $t): array
+{
+    return array_values(array_unique(array_filter([$t['resident'], $t['other'], (int)($t['facts']['x'] ?? 0)])));
 }
 
 /** A row with its facts opened and its numbers as numbers. Null stays null, and so does a kind that is not there any more. */
@@ -104,16 +112,19 @@ function among_trouble_luck(int $odds): bool
 function among_trouble_ways(array $t, array $p, array $me, ?array $name): array
 {
     [$r, $o] = [$p[$t['resident']] ?? null, $p[$t['other']] ?? null];
-    $out = [];
+    $out = $bars = [];
     foreach (among_trouble_words()[$t['kind']]['at'][$t['stage']]['ways'] ?? [] as $k => $w) {
-        if (isset($w['if']) && !among_trouble_may($t, $w['if'])) {
-            continue;
+        $mover = among_trouble_mover($t, $w);
+        $bar = $mover > 0 ? $bars[$mover] ??= among_move_bar($mover, $t['userid']) : '';
+        if (isset($w['if']) && ($bar === 'no' || ($w['if'] === 'rmove' && (int)($t['facts']['city2'] ?? 0) < 1))) {
+            continue;                                                    // one that lasts. For anything else they need only wait a little
         }
         $sum = fn (string $which): int => $which === 'half' ? among_trouble_half($t) : $t['sum'];
         $w += ['need' => '', 'mine' => isset($w['pay']) ? $sum($w['pay'][0]) : 0, 'theirs' => isset($w['his']) ? $sum($w['his'][0]) : 0, 'chance' => isset($w['odds']) ? among_trouble_odds($w['odds'], $me, $name ?? among_name_read(0, 0, 0)) : 0];
         $there = ($w['at'] ?? '') === 'there';
         $where = $there ? (int)($t['facts']['city2'] ?? 0) : ($t['kind'] === 'letter' ? 0 : $t['city']);
         $w['need'] = match (true) {
+            $bar !== '' && $bar !== 'no' => strtr(among_trouble_words()['*']['wait'][$bar], ['{who}' => explode(' ', (string)$t['facts'][$mover === $t['resident'] ? 'rn' : 'on'])[0]]),
             $where > 0 && (int)$me['location'] !== $where => 'You have to be in ' . ($there ? $t['facts']['there'] : $t['facts']['city']),
             $w['mine'] > (int)$me['money'] => 'You have not got it on you',
             $w['theirs'] > (int)($r['money'] ?? 0) => explode(' ', (string)$t['facts']['rn'])[0] . ' has not got it',
@@ -178,7 +189,7 @@ function among_trouble_over(string $why): never
 /** Lock everybody who is in it, and then the row, and see that it is as the page had it. Returns [the row, people]. In a transaction. */
 function among_trouble_hold(array $t, string $state): array
 {
-    players_lock(...array_values(array_filter([$t['userid'], $t['resident'], $t['other'], (int)($t['facts']['x'] ?? 0)])));
+    players_lock($t['userid'], ...among_trouble_all($t));
     $now = among_trouble_get($t['userid'], $t['id'], true);
     if ($now === null || $now['state'] !== $state || $now['stage'] !== $t['stage']) {
         among_trouble_stop('That has been seen to already. This is how things stand now.');
@@ -199,7 +210,7 @@ function among_trouble_hear(array $me, array $t): string
     }
     $ends = time() + MCC_TROUBLE_STANDS;
     $db->exec("UPDATE `v4_among_trouble` SET `state` = 'open', `stage` = 'a', `ends` = ? WHERE `id` = ? AND `state` = 'offered'", [$ends, $t['id']]);
-    foreach (array_filter([$t['resident'], $t['other']]) as $who) {
+    foreach (among_trouble_all($t) as $who) {
         among_keep($who, $t['userid'], 'trouble', $ends);
     }
     return play_outcome('info', e(among_trouble_fill('You sit down with {r}', $t)), 'You have heard it now. You can still say that it is not for you, as long as you have not begun.');
@@ -277,7 +288,7 @@ function among_trouble_choose(array $me, array $t, string $stage, string $way): 
     if ($due > 0) {                                                      // so that word comes when it is time, and not at the next round
         $db->exec('UPDATE `v4_among_me` SET `next` = LEAST(`next`, ?) WHERE `userid` = ? AND `next` > 0', [$due, $player]);
     }
-    foreach (array_filter([$t['resident'], $t['other']]) as $who) {
+    foreach (among_trouble_all($t) as $who) {
         among_keep($who, $player, 'trouble', $ends);
     }
     $good = $w['chance'] === 0 || $did === $w['ok'];
@@ -354,8 +365,8 @@ function among_trouble_shut(array $t, string $state, string $why, int $now): boo
     if ($db->exec("UPDATE `v4_among_trouble` SET `state` = ?, `stage` = ?, `way` = ?, `facts` = ?, `ended` = ? WHERE `id` = ? AND `state` IN ('offered', 'open')", [$state, $t['stage'], $t['way'], living_pack($t['facts']), $now, $t['id']]) !== 1) {
         return false;
     }
-    foreach (array_filter([$t['resident'], $t['other']]) as $who) {      // unless another one of theirs still needs them
-        if ($db->value("SELECT 1 FROM `v4_among_trouble` WHERE `userid` = ? AND `state` IN ('offered', 'open') AND (`resident` = ? OR `other` = ?) LIMIT 1", [$t['userid'], $who, $who]) === null) {
+    foreach (among_trouble_all($t) as $who) {                            // unless another one of theirs still needs them
+        if ($db->value('SELECT 1 FROM `v4_among_trouble` AS `t` WHERE `t`.`userid` = ? AND ' . sprintf(MCC_TROUBLE_NEEDS, (string)$who) . ' LIMIT 1', [$t['userid']]) === null) {
             among_release($who, $t['userid'], 'trouble');
         }
     }
@@ -431,12 +442,12 @@ function among_trouble_do(string $what, array $t, array $p, array &$gains): stri
             if (resident_held($a)) {
                 among_trouble_stop('Somebody is having a fight with them this minute. Let that finish first.');
             }
-            return among_moves($a, (int)$t['facts']['city2'], $what === 'goes' ? $b : 0) ? '' : 'settled';
+            return among_trouble_moves($t, $a, (int)$t['facts']['city2'], $what === 'goes' ? $b : 0);
         case 'join':
             if (resident_held($b)) {
                 among_trouble_stop('Somebody is having a fight with them this minute. Let that finish first.');
             }
-            return among_moves($b, $r['home'], $a) ? '' : 'settled';
+            return among_trouble_moves($t, $b, $r['home'], $a);
         case 'warm':
             $pair && $db->exec('UPDATE `v4_lives` SET `warmth` = LEAST(?, `warmth` + 1), `met` = ? WHERE `userid` IN (?, ?)', [MCC_LIFE_WARM[1], time(), ...$two]);
             return '';
@@ -462,7 +473,7 @@ function among_trouble_do(string $what, array $t, array $p, array &$gains): stri
         case 'hire2':
             return among_trouble_hire($a, $t['ref'], (int)$t['facts'][$what === 'hire' ? 'lown' : 'highn']) ? '' : 'full';        // whether they have work already was looked at before
         case 'sent':
-            return among_moves($a, (int)$t['facts']['city2']) && among_trouble_hire($a, (int)$t['facts']['firm2'], (int)$t['facts']['farn']) ? '' : 'full';
+            return among_trouble_moves($t, $a, (int)$t['facts']['city2']) ?: (among_trouble_hire($a, (int)$t['facts']['firm2'], (int)$t['facts']['farn']) ? '' : 'full');
         case 'take':
             return among_passes($b, $a, $t['sum']) > 0 ? '' : 'settled';
         case 'swap':
@@ -504,6 +515,14 @@ function among_trouble_do(string $what, array $t, array $p, array &$gains): stri
     throw new InvalidArgumentException("Nothing that a trouble does: {$what}");
 }
 
+/** They pack a bag and go. '' when they are there, or a word under 'gone' when they never will be. If it is only that they cannot this minute, nothing is done and it stays as it is. */
+function among_trouble_moves(array $t, int $who, int $city, int $beside = 0): string
+{
+    $bar = among_move_bar($who, $t['userid']);
+    $bar === '' || $bar === 'no' || among_trouble_stop(strtr(among_trouble_words()['*']['wait'][$bar], ['{who}' => explode(' ', (string)$t['facts'][$who === $t['resident'] ? 'rn' : 'on'])[0]]) . '.');
+    return among_moves($who, $city, $beside, $t['userid']) ? '' : 'settled';
+}
+
 /** Whether a company of residents has room for one more pair of hands at this wage, as its owner would see it: work for them, and three days of everybody's wages in the till. $f: firm_get(). $n, $bill: resident_hands_of(). */
 function among_trouble_room(array $f, int $n, int $bill, int $wage, int $posts): bool
 {
@@ -541,11 +560,11 @@ function among_trouble_turn(int $player, int $now): void
     $p = $on ? among_people(array_merge(...array_map(fn (array $t): array => [$t['resident'], $t['other'], (int)($t['facts']['x'] ?? 0)], array_values($on)))) : [];
     foreach ($on as $i => $t) {
         $why = $t['ends'] <= $now ? 'late' : among_trouble_true($t, $p);
-        if ($why === 'late' && $t['state'] === 'open' && $db->exec('UPDATE `v4_among_trouble` SET `ends` = ? WHERE `id` = ? AND `ends` = ? AND EXISTS (SELECT 1 FROM `users` AS `u` WHERE `u`.`userid` = ? AND `u`.`jail` + `u`.`hospital` > 0)', [$now + 86400, $t['id'], $t['ends'], $player]) === 1) {
-            foreach (array_filter([$t['resident'], $t['other']]) as $who) {
+        if ($why === 'late' && $t['state'] === 'open' && $db->exec('UPDATE `v4_among_trouble` SET `ends` = ? WHERE `id` = ? AND `ends` = ?' . (among_trouble_waits($t) ? ' AND ? > 0' : ' AND EXISTS (SELECT 1 FROM `users` AS `u` WHERE `u`.`userid` = ? AND `u`.`jail` + `u`.`hospital` > 0)'), [$now + 86400, $t['id'], $t['ends'], $player]) === 1) {
+            foreach (among_trouble_all($t) as $who) {
                 among_keep($who, $player, 'trouble', $now + 86400);
             }
-            continue;                                                    // nobody could have come from a cell or a ward: they have a day more
+            continue;                                                    // nobody could have come from a cell or a ward, or packed a bag there: they have a day more
         }
         if ($why === '') {
             if ($t['state'] === 'open' && $t['due'] > 0 && $t['due'] <= $now && $db->exec("UPDATE `v4_among_trouble` SET `due` = 0 WHERE `id` = ? AND `due` = ?", [$t['id'], $t['due']]) === 1) {
@@ -560,7 +579,7 @@ function among_trouble_turn(int $player, int $now): void
         });
     }
     // whoever asked has left the city, and closed theirs (among_gone): the other one need not wait any more
-    $db->exec("DELETE `k` FROM `v4_among_kept` AS `k` WHERE `k`.`userid` = ? AND `k`.`why` = 'trouble' AND NOT EXISTS (SELECT 1 FROM `v4_among_trouble` AS `t` WHERE `t`.`userid` = `k`.`userid` AND `t`.`state` IN ('offered', 'open') AND (`t`.`resident` = `k`.`resident` OR `t`.`other` = `k`.`resident`))", [$player]);
+    $db->exec("DELETE `k` FROM `v4_among_kept` AS `k` WHERE `k`.`userid` = ? AND `k`.`why` = 'trouble' AND NOT EXISTS (SELECT 1 FROM `v4_among_trouble` AS `t` WHERE `t`.`userid` = `k`.`userid` AND " . sprintf(MCC_TROUBLE_NEEDS, '`k`.`resident`') . ')', [$player]);
     if (among_trouble_later($player, $now)) {
         return;                                                          // one thing at a time
     }
@@ -624,5 +643,5 @@ function among_trouble_became(array $t, array $p): string
 function among_trouble_lasts(array $t, array $p): ?bool
 {
     $e = among_trouble_words()[$t['kind']]['ends'][$t['stage']] ?? null;
-    return $e === null || ($p[$t['resident']]['state'] ?? 0) !== 1 || ($t['other'] > 0 && ($p[$t['other']]['state'] ?? 0) !== 1) ? null : among_trouble_still_so($e['still'], $t, $p);
+    return $e === null || array_filter(among_trouble_all($t), fn (int $id): bool => ($p[$id]['state'] ?? 0) !== 1) ? null : among_trouble_still_so($e['still'], $t, $p);
 }

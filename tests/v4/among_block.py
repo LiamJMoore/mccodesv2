@@ -75,7 +75,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     a, b, c, d = who[:4]
     sql(f"UPDATE v4_residents SET rival = {b} WHERE userid = {a}; UPDATE v4_residents SET rival = {a} WHERE userid = {b}; UPDATE users SET hospital = 40 WHERE userid = {c}; UPDATE users SET jail = 40 WHERE userid = {d}")
     sql(f"UPDATE users SET level = 10, location = 1, jail = 0, hospital = 0, energy = maxenergy, laston = UNIX_TIMESTAMP(), lastip = CONCAT('10.9.', userid, '.1') WHERE userid IN (2, 3)")
-    sql("INSERT INTO v4_among_me (userid, next, city, lot, wide, moved, seen, at) VALUES (2, 4000000000, 1, 80, 5, UNIX_TIMESTAMP() - 2000000, '', 0), (3, 4000000000, 1, 81, 3, UNIX_TIMESTAMP() - 2000000, '', 0)")
+    sql("INSERT INTO v4_among_me (userid, next, city, lot, wide, moved, taken, seen, at) VALUES (2, 4000000000, 1, 80, 5, UNIX_TIMESTAMP() - 2000000, 5, '', 0), (3, 4000000000, 1, 81, 3, UNIX_TIMESTAMP() - 2000000, 5, '', 0)")
     sql(f"INSERT INTO v4_among_news (userid, resident, kind, text, at) VALUES (2, {who[5]}, 'came', 'Neighbour F has moved in at number 2', UNIX_TIMESTAMP() - 500), (2, 9999, 'went', 'Horace Finch has moved to 9 Eel Street', UNIX_TIMESTAMP() - 900), (3, 9998, 'went', 'Somebody of theirs', UNIX_TIMESTAMP() - 900)")
     me = Session(srv.base)
     me.login("player1", "playerpass1")

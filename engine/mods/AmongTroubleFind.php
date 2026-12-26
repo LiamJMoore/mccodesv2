@@ -31,14 +31,23 @@ function among_trouble_kin(array $a, array $b, array $kin): string
     };
 }
 
-/** Whether a way that needs it can be gone: 'rmove' and 'omove', the first or the second could pack a bag. One query. */
-function among_trouble_may(array $t, string $what): bool
+/** Who has to pack a bag for this way to come true, or 0: the first or the second in it. */
+function among_trouble_mover(array $t, array $way): int
 {
-    return match ($what) {
-        'rmove' => (int)($t['facts']['city2'] ?? 0) > 0 && among_may_move($t['resident']),
-        'omove' => among_may_move($t['other']),
-        default => false,
+    $do = explode(' ', $way['do'] ?? '');
+    return match (true) {
+        ($way['if'] ?? '') === 'omove' || in_array('join', $do, true) => $t['other'],
+        ($way['if'] ?? '') === 'rmove' || array_intersect(['goes', 'away', 'sent'], $do) !== [] => $t['resident'],
+        default => 0,
     };
+}
+
+/** Whether there is nothing to be done at this stage until somebody is out of a cell or a ward, or off the road. Then it is not the player who is late. */
+function among_trouble_waits(array $t): bool
+{
+    $ways = among_trouble_words()[$t['kind']]['at'][$t['stage']]['ways'] ?? [];
+    $who = array_unique(array_map(fn (array $w): int => among_trouble_mover($t, $w), array_values($ways)));
+    return count($who) === 1 && $who[0] > 0 && !in_array(among_move_bar($who[0], $t['userid']), ['', 'no'], true);
 }
 
 /** Whether it is still true: '' or a word under 'gone'. $p: among_people() of everybody in it. One query at most. */
@@ -51,8 +60,11 @@ function among_trouble_true(array $t, array $p): string
     if ($r === null || $r['state'] !== 1) {
         return 'self';
     }
-    if (($t['other'] > 0 && ($o === null || $o['state'] !== 1)) || ($x > 0 && ($p[$x]['state'] ?? 0) !== 1)) {
+    if ($t['other'] > 0 && ($o === null || $o['state'] !== 1)) {
         return 'left';
+    }
+    if ($x > 0 && ($p[$x]['state'] ?? 0) !== 1) {
+        return 'third';
     }
     $both = $r['rival'] === $t['other'] || ($o !== null && $o['rival'] === $t['resident']);
     return match ($t['kind']) {
@@ -265,7 +277,7 @@ function among_trouble_find(string $kind, array $u, array $pool, array $mine): G
                     if ($kind === 'letter') {
                         $at = among_address($o['home'], $o['lot']);
                         yield $row($r, $o, 0, 0, $facts + ['what' => "{$at['no']} {$at['street']}"]);
-                    } elseif (among_may_move($id)) {
+                    } elseif (among_may_move($id, (int)$u['userid'])) {
                         yield $row($r, $o, 0, 0, $facts);
                     }
                 }

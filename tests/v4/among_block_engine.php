@@ -56,7 +56,7 @@ foreach (['v4_among_me', 'v4_among_news', 'v4_among_hand', 'v4_among_memory', 'v
 }
 $place = function (int $player, int $lot = 80, int $wide = 5) use ($db, $now): void {
     $db->exec('DELETE FROM `v4_among_me` WHERE `userid` = ?', [$player]);
-    $db->insert('v4_among_me', ['userid' => $player, 'next' => $now + 799, 'city' => 1, 'lot' => $lot, 'wide' => $wide, 'moved' => $now - 40 * 86400, 'seen' => '', 'at' => 0]);
+    $db->insert('v4_among_me', ['userid' => $player, 'next' => $now + 799, 'city' => 1, 'lot' => $lot, 'wide' => $wide, 'moved' => $now - 40 * 86400, 'taken' => $now - 40 * 86400, 'seen' => '', 'at' => 0]);
 };
 $place($me);
 $news = fn (): array => array_column($db->all('SELECT `resident`, CONCAT(`kind`, \': \', `text`) AS `t` FROM `v4_among_news` WHERE `userid` = 2 ORDER BY `id`'), 't', 'resident');
@@ -115,6 +115,34 @@ $db->exec('DELETE FROM `blacklist` WHERE `bl_ADDER` = 3');
 $db->exec("INSERT INTO `v3_perks` (`userid`, `perk`, `value`) VALUES (3, 'unnamed', '1')");
 check(among_block_players($me, among_me($me)) === [], 'nor somebody who asked not to be named');
 $db->exec("DELETE FROM `v3_perks` WHERE `userid` = 3 AND `perk` = 'unnamed'");
+$on = function () use ($db, $me, $twin): array {                       // [on the list, anywhere on the page: the drawn windows are on it]
+    $row = $db->row('SELECT * FROM `users` WHERE `userid` = ?', [$me]);
+    return [isset(among_block_players($me, among_me($me))[$twin]), str_contains(among_block_page($row, among_me($me), 'x'), "viewuser.php?u={$twin}'")];
+};
+check($on() === [true, true], 'with nothing against it they are on the list and on the page', $on());
+foreach ([
+    'a price on their head' => ["INSERT INTO `v3_bounties` (`target`, `placer`, `amount`, `status`, `placed`, `ends`) VALUES (3, 4, 500, 'open', {$now}, {$now} + 86400)", 'DELETE FROM `v3_bounties` WHERE `target` = 3'],
+    'who lies low' => ['INSERT INTO `v4_heat` (`userid`, `low_until`) VALUES (3, ' . ($now + 9000) . ') ON DUPLICATE KEY UPDATE `low_until` = VALUES(`low_until`)', 'UPDATE `v4_heat` SET `low_until` = 0 WHERE `userid` = 3'],
+    'with a false trail' => ['INSERT INTO `v4_covers` (`userid`, `trail_until`) VALUES (3, ' . ($now + 9000) . ') ON DUPLICATE KEY UPDATE `trail_until` = VALUES(`trail_until`)', 'UPDATE `v4_covers` SET `trail_until` = 0 WHERE `userid` = 3'],
+    'on the road' => ['INSERT INTO `v3_travel` (`userid`, `arrives`) VALUES (3, ' . ($now + 9000) . ')', 'DELETE FROM `v3_travel` WHERE `userid` = 3'],
+    'who never took rooms' => ['UPDATE `v4_among_me` SET `taken` = 0 WHERE `userid` = 3', "UPDATE `v4_among_me` SET `taken` = {$now} WHERE `userid` = 3"],
+] as $what => [$do, $undo]) {
+    $db->exec($do);
+    $hid = $on();
+    $db->exec($undo);
+    check($hid === [false, false] && $on() === [true, true], "nobody is told where somebody lives {$what}", $hid);
+}
+$db->exec('DELETE FROM `v4_among_me` WHERE `userid` = 3');
+$city = $one('SELECT `location` FROM `users` WHERE `userid` = 3');
+among_wake($twin);
+$found = among_me($twin);
+$db->exec('UPDATE `users` SET `location` = 2 WHERE `userid` = 3');
+$row = fn (): array => $db->row('SELECT * FROM `users` WHERE `userid` = 3');
+$took = among_block_take($row(), $found);
+$db->exec('UPDATE `users` SET `location` = 1 WHERE `userid` = 3');
+$again = among_block_take($row(), $took);
+check($found['taken'] === 0 && $took['taken'] > 0 && $took['city'] === 2 && $again === $took, 'rooms are taken by opening the page, where they are by then, and once', [$found, $took, $again]);
+$db->exec('UPDATE `users` SET `location` = ? WHERE `userid` = 3', [$city]);
 $db->exec('DELETE FROM `v4_among_me` WHERE `userid` IN (3, 4)');
 
 echo "New and gone\n";

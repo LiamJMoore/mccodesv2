@@ -14,7 +14,9 @@ declare(strict_types=1);
  * TWO THINGS TO DO, each once a day for one pair of hands: a cup of tea with somebody who is up, and a pot sent round to somebody on the ward, in a cell, or just moved in.
  * They move what that resident thinks of the player, up to MCC_BLOCK_TEA_TOP and MCC_BLOCK_POT_TOP and no further, and pay nothing.
  *
- * Players who live on the same street come first, by the rules of real_shown_sql(). Their street is all that is said of them, not where they are.
+ * Players who live on the same street come first, by the rules of real_shown_sql(). To say where somebody lives is to say what city to look in, so whoever has a price on their head, lies low, has a
+ * false trail or a double, or is on the road is not there at all, in the list or in a window (seek_unseen_sql(), seek_away_sql()). Nor is anybody who has not taken rooms: the block that is
+ * found for each player is for our own use until they first open this page (`taken`, among_block_take()), and the page tells them who can see it.
  */
 const MCC_BLOCK_MOST = 30;                  // residents a block shows
 const MCC_BLOCK_ROOM = [7, 28];             // fewer or more people than this, and the block grows or shrinks to MCC_AMONG_BLOCK again
@@ -74,16 +76,17 @@ function among_block_people(int $player, array $block): array
     return $out;
 }
 
-/** The players who have rooms on the same street, the last seen first. Never where they are, only that they live here. One query. */
+/** The players who have taken rooms on the same street, the last seen first. Nobody whom a search would not find (Seek.php). One query. */
 function among_block_players(int $player, array $block): array
 {
     global $db;
     $long = intdiv(MCC_AMONG_LOTS, MCC_AMONG_STREETS);
     [$from, $to] = [$block['lot'] - $block['lot'] % $long, $block['lot'] + $block['wide'] - 1];
     $to += $long - 1 - $to % $long;
+    $now = time();
     $out = [];
-    foreach ($db->all('SELECT ' . MCC_REAL_ROW . ', `m`.`lot`, `m`.`wide` FROM `v4_among_me` AS `m` INNER JOIN `users` AS `u` ON `u`.`userid` = `m`.`userid` WHERE `m`.`city` = ? AND `m`.`lot` BETWEEN ? AND ? AND `m`.`userid` <> ? AND `u`.`user_level` <> 0 AND `u`.`laston` > ? AND '
-        . real_shown_sql('u', $player) . ' ORDER BY `u`.`laston` DESC, `u`.`userid` LIMIT 12', [$block['city'], $from, $to, $player, time() - 30 * 86400]) as $r) {
+    foreach ($db->all('SELECT ' . MCC_REAL_ROW . ', `m`.`lot`, `m`.`wide` FROM `v4_among_me` AS `m` INNER JOIN `users` AS `u` ON `u`.`userid` = `m`.`userid` WHERE `m`.`city` = ? AND `m`.`lot` BETWEEN ? AND ? AND `m`.`userid` <> ? AND `m`.`taken` > 0 AND `u`.`user_level` <> 0 AND `u`.`laston` > ? AND '
+        . real_shown_sql('u', $player) . ' AND NOT ' . seek_unseen_sql('u', $now) . ' AND NOT ' . seek_away_sql('u', $now) . ' ORDER BY `u`.`laston` DESC, `u`.`userid` LIMIT 12', [$block['city'], $from, $to, $player, $now - 30 * 86400]) as $r) {
         $out[(int)$r['userid']] = $r + ['door' => among_block_door($r)];
     }
     return $out;
@@ -394,6 +397,28 @@ function among_block_post(array $me, array $post): string
     return $do === '' ? '' : ($do === 'move' ? among_block_moves($me) : among_block_calls($me, $do, in_int('who', 0, $post)));
 }
 
+/** The first time a player opens the page the rooms are theirs, in the city they are in by now. From then on the street can know of it. $block: among_me(); returns the same, as it is after. */
+function among_block_take(array $me, array $block): array
+{
+    global $db;
+    if ($block['taken'] > 0) {
+        return $block;
+    }
+    $id = (int)$me['userid'];
+    $city = (int)$me['location'];
+    $db->attempt(function () use ($db, $id, $city): bool {
+        $r = $db->row('SELECT `city`, `taken` FROM `v4_among_me` WHERE `userid` = ? FOR UPDATE', [$id]);
+        if ($r === null || (int)$r['taken'] > 0) {
+            return false;
+        }
+        if ((int)$r['city'] !== $city && isset(city_names()[$city])) {
+            among_settle($id, $city);
+        }
+        return $db->exec('UPDATE `v4_among_me` SET `taken` = ? WHERE `userid` = ?', [time(), $id]) === 1;
+    });
+    return among_me($id);
+}
+
 /** The player takes rooms in the city they are in. */
 function among_block_moves(array $me): string
 {
@@ -410,6 +435,7 @@ function among_block_moves(array $me): string
             return false;
         }
         among_settle($id, $city);
+        $db->exec('UPDATE `v4_among_me` SET `taken` = ? WHERE `userid` = ?', [time(), $id]);
         return true;
     });
     $at = among_me($id);
@@ -534,7 +560,7 @@ function among_block_page(array $me, array $block, string $token): string
         }
         $out .= '</ul></section>';
     }
-    return $out . among_block_letting($me, $block, $token) . '</div>';
+    return $out . among_block_letting($me, $block, $token) . "<p class='quiet'>Other players with rooms on this street can see that you live here. Not while there is a price on you, or while you lie low.</p></div>";
 }
 
 /** Who is not on speaking terms: two who both live here first, then those who will not speak to this player. Whom they cannot stand elsewhere is in their day. */

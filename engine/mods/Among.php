@@ -294,6 +294,21 @@ function among_people(array $ids): array
     return $out;
 }
 
+/** Whether a day's pay in a player's company is one the city would hear of: some of it went to a resident, or to a player who is a stranger to $owner. $paid: [userid => money], $npc: the residents among them, by number. */
+function among_wages_real(int $owner, array $paid, array $npc): bool
+{
+    $paid = array_filter($paid, fn (int|float $n): bool => $n > 0);
+    if (array_intersect_key($paid, $npc)) {
+        return true;
+    }
+    foreach (array_keys($paid) as $who) {
+        if (nw_strangers($owner, (int)$who)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /** Somebody does not leave the city before $until: a player is in the middle of something with them. $why is the part's own word. False when they are not here any more. */
 function among_keep(int $resident, int $player, string $why, int $until): bool
 {
@@ -340,22 +355,35 @@ function among_remember(int $resident, int $player, string $kind, int $tone, str
     return count($who);
 }
 
-/** Whether somebody could pack a bag tonight: nobody depends on them where they are, no gang, no company, no post, no office, no cell and no hospital bed, and nobody new was told that they live round the corner. */
-function among_may_move(int $resident): bool
+/**
+ * What keeps somebody from packing a bag tonight, if player $for asks them to: '' nothing. 'no': something that lasts. Others depend on them where they are (a gang, a company, a post, an office), somebody new was told that they
+ * live round the corner, or another player stands behind them (Kingmaker.php). For a while only: 'jail', 'hospital', 'road', or 'busy' when another player has something open with them. One query.
+ */
+function among_move_bar(int $resident, int $for = 0): string
 {
     global $db;
-    return $db->value("SELECT 1 FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`userid` = ? AND `r`.`state` = 1 AND `u`.`gang` = 0 AND `u`.`jail` = 0 AND `u`.`hospital` = 0
-        AND NOT EXISTS (SELECT 1 FROM `v4_among_kept` AS `k` WHERE `k`.`resident` = `r`.`userid` AND `k`.`why` = 'first') AND NOT EXISTS (SELECT 1 FROM `v4_firms` AS `f` WHERE `f`.`owner` = `r`.`userid` AND `f`.`state` <> 'closed') AND NOT EXISTS (SELECT 1 FROM `v4_firm_staff` AS `s` WHERE `s`.`userid` = `r`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v3_travel` AS `t` WHERE `t`.`userid` = `r`.`userid`)
-        AND NOT EXISTS (SELECT 1 FROM `v4_hall_terms` AS `ht` WHERE `ht`.`userid` = `r`.`userid` AND `ht`.`closed` = 0) AND NOT EXISTS (SELECT 1 FROM `v4_hall_candidates` AS `hc` WHERE `hc`.`userid` = `r`.`userid` AND `hc`.`settled` = 0)", [$resident]) !== null;
+    return (string)$db->value("SELECT CASE
+            WHEN `u`.`gang` <> 0 OR EXISTS (SELECT 1 FROM `v4_among_kept` AS `k` WHERE `k`.`resident` = `r`.`userid` AND `k`.`why` = 'first') OR EXISTS (SELECT 1 FROM `v4_king_patrons` AS `p` WHERE `p`.`climber` = `r`.`userid` AND `p`.`userid` <> ?)
+                OR EXISTS (SELECT 1 FROM `v4_firms` AS `f` WHERE `f`.`owner` = `r`.`userid` AND `f`.`state` <> 'closed') OR EXISTS (SELECT 1 FROM `v4_firm_staff` AS `s` WHERE `s`.`userid` = `r`.`userid`)
+                OR EXISTS (SELECT 1 FROM `v4_hall_terms` AS `ht` WHERE `ht`.`userid` = `r`.`userid` AND `ht`.`closed` = 0) OR EXISTS (SELECT 1 FROM `v4_hall_candidates` AS `hc` WHERE `hc`.`userid` = `r`.`userid` AND `hc`.`settled` = 0) THEN 'no'
+            WHEN `u`.`jail` > 0 THEN 'jail' WHEN `u`.`hospital` > 0 THEN 'hospital' WHEN EXISTS (SELECT 1 FROM `v3_travel` AS `t` WHERE `t`.`userid` = `r`.`userid`) THEN 'road'
+            WHEN EXISTS (SELECT 1 FROM `v4_among_kept` AS `d` WHERE `d`.`resident` = `r`.`userid` AND `d`.`userid` <> ? AND `d`.`until` > ?) THEN 'busy' ELSE '' END
+        FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`userid` = ? AND `r`.`state` = 1", [$for, $for, time(), $resident], 'no');
 }
 
-/** They live in another city from now on, and are there. A wage in the old one is over. $beside: whose door they move in at, if anybody's. False when they cannot (among_may_move). */
-function among_moves(int $resident, int $city, int $beside = 0): bool
+/** Whether they could go this minute. */
+function among_may_move(int $resident, int $for = 0): bool
+{
+    return among_move_bar($resident, $for) === '';
+}
+
+/** They live in another city from now on, and are there. A wage in the old one is over. $beside: whose door they move in at, if anybody's. $for: the player who asked it of them. False when they cannot (among_may_move). */
+function among_moves(int $resident, int $city, int $beside = 0, int $for = 0): bool
 {
     global $db;
-    return isset(city_names()[$city]) && $db->attempt(function () use ($db, $resident, $city, $beside): bool {
+    return isset(city_names()[$city]) && $db->attempt(function () use ($db, $resident, $city, $beside, $for): bool {
         players_lock($resident);
-        if (!among_may_move($resident)) {
+        if (!among_may_move($resident, $for)) {
             return false;
         }
         $lot = $beside > 0 ? $db->value('SELECT `lot` FROM `v4_residents` WHERE `userid` = ? AND `state` = 1 AND `home` = ?', [$beside, $city]) : null;
@@ -405,7 +433,7 @@ function among_plot(int $player, int $city): array
     return $wide <= $long ? [$at % MCC_AMONG_STREETS * $long + intdiv($at, MCC_AMONG_STREETS) % ($long - $wide + 1), $wide] : [$at % (MCC_AMONG_LOTS - $wide + 1), $wide];
 }
 
-/** What is kept for a player: the row of v4_among_me, its figures as numbers and `seen` as an array. The first time, a block is found for them in the city they are in. One query, or four that once. */
+/** What is kept for a player: the row of v4_among_me, its figures as numbers and `seen` as an array. The first time, a block is found for them in the city they are in: that is for our own use, and nobody else is told of it until they have taken it (`taken`, among_block_take()). One query, or four that once. */
 function among_me(int $player): array
 {
     global $db;
@@ -415,7 +443,7 @@ function among_me(int $player): array
         among_settle($player, max(1, (int)$db->value('SELECT `location` FROM `users` WHERE `userid` = ?', [$player], 1)));
         $r = $ask() ?? [];
     }
-    $r += ['userid' => $player, 'next' => 0, 'city' => 1, 'lot' => 0, 'wide' => 1, 'moved' => 0, 'seen' => '', 'at' => 0];
+    $r += ['userid' => $player, 'next' => 0, 'city' => 1, 'lot' => 0, 'wide' => 1, 'moved' => 0, 'taken' => 0, 'seen' => '', 'at' => 0];
     return ['seen' => living_unpack((string)$r['seen']) ?: []] + array_map('intval', array_diff_key($r, ['seen' => 1]));
 }
 
@@ -483,6 +511,7 @@ function among_round(array &$m): void
         $db->exec('DELETE FROM `v4_among_memory` WHERE `at` < ? ORDER BY `at` LIMIT 1000', [$now - MCC_AMONG_KEEP['memory']]);
         $db->exec('DELETE FROM `v4_among_news` WHERE `at` < ? ORDER BY `at` LIMIT 1000', [$now - MCC_AMONG_KEEP['news']]);
         $db->exec('DELETE FROM `v4_among_hand` WHERE `day` < ?', [date('Y-m-d', $now - MCC_AMONG_KEEP['hand'])]);
+        $db->exec('DELETE FROM `v4_among_trouble` WHERE `ended` BETWEEN 1 AND ? ORDER BY `ended` LIMIT 1000', [$now - MCC_AMONG_KEEP['over']]);
         $db->exec("DELETE FROM `v4_among_doors` WHERE `state` IN ('used', 'gone', 'open') AND `ends` < ? LIMIT 1000", [$now - MCC_AMONG_KEEP['news']]);
     }
 }
@@ -498,7 +527,10 @@ function among_gone(int $id): void
 {
     global $db;
     $now = time();
-    $db->exec("UPDATE `v4_among_trouble` SET `state` = 'gone', `ended` = ?, `facts` = IF(JSON_VALID(`facts`), JSON_SET(`facts`, '$.why', 'self'), `facts`) WHERE `resident` = ? AND `state` IN ('offered', 'open')", [$now, $id]);      // 'self' is a word under 'gone' in engine/among/trouble.php
+    // 'self' is a word under 'gone' in engine/among/trouble.php. Not with JSON_SET(): MySQL would write an accented letter back as one byte, and nobody could read the row again
+    foreach ($db->all("SELECT `id`, `facts` FROM `v4_among_trouble` WHERE `resident` = ? AND `state` IN ('offered', 'open') FOR UPDATE", [$id]) as $t) {
+        $db->exec("UPDATE `v4_among_trouble` SET `state` = 'gone', `ended` = ?, `facts` = ? WHERE `id` = ?", [$now, living_pack(['why' => 'self'] + (living_unpack((string)$t['facts']) ?? [])), (int)$t['id']]);
+    }
     $db->exec("UPDATE `v4_among_trouble` SET `state` = 'gone', `ended` = ? WHERE `other` = ? AND `state` = 'offered'", [$now, $id]);
     $db->exec("UPDATE `v4_among_doors` SET `state` = 'gone' WHERE `resident` = ? AND `state` = 'open'", [$id]);
     $db->exec('DELETE FROM `v4_among_kept` WHERE `resident` = ?', [$id]);

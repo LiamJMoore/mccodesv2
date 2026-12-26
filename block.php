@@ -11,7 +11,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $said = verify_csrf_code('block', in_str('verf', 64, '', $_POST)) ? among_block_post($ir, $_POST) : play_expired();
     player_refresh();
 }
-$block = among_me((int)$userid);
+$block = among_block_take($ir, among_me((int)$userid));
 $page = among_block_page($ir, $block, request_csrf_code('block'));
 $where = among_address($block['city'], $block['lot']);
 echo '<h3>Your Block</h3>' . $said . ($page !== '' ? $page : talk_empty('home', e($where['street']) . ', ' . e(city_name($block['city'])), '<p>The curtains are drawn, all of them.</p>'));

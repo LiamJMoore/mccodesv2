@@ -23,6 +23,7 @@ return [
     'later' => ['You ran into {who} today.', '{who} crossed the road to talk to you.', '{who} had something to say to you, and has had it for weeks.'],
     'since' => 'A good deal has happened since then, and not all of it held. I have not forgotten that you came.',         // by whoever asked, when things have changed
     'away' => 'We do not see much of anybody from those days. You did come, though, and it was noticed.',
+    'wait' => ['jail' => '{who} is in a cell just now. Come back when they have let go', 'hospital' => '{who} is in hospital just now. Come back when that has mended', 'road' => '{who} is on the road just now. Come back in a while', 'busy' => '{who} has promised somebody else an evening first. Come back in a day or two'],         // why nobody can pack a bag just now. {who}: a first name
     'late' => ['t' => 'You did not come back', 'x' => '{r} waited, and then stopped waiting. It has gone the way it was going to go without you.', 'mine' => 'I told you all of it, and you never came back. I waited in, you know.', 'kin' => '{R} sat up for you two nights running. I made the tea.', 'note' => 'waited in for somebody who did not come',
         'yes' => 'You are the one who did not come. It is all right. We managed. We generally do.'],
     'drop' => ['t' => 'You let it go', 'x' => 'You tell {r} that you are out of it. {Rhe} says that {rhe} quite understands, in a voice that does not.', 'mine' => 'You said you would see to it, and then you said you would not. The first bit was worse.', 'kin' => 'You left {R} standing there half way through. We heard about it at supper.', 'note' => 'was let down by somebody, and finished the job alone',
@@ -30,6 +31,7 @@ return [
     'gone' => [
         'self' => '{R} has left the city, and taken the trouble along. It would have been civil to say so.',
         'left' => '{o} has left the city, and taken the trouble along. {r} says thank you all the same.',
+        'third' => '{w} has left the city, and there was no going on without {w}. {r} says thank you all the same.',
         'out' => '{o} is out already. They must have needed the bed. {r} says thank you, and that you may sit down.',
         'settled' => 'It has settled itself while you were thinking about it. {r} looks almost sorry. {Rhe} says thank you all the same.',
         'near' => 'They live in the same city now. Nobody asked either of you. {r} says thank you all the same.',
