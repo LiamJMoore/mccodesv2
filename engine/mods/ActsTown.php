@@ -248,7 +248,7 @@ function act_town_folk(array $a, int $cell, int $n, bool $loose): array
     foreach (['>=', '<'] as $side) {                     // by number from one thrown at random onwards, and then from the beginning: no more of them are looked at than it takes
         $ids = array_map('intval', array_column($db->all("SELECT STRAIGHT_JOIN `r`.`userid` FROM `v4_residents` AS `r` FORCE INDEX (`at_home`) INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid`
             WHERE `r`.`state` = 1 AND `r`.`home` = ? AND `r`.`userid` {$side} ?" . ($k === false ? '' : " AND CRC32(CONCAT('{$a['city']}/', `r`.`userid`)) % " . count($cells) . " = {$k}") . '
-                AND `u`.`location` = ? AND `u`.`user_level` = 0 AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND NOT EXISTS (SELECT 1 FROM `v4_act_folk` AS `x` WHERE `x`.`act` = ? AND `x`.`userid` = `r`.`userid`)
+                AND `u`.`location` = ? AND `u`.`user_level` = 0 AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND NOT EXISTS (SELECT 1 FROM `v4_act_folk` AS `x` WHERE `x`.`act` = ? AND `x`.`userid` = `r`.`userid`) AND ' . act_unmoved_sql($a['id']) . '
             ORDER BY `r`.`userid` LIMIT ' . 2 * $n, [$a['city'], $from, $a['city'], $a['id']]), 'userid'));
         array_push($got, ...act_town_may($ids, $loose));
         if (count($got) >= $n) {
@@ -406,6 +406,7 @@ function act_town_off(array &$a, int $now): bool
         return false;
     }
     $towns = array_column($db->all("SELECT `city`, `room` - `took` AS `left` FROM `v4_act_towns` WHERE `act` = ? AND `answer` IN ('help', 'take') AND `room` > `took` AND `city` <> ? ORDER BY `room` - `took` DESC, `city`", [$a['id'], $a['city']]), 'left', 'city');
+    $towns = array_filter($towns, fn (int $c): bool => !act_trouble($c), ARRAY_FILTER_USE_KEY);      // they said yes before it came over them as well
     if (!$towns) {
         $db->exec('UPDATE `v4_act_folk` SET `next` = ? + `userid` % 1800 WHERE `act` = ? AND `state` = 1 AND `next` BETWEEN 1 AND ?', [$now + 3600, $a['id'], $now]);
         return true;
@@ -426,7 +427,7 @@ function act_town_off(array &$a, int $now): bool
         }
         $sent = [];
         if ($to > 0) {
-            $home = array_map('intval', array_column($db->all('SELECT `r`.`userid` FROM `v4_residents` AS `r` INNER JOIN `v4_act_folk` AS `x` ON `x`.`act` = ? AND `x`.`userid` = `r`.`userid` AND `x`.`state` = 1 WHERE `r`.`userid` IN (' . implode(', ', $go) . ') AND `r`.`home` = ? ORDER BY `r`.`userid`', [$a['id'], $a['city']]), 'userid'));
+            $home = array_map('intval', array_column($db->all('SELECT `r`.`userid` FROM `v4_residents` AS `r` INNER JOIN `v4_act_folk` AS `x` ON `x`.`act` = ? AND `x`.`userid` = `r`.`userid` AND `x`.`state` = 1 WHERE `r`.`userid` IN (' . implode(', ', $go) . ') AND `r`.`home` = ? AND ' . act_unmoved_sql($a['id']) . ' ORDER BY `r`.`userid`', [$a['id'], $a['city']]), 'userid'));
             $sent = array_slice($home, 0, (int)$towns[$to]);
             if ($sent && $db->exec("UPDATE `v4_act_towns` SET `took` = `took` + ? WHERE `act` = ? AND `city` = ? AND `answer` IN ('help', 'take') AND `took` + ? <= `room`", [count($sent), $a['id'], $to, count($sent)]) !== 1) {
                 $sent = [];                              // somebody there has thought better of it
@@ -485,14 +486,15 @@ function act_town_return(array &$a, array $rows, int $now, bool $end): void
         if ($away) {
             $in = implode(', ', array_keys($away));
             $db->all("SELECT `userid` FROM `users` WHERE `userid` IN ({$in}) ORDER BY `userid` FOR UPDATE");
-            $where = array_column($db->all("SELECT `r`.`userid`, `r`.`home`, `u`.`location`, `u`.`hospital`, `u`.`jail` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`userid` IN ({$in})"), null, 'userid');
+            $where = array_column($db->all("SELECT `r`.`userid`, `r`.`home`, `u`.`location`, `u`.`hospital`, `u`.`jail`, `g`.`city` AS `crew` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid`
+                LEFT JOIN `v4_resident_gangs` AS `g` ON `g`.`gang` = `u`.`gang` AND `u`.`gang` > 0 WHERE `r`.`userid` IN ({$in})"), null, 'userid');
             $may = array_flip(act_town_may(array_keys($away), true));
             $busy = string_busy(array_keys($away));
             $back = $stay = $later = [];
             foreach ($away as $id => $to) {
                 $w = $where[$id] ?? null;
-                if ($w === null || (int)$w['home'] !== $to || act_lot($a, "stays/{$id}", 100) < MCC_ACT_STAYS) {
-                    $stay[] = $id;                       // they like it there, or have moved on of their own accord
+                if ($w === null || (int)$w['home'] !== $to || (int)$w['crew'] === $to || act_lot($a, "stays/{$id}", 100) < MCC_ACT_STAYS) {
+                    $stay[] = $id;                       // they like it there, have a gang there, or have moved on of their own accord
                 } elseif (isset($busy[$id]) || (int)$w['hospital'] > 0 || (int)$w['jail'] > 0) {
                     $end ? $stay[] = $id : $later[] = $id;
                 } else {

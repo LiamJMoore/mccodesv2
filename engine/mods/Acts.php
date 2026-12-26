@@ -150,6 +150,27 @@ function act_here(int $city): ?array
     return $id > 0 ? (acts_on()[$id] ?? null) : null;
 }
 
+/** Whether a city has trouble of its own, so that nobody is sent there and nobody is asked for anything: a bad act, a flood, or people in bed. $but: an act that does not count. */
+function act_trouble(int $city, int $but = 0): bool
+{
+    $x = acts_known()[$city] ?? null;
+    if ($x !== null && (int)$x['id'] !== $but && !MCC_ACTS[$x['kind']]['good']) {
+        return true;
+    }
+    foreach (strings_on() as $s) {
+        if (($s['city'] === $city && in_array($s['kind'], ['flood', 'sick'], true)) || ($s['kind'] === 'sick' && isset($s['st']['part'][$city]))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** Nobody whom an act (but $but) or a flood has taken from home and not settled yet: whoever moved them brings them back, and two of them would not. As SQL about `r`. */
+function act_unmoved_sql(int $but = 0): string
+{
+    return "NOT EXISTS (SELECT 1 FROM `v4_act_folk` AS `mf` WHERE `mf`.`userid` = `r`.`userid` AND `mf`.`act` <> {$but} AND `mf`.`state` IN (1, 2, 6)) AND NOT EXISTS (SELECT 1 FROM `v4_string_people` AS `mp` WHERE `mp`.`userid` = `r`.`userid` AND `mp`.`state` < 5)";
+}
+
 /** Keep where it is and what it remembers. The step's alone. */
 function act_keep(array $a, ?int $next = null): void
 {
@@ -521,8 +542,16 @@ function act_reasons(int $city): array
     return $why;
 }
 
-/** Whether a company is to be left out of the bad times in its city: something is on, which may be why they are bad, and a player works there. */
+/** Whether a company is to be left out of the bad times in its city: something is on, or was when they went bad, and a player works there. */
 function act_spares(int $city, int $firm): bool
 {
-    return acts_known() !== [] && !string_firm_free($firm);      // wherever it is: a comet, or gold next door, takes from trade too
+    return (acts_known() !== [] || act_slump($city)) && !string_firm_free($firm);      // wherever it is: a comet, or gold next door, takes from trade too
+}
+
+/** Whether a slump that is on in a city may be left over from an act: one was on when it began, or had been within the day. It lasts longer than they do. */
+function act_slump(int $city): bool
+{
+    global $db;
+    $p = big_pulse($city);
+    return $p['state'] === 'slump' && $db->value('SELECT 1 FROM `v4_act` WHERE `ended` >= ? LIMIT 1', [max(1, $p['since'] - 86400)]) !== null;
 }

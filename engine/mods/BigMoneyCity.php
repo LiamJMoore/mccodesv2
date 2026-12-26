@@ -138,6 +138,14 @@ function big_pulse_take(int $city): void
     if ($new !== 'boom' && big_told_police($city) && big_times($old, $mood + MCC_BIG_POLICE) === 'boom') {
         $new = 'boom';                                   // players are paid more in one: police that somebody asked for do not take that from them
     }
+    // the same for what came over a city, where a boom was on already: what an act took from trade this time, and what is remembered of what it took before
+    $took = -array_sum(array_map(fn (array $w): int => min(0, (int)$w[1]), $firms ? act_reasons($city) : [])) + (int)round(0.3 * (int)(array_column($was === null ? [] : (json_decode((string)$was['why'], true) ?: []), 2)[0] ?? 0));
+    if ($new !== 'boom' && $old === 'boom' && $took > 0 && $firms && big_times($old, $mood + $took + (big_told_police($city) ? MCC_BIG_POLICE : 0)) === 'boom') {
+        $new = 'boom';
+    }
+    if ($took > 0 && $why) {
+        $why[array_key_last($why)][2] = $took;           // for the next time
+    }
     $db->exec('UPDATE `v4_big_pulse` SET `mood` = ?, `state` = ?, `since` = IF(? = 1, ?, `since`), `at` = ?, `why` = ? WHERE `city` = ?', [$mood, $new, (int)($new !== $old), $now, $now, (string)json_encode($why), $city]);
     if ($new !== $old && $new !== 'even' && $firms) {
         $name = city_name($city);

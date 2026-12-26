@@ -599,6 +599,130 @@ check(array_sum(array_column(act_reasons(1), 1)) < 0 && act_spares(2, $atPost), 
 act_stop($id);
 check(act_reasons(1) === [], 'and when it is over so is that');
 
+echo "\n# with a flood, a sickness and each other\n";
+$forget();
+$home();
+$string = function (string $kind, int $city, array $st = []) use ($db): int {
+    $w = $db->insert('v4_strings', ['kind' => $kind, 'slot' => $kind, 'city' => $city, 'title' => 'x', 'began' => time(), 'next' => time() + 99999, 'ends' => time() + 99999, 'st' => firm_pack($st)]);
+    strings_on(true);
+    return $w;
+};
+$dry = function () use ($db): void {
+    $db->exec('DELETE FROM `v4_strings`');
+    strings_on(true);
+};
+$id = act_send('fire', ['city' => 1, 'strength' => 1], 1)['id'];
+$a = act_get($id);
+$free = act_town_folk($a, 0, 400, true);
+sort($free);
+[$one1, $one2, $one3, $plain] = array_slice($free, 0, 4);
+$db->exec("INSERT INTO `v4_act_folk` (`act`, `userid`, `cell`, `state`, `from_city`, `to_city`) VALUES (999999, {$one1}, 1, 2, 2, 1), (999999, {$one2}, 1, 6, 2, 1), (999999, {$plain}, 1, 5, 2, 1)");
+$db->insert('v4_string_people', ['string' => 999999, 'userid' => $one3, 'from_city' => 2, 'to_city' => 1, 'state' => 1]);
+$left = act_town_folk($a, 0, 400, true);
+check(array_values(array_intersect([$one1, $one2, $one3, $plain], $left)) === [$plain] && array_intersect([$one1, $one2, $one3], act_town_folk($a, 0, 400, false)) === [], 'whoever another act or a flood has moved is left alone, until they have settled');
+$db->exec("INSERT INTO `v4_act_folk` (`act`, `userid`, `cell`, `state`, `from_city`, `next`) VALUES ({$id}, {$one1}, 1, 1, 1, 1), ({$id}, {$one3}, 1, 1, 1, 1), ({$id}, {$plain}, 1, 1, 1, 1)");
+$db->exec("UPDATE `v4_act_towns` SET `answer` = IF(`city` IN (2, 3), 'take', 'none'), `room` = IF(`city` = 2, 50, IF(`city` = 3, 40, 0)), `took` = 0 WHERE `act` = {$id}");
+$db->exec('UPDATE `users` SET `level` = 60 WHERE `userid` = ?', [$plain]);
+$string('flood', 2);
+$db->exec("UPDATE `v4_act_towns` SET `room` = 0 WHERE `act` = {$id} AND `city` = 3");
+act_town_off($a, time());
+check($one('SELECT COUNT(*) FROM `v4_act_folk` WHERE `act` = ? AND `state` = 2', [$id]) === 0, 'nobody is sent to a city under water, whatever it said before');
+$dry();
+$string('sick', 5, ['part' => [2 => 9]]);
+check(act_trouble(2) && act_trouble(5) && !act_trouble(3) && act_trouble(1) && !act_trouble(1, $id), 'a sickness is trouble wherever it has got to');
+$dry();
+$db->exec("UPDATE `v4_act_folk` SET `next` = 1 WHERE `act` = {$id}");
+act_town_off($a, time());
+check($col('SELECT `userid` FROM `v4_act_folk` WHERE `act` = ? AND `state` = 2', [$id]) == [$plain] && $one('SELECT `home` FROM `v4_residents` WHERE `userid` = ?', [$plain]) === 2, 'when it is dry they go, and those who belong to somebody else stay');
+// they find a gang there
+$db->exec('UPDATE `users` SET `gang` = ? WHERE `userid` = ?', [$rook = $gang('The Rook Lane (residents)', $ids[310], [$ids[310]]), $plain]);
+$db->insert('v4_resident_gangs', ['gang' => $rook, 'charter' => 'test2', 'city' => 2, 'made' => time() - 30 * 86400, 'feud' => time() + 9 * 86400, 'size' => 6, 'members' => 2, 'near' => 45, 'due' => time() + 9 * 86400]);
+$with = $a;                                              // a seed under which they would not have stayed anyway
+$db->exec('UPDATE `users` SET `hospital` = 0, `jail` = 0 WHERE `userid` = ?', [$plain]);
+act_town_return($with, $db->all('SELECT `userid`, `state`, `to_city` FROM `v4_act_folk` WHERE `act` = ? AND `userid` = ?', [$id, $plain]), time(), true);
+check($one('SELECT `state` FROM `v4_act_folk` WHERE `act` = ? AND `userid` = ?', [$id, $plain]) === 5 && $one('SELECT `home` FROM `v4_residents` WHERE `userid` = ?', [$plain]) === 2, 'whoever has joined a gang there stays with it');
+$db->exec('UPDATE `users` SET `gang` = 0 WHERE `gang` = ?', [$rook]);
+$db->exec('DELETE FROM `v4_resident_gangs` WHERE `gang` = ?', [$rook]);
+$db->exec('DELETE FROM `gangs` WHERE `gangID` = ?', [$rook]);
+$db->exec('DELETE FROM `v4_act_folk` WHERE `act` = 999999');
+$db->exec('DELETE FROM `v4_string_people`');
+$away = array_slice($live[4], 0, 30);
+$db->exec('INSERT INTO `v4_act_folk` (`act`, `userid`, `cell`, `state`, `from_city`, `to_city`) VALUES ' . implode(', ', array_map(fn (int $i, int $k): string => "(999999, {$i}, 1, " . [1, 2, 6][$k % 3] . ', 2, 4)', $away, array_keys($away))));
+$db->transaction(fn (): array => string_flood_go(999998, ['city' => 4], time()));
+$fled = array_map(intval(...), $col('SELECT `userid` FROM `v4_string_people` WHERE `string` = 999998'));
+check($fled !== [] && array_intersect($fled, $away) === [], 'and a flood leaves alone whom an act has moved', [count($fled), array_intersect($fled, $away)]);
+$db->exec('DELETE FROM `v4_act_folk` WHERE `act` = 999999');
+$db->exec('DELETE FROM `v4_string_people`');
+$db->exec('DELETE FROM `v4_string_gates` WHERE `string` = 999998');
+// a player is Don of the third city
+$string('flood', 3);
+$db->exec("UPDATE `v4_act_towns` SET `answer` = '', `player` = 1, `room` = 0 WHERE `act` = {$id} AND `city` = 3");
+act_relief_town($a, 3, time());
+$wet = $db->row('SELECT `answer`, `room` FROM `v4_act_towns` WHERE `act` = ? AND `city` = 3', [$id]);
+$dry();
+act_relief_town($a, 3, time());
+$then = $db->row('SELECT `answer`, `room` FROM `v4_act_towns` WHERE `act` = ? AND `city` = 3', [$id]);
+check($wet['answer'] === 'none' && (int)$wet['room'] === 0 && $then['answer'] === 'take' && (int)$then['room'] > 0, 'the clerks of a player who is Don find no beds while their own city is under water, and some afterwards', [$wet, $then]);
+act_stop($id);
+$forget();
+$home();
+$db->exec('UPDATE `v4_act_folk` SET `state` = 4');
+$id = act_send('gold', ['city' => 3, 'strength' => 3], 1)['id'];
+$a = act_get($id);
+$fill($id, 9000);
+act_relief_do($a, fn (array &$a): bool => true);
+check($a['st']['r']['top'] === 9000 && act_relief_spare($a, 'blankets') === 4500, 'half of what is in a gold fund is for those who dig, whoever put it there', [$a['st']['r'], $a['fund']]);
+$db->exec('UPDATE `users` SET `money` = 40000 WHERE `user_level` = 0');
+act_own_do($a, function (array &$a): void {
+    act_gold_come($a, null, time());
+});
+$came = array_map(intval(...), $col('SELECT `userid` FROM `v4_act_folk` WHERE `act` = ? AND `state` = 6 ORDER BY `userid`', [$id]));
+check($came !== [] && $a['fund'] > 9000 && $a['st']['r']['top'] === $a['fund'], 'and what is paid for claims counts', [$came, $a['fund'], $a['st']['r']]);
+$from = array_map(intval(...), $col('SELECT DISTINCT `from_city` FROM `v4_act_folk` WHERE `act` = ?', [$id]));
+$string('sick', $from[0], ['part' => array_fill_keys($from, 5)]);
+$db->transaction(function () use (&$a, $came): void { act_gold_back($a, $came, time()); });
+$wait = $one('SELECT COUNT(*) FROM `v4_act_folk` WHERE `act` = ? AND `state` = 6 AND `next` > ?', [$id, time()]);
+$db->transaction(function () use (&$a, $came): void { act_gold_back($a, $came, time(), true); });
+check($wait === count($came) && $one('SELECT COUNT(*) FROM `v4_act_folk` WHERE `act` = ? AND `state` = 5', [$id]) === count($came), 'nobody goes home from the gold into a sickness: they wait, and at the end they stay', [$wait, $came]);
+$dry();
+act_stop($id);
+$home();
+$forget();
+
+echo "\n# a boom, and a slump, and an act\n";
+$id = act_send('cold', ['city' => 1, 'strength' => 3], 1)['id'];
+$neg = -array_sum(array_map(fn (array $w): int => min(0, $w[1]), act_reasons(1)));
+$bare = array_sum(array_column(big_reasons(1), 1)) + $neg;
+$pulse = function (string $state, int $mood) use ($db): string {
+    $db->exec("UPDATE `v4_big_pulse` SET `state` = ?, `mood` = ?, `crack` = 0, `why` = '[]' WHERE `city` = 1", [$state, $mood]);
+    $db->transaction(fn () => big_pulse_take(1));
+    return big_pulse(1)['state'];
+};
+$db->exec("INSERT IGNORE INTO `v4_big_pulse` (`city`, `since`, `at`, `why`) VALUES (1, 1, 0, '[]')");
+$up = (int)ceil((25 - $bare) / 0.3);                     // yesterday's mood that would keep a boom, without the frost
+$down = (int)ceil((5 - $bare) / 0.3);                    // and one that would not
+check($neg > 10 && abs($up) < 300 && $pulse('boom', $up) === 'boom' && $pulse('boom', $down) !== 'boom' && $pulse('even', $up) !== 'boom', 'a boom that only a hard winter would end goes on, one that was ending anyway ends, and none begins', [$neg, $bare, $up, $down, big_pulse(1)]);
+$pulse('boom', $up);
+$hold = [];
+foreach ([1, 2, 3, 4] as $_) {                           // what the frost took yesterday is not held against the boom either
+    $db->transaction(fn () => big_pulse_take(1));
+    $hold[] = [big_pulse(1)['mood'], array_column(big_pulse(1)['why'], 2)[0] ?? 0];
+}
+check(count(array_unique(array_column($hold, 1))) <= 3 && min(array_column($hold, 1)) >= $neg && max(array_column($hold, 1)) <= $neg / 0.7 + 1, 'and what it is remembered to have taken does not grow without end', $hold);
+$db->exec("UPDATE `v4_big_pulse` SET `state` = 'slump', `since` = ? WHERE `city` = 1", [time() - 3600]);
+big_pulses(true);
+act_stop($id);
+$after = [act_spares(1, $atPost), act_spares(1, $shops[5])];
+$db->exec("UPDATE `v4_big_pulse` SET `state` = 'even' WHERE `city` = 1");
+big_pulses(true);
+$out = act_spares(1, $atPost);
+$db->exec("UPDATE `v4_big_pulse` SET `state` = 'slump', `since` = ? WHERE `city` = 1", [time() + 9 * 86400]);
+big_pulses(true);
+check($after === [true, false] && !$out && !act_spares(1, $atPost), 'a company where a player works is spared until the slump is over, and not in the next one', [$after, $out]);
+$db->exec("UPDATE `v4_big_pulse` SET `state` = 'even', `mood` = 0 WHERE `city` = 1");
+big_pulses(true);
+$forget();
+
 echo "\n# one that is cut short, and one that goes wrong\n";
 $forget();
 $id = act_send('gold', ['city' => 1, 'strength' => 1], 1)['id'];
