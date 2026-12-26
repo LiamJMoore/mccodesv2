@@ -1066,7 +1066,7 @@ function uw_bureau_sent(array $g, int $boss, int $minutes, array $c, int $now): 
     global $db;
     $gang = (int)$g['gangID'];
     $sits = (int)$g['gangPRESIDENT'] === $boss;
-    $u = $db->row('SELECT `u`.`gang` FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` AND `r`.`state` = 1 WHERE `u`.`userid` = ? AND `u`.`user_level` = 0', [$boss]);
+    $u = $db->row('SELECT `u`.`gang`, `u`.`jail` FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` AND `r`.`state` = 1 WHERE `u`.`userid` = ? AND `u`.`user_level` = 0', [$boss]);
     if ($u === null || !in_array((int)$u['gang'], [0, $gang], true) || uw_bureau_takes([$boss], true) !== [$boss]) {
         return '';
     }
@@ -1088,7 +1088,8 @@ function uw_bureau_sent(array $g, int $boss, int $minutes, array $c, int $now): 
         resident_club_set($boss, ['was' => $gang, 'paid' => 0, 'rest' => $now + MCC_CLUB_AFTER]);
         $db->exec('UPDATE `v4_resident_gangs` SET `members` = (SELECT COUNT(*) FROM `users` WHERE `gang` = ?) WHERE `gang` = ?', [$gang, $gang]);
     }
-    resident_jailed($boss, $minutes, 'Running ' . uw_name($gang) . ", and {$c['st']['charges'][0]}");
+    $db->exec("UPDATE `users` SET `hospital` = 0, `hospreason` = '' WHERE `userid` = ? AND `user_level` = 0 AND `hospital` > 0", [$boss]);          // there is a doctor in there too
+    (int)$u['jail'] < $minutes && resident_jailed($boss, $minutes, 'Running ' . uw_name($gang) . ", and {$c['st']['charges'][0]}");
     uw_sway($boss, $sits ? -20 : -8);
     return $sits ? 'guilty' : 'guilty_was';
 }
@@ -1292,7 +1293,7 @@ uw_heard('gone', function (array $x): void {
     uw_bureau_gone((int)$x['gang'], time());
 });
 uw_heard('betrayed', function (array $x): void {
-    uw_bureau_heard((int)$x['gang'], 'betrayed', uw_name((int)$x['other']), (int)$x['other']);
+    empty($x['quiet']) && uw_bureau_heard((int)$x['gang'], 'betrayed', uw_name((int)$x['other']), (int)$x['other']);
 });
 uw_heard('plan_won', function (array $x): void {
     uw_bureau_heard((int)$x['gang'], 'plan', '', (int)($x['plan']['id'] ?? 0));

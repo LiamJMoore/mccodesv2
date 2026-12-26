@@ -7,6 +7,9 @@
  * Nothing here asks how a throw of the dice came out: only what has to be so however they fall.
  */
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 require __DIR__ . '/underworld_base.php';
 $do = $argv[1] ?? '';
 $one = fn (string $sql, array $p = []): int => (int)$db->value($sql, $p, 0);

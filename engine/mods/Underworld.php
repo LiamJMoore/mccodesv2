@@ -58,6 +58,7 @@ function uw_heard(string $what, callable $do): void
  * Something happened, and the other parts may think something of it. After the transaction it happened in, never inside one. $what and what is in $about:
  *   plan_won, plan_lost  gang, plan (its row)          war_won, war_lost  gang, other          raid      gang, case, took (how many)
  *   convicted, acquitted gang, case                    betrayed           gang (by whom), other      ear_found gang, who, kind
+ *   gone                 gang, small (it is still there, and a bigger one has its place)     betrayed also has quiet: it was a treaty nobody is to know of, and still runs
  *   coup, split          gang, who, other (new gang)   peace              gangs (list)               fallen    city, gang        risen  city, gang (it lost its grip on the city)
  */
 function uw_happened(string $what, array $about): void
@@ -249,11 +250,13 @@ function uw_unasked(array $ids): array
     return $ids ? array_flip(array_map('intval', array_column($db->all('SELECT `r`.`userid` FROM `v4_residents` AS `r` WHERE `r`.`userid` IN (' . implode(', ', $ids) . ') AND ' . act_unmoved_sql() . ' AND ' . nation_war_free()), 'userid'))) : [];
 }
 
-/** Clout, more or less. More of it goes to nobody who is standing for the Hall against a player, or against somebody a player stands behind. */
+/** Clout, more or less. More of it goes to nobody who is standing for the Hall against a player, or against somebody a player stands behind; and none is taken from somebody a player stands behind. */
 function uw_sway(int $id, int $by): void
 {
-    if ($id > 0 && $by !== 0) {
-        $by > 0 ? god_clout($id, $by) : sway_give($id, $by);
+    if ($id > 0 && $by > 0) {
+        god_clout($id, $by);
+    } elseif ($id > 0 && $by < 0 && !string_backed([$id])) {
+        sway_give($id, $by);
     }
 }
 
@@ -327,17 +330,52 @@ function uw_turn(string $step, ?int $now = null): string
     return "gang:{$id}";
 }
 
+/** One of them is in it no longer: whoever keeps something of theirs clears it. $small: the gang is still there. */
+function uw_leaves(int $gang, int $now, bool $small = false): void
+{
+    global $db;
+    $db->exec('UPDATE `v4_uw_gangs` SET `next` = ? WHERE `gang` = ?', [$now + MCC_UW_ROSTER, $gang]);          // they do not think of anything new meanwhile
+    uw_happened('gone', ['gang' => $gang] + ($small ? ['small' => true] : []));
+    $db->exec('DELETE FROM `v4_uw_gangs` WHERE `gang` = ?', [$gang]);          // last: whoever was not told because something went wrong is told the next time
+}
+
+/**
+ * Who makes room when every place is taken: the smallest of them, when there are too few of them now or somebody without a place is half as big again; or 0. Not one that is in the middle of something the city is following:
+ * a file at the bureau, a chair at the table, a truce, or a city it rules.
+ */
+function uw_roster_least(): int
+{
+    global $db;
+    $most = (int)$db->value('SELECT MAX(`x`.`members`) FROM `v4_resident_gangs` AS `x` LEFT JOIN `v4_uw_gangs` AS `w` ON `w`.`gang` = `x`.`gang` WHERE `w`.`gang` IS NULL', [], 0);
+    if ($most < MCC_UW_LEAST) {
+        return 0;
+    }
+    $busy = array_flip(array_map('intval', array_column($db->all("SELECT `slot` AS `g` FROM `v4_uw_cases` WHERE `slot` IS NOT NULL UNION SELECT `a` FROM `v4_uw_ties` WHERE `kind` = 'truce' UNION SELECT `b` FROM `v4_uw_ties` WHERE `kind` = 'truce'"), 'g')));
+    $busy += uw_table()['st']['in'] ?? [];
+    foreach (uw_cities() as $c) {
+        ($c['ruled'] ?? 0) > 0 && $busy[(int)$c['g']] = true;
+    }
+    foreach (array_reverse(uw_gangs(true), true) as $g => $x) {
+        if (!isset($busy[$g])) {
+            return $x['members'] < MCC_UW_LEAST || 2 * $most >= 3 * $x['members'] ? $g : 0;
+        }
+    }
+    return 0;
+}
+
 /** Who is big enough to be in it. What a gang that has gone leaves behind is cleared by whoever keeps it: uw_happened('gone'). */
 function uw_roster(int $now): void
 {
     global $db;
     $gone = array_map('intval', array_column($db->all('SELECT `w`.`gang` FROM `v4_uw_gangs` AS `w` LEFT JOIN `v4_resident_gangs` AS `x` ON `x`.`gang` = `w`.`gang` WHERE `x`.`gang` IS NULL OR `x`.`members` < ?', [intdiv(MCC_UW_LEAST, 2)]), 'gang'));
     foreach ($gone as $g) {
-        $db->exec('UPDATE `v4_uw_gangs` SET `next` = ? WHERE `gang` = ?', [$now + MCC_UW_ROSTER, $g]);          // they do not think of anything new meanwhile
-        uw_happened('gone', ['gang' => $g]);
-        $db->exec('DELETE FROM `v4_uw_gangs` WHERE `gang` = ?', [$g]);          // last: whoever was not told because something went wrong is told the next time
+        uw_leaves($g, $now);
     }
     $free = MCC_UW_MOST - (int)$db->value('SELECT COUNT(*) FROM `v4_uw_gangs`', [], 0);
+    if ($free < 1 && ($g = uw_roster_least()) > 0) {
+        uw_leaves($g, $now, true);
+        $free = 1;
+    }
     foreach ($free > 0 ? $db->all('SELECT `x`.`gang`, `g`.`gangPRESIDENT` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` LEFT JOIN `v4_uw_gangs` AS `w` ON `w`.`gang` = `x`.`gang`
         WHERE `w`.`gang` IS NULL AND `x`.`members` >= ? ORDER BY `x`.`members` DESC, `x`.`gang` LIMIT ' . $free, [MCC_UW_LEAST]) : [] as $n => $x) {
         $db->run('INSERT IGNORE INTO `v4_uw_gangs` (`gang`, `since`, `next`, `grip`, `boss`, `st`) VALUES (?, ?, ?, ?, ?, ?)', [(int)$x['gang'], $now, $now + 60 + $n * 300, random_int(45, 80), (int)$x['gangPRESIDENT'], uw_pack([])]);

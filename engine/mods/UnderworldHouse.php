@@ -140,6 +140,12 @@ function uw_house_touch(array $ids, bool $lock = false): ?string
     };
 }
 
+/** A vote and a walk-out are talked about, and that is worth votes: not while one of these is on a ballot against a player, or somebody a player stands behind. Why not, or null. */
+function uw_house_stands(array $ids): ?string
+{
+    return god_stands_against($ids) ? 'One of them is standing for the Hall against a player, or against somebody a player stands behind. After the count.' : null;
+}
+
 /** The people under a boss, by number, as a vote sees them. The heaviest first. */
 function uw_house_people(array $g): array
 {
@@ -285,7 +291,7 @@ function uw_house_vote(array $g, int $who, string $why): ?string
 {
     global $db;
     [$gang, $old] = [$g['gang'], $g['boss']];
-    if (($no = uw_free([$gang]) ?? uw_house_touch([$old, $who])) !== null) {
+    if (($no = uw_free([$gang]) ?? uw_house_touch([$old, $who]) ?? uw_house_stands([$old, $who])) !== null) {
         return $no;
     }
     $x = $db->row('SELECT `x`.*, `g`.`gangPRESIDENT`, `g`.`gangRESPECT`, `g`.`gangNAME` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` WHERE `x`.`gang` = ?', [$gang]);
@@ -294,9 +300,11 @@ function uw_house_vote(array $g, int $who, string $why): ?string
         return 'Somebody has moved. Look again.';
     }
     try {
-        $db->transaction(function () use ($gang, $old, $who, $x, $r, $u): void {
-            resident_gang_vote($r, $u, $x) || string_no('They counted heads first, and thought better of it.');
-            if (($no = uw_free([$gang], true) ?? uw_house_touch([$old, $who], true)) !== null) {
+        $db->transaction(function () use ($db, $gang, $old, $who, $x, $r, $u): void {
+            $go = [];
+            resident_gang_vote($r, $u, $x, function (array $ids) use (&$go): array { return $go = uw_house_may_go($ids); }) || string_no('They counted heads first, and thought better of it.');
+            $went = $go ? array_map('intval', array_column($db->all('SELECT `userid` FROM `users` WHERE `userid` IN (' . implode(', ', $go) . ') AND `gang` <> ?', [$gang]), 'userid')) : [];
+            if (($no = uw_free([$gang], true) ?? uw_house_touch([$old, $who, ...$went], true) ?? uw_house_stands([$old, $who])) !== null) {
                 string_no($no);
             }
         });
@@ -349,6 +357,13 @@ function uw_house_parted(int $gang, int $new, int $who): void
     uw_happened('split', ['gang' => $gang, 'who' => $who, 'other' => $new]);
 }
 
+/** Which of these may walk out with somebody: nobody a player counts on or stands behind, and nobody on a train or in a fight. */
+function uw_house_may_go(array $ids): array
+{
+    [$free, $held] = [uw_unasked($ids), string_backed($ids) + string_busy($ids)];
+    return array_values(array_filter($ids, fn (int $id): bool => isset($free[$id]) && !isset($held[$id])));
+}
+
 /** Who would go with this one: family, whoever grumbles, whoever cannot stand the boss. The same people each time it is asked. At most a little under half. */
 function uw_house_with(array $g, array $all, int $who): array
 {
@@ -366,8 +381,7 @@ function uw_house_with(array $g, array $all, int $who): array
     }
     arsort($go);
     $go = array_slice(array_keys($go), 0, min(MCC_CLUB_WALK, max(0, intdiv(count($all) * 45, 100) - 1)));
-    [$free, $held] = [uw_unasked($go), string_backed($go) + string_busy($go)];
-    return array_values(array_filter($go, fn (int $id): bool => isset($free[$id]) && !isset($held[$id])));
+    return uw_house_may_go($go);
 }
 
 /**
@@ -384,7 +398,7 @@ function uw_split(int $gang, int $who, string $why): ?string
     if ($who === $g['boss']) {
         return 'They have the chair. It is the others who walk out.';
     }
-    if (($no = uw_free([$gang]) ?? uw_house_touch([$who])) !== null) {
+    if (($no = uw_free([$gang]) ?? uw_house_touch([$who]) ?? uw_house_stands([$who])) !== null) {
         return $no;
     }
     if (gang_close_gangs($gang) || resident_gang_night($gang)) {
@@ -410,7 +424,7 @@ function uw_split(int $gang, int $who, string $why): ?string
         $new = $db->transaction(function () use ($db, $gang, $g, $who, $with, $u, $r): int {
             gang_lock('SELECT `userid` FROM `users` WHERE `userid` IN (%s) ORDER BY `userid` FOR UPDATE', 'userid', [$who, ...$with]);
             $db->value('SELECT 1 FROM `gangs` WHERE `gangID` = ? FOR UPDATE', [$gang]);
-            if (($no = uw_free([$gang], true) ?? uw_house_touch([$who, ...$with], true)) !== null) {
+            if (($no = uw_free([$gang], true) ?? uw_house_touch([$who, ...$with], true) ?? uw_house_stands([$who])) !== null) {
                 string_no($no);
             }
             $heads = count($with) + 1;

@@ -344,7 +344,7 @@ function uw_loan(int $from, int $to, int $now): ?string
     });
     if ($no === null) {
         uw_trust($from, $to, 12, 'the rent was found when it was needed');
-        uw_note('loan', uw_say('loan', "loan/{$from}/{$to}/{$now}", ['a' => uw_name($to), 'b' => uw_name($from), 'money' => money_formatter($sum)]), ['open' => 1, 'gang' => $from, 'other' => $to, 'money' => $sum]);
+        uw_note('loan', uw_say('loan', "loan/{$from}/{$to}/{$now}", ['a' => uw_name($to), 'b' => uw_name($from), 'money' => money_formatter($sum)]), ['open' => uw_tie($from, $to)['quiet'] ? 0 : 1, 'gang' => $from, 'other' => $to, 'money' => $sum]);
     }
     return $no;
 }
@@ -405,6 +405,7 @@ function uw_turn_now(int $gang, int $friend, int $now): ?string
     $st = ($st['on'] ?? 0) === $friend ? $st : ['why' => 'other', 'by' => 0, 'sum' => 0];
     $mild = in_array($g['temper'] ?? '', ['kind', 'nervy'], true) || pact_manner($gang) === 'widow';
     $paper = false;
+    $quiet = uw_tie($gang, $friend)['quiet'];
     $no = uw_locked(array_filter([$gang, $friend, $st['by']]), function (array $rows) use ($db, $gang, $friend, $now, $st, $mild, &$paper): void {
         $t = $db->row('SELECT `kind` FROM `v4_uw_ties` WHERE `a` = ? AND `b` = ? FOR UPDATE', [min($gang, $friend), max($gang, $friend)]);
         if (($t['kind'] ?? '') !== 'friend') {
@@ -431,8 +432,9 @@ function uw_turn_now(int $gang, int $friend, int $now): ?string
         return $no;
     }
     uw_table_memory(function (array &$m) use ($now): void { $m['turned'] = $now; });
-    uw_note('betrayed', uw_say($mild && $paper ? 'turned_notice' : "turned_{$st['why']}", "turned/{$gang}/{$friend}/{$now}", ['a' => uw_name($gang), 'b' => uw_name($friend)]), ['open' => 2, 'gang' => $gang, 'other' => $friend, 'city' => $g['city']]);
-    uw_happened('betrayed', ['gang' => $gang, 'other' => $friend]);
+    $hush = $mild && $paper && $quiet;                   // notice given on a treaty nobody knows of, which holds for another day or two: nobody hears of that either
+    uw_note('betrayed', uw_say($mild && $paper ? 'turned_notice' : "turned_{$st['why']}", "turned/{$gang}/{$friend}/{$now}", ['a' => uw_name($gang), 'b' => uw_name($friend)]), ['open' => $hush ? 0 : 2, 'gang' => $gang, 'other' => $friend, 'city' => $g['city']]);
+    uw_happened('betrayed', ['gang' => $gang, 'other' => $friend] + ($hush ? ['quiet' => true] : []));
     return null;
 }
 

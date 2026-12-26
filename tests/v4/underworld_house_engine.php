@@ -72,8 +72,8 @@ echo "# who comes after\n";
 $db->exec('UPDATE `users` SET `level` = 30 WHERE `user_level` = 0');
 $old = $boss($a);
 [$kin, $able] = array_values(array_diff($in($a), [$old]));
-$db->exec("UPDATE `users` SET `username` = 'Ada Quill (resident)' WHERE `userid` = ?", [$old]);
-$db->exec("UPDATE `users` SET `username` = 'Milo Quill (resident)' WHERE `userid` = ?", [$kin]);
+$db->exec("UPDATE `users` SET `username` = 'Ada Quarternote (resident)' WHERE `userid` = ?", [$old]);
+$db->exec("UPDATE `users` SET `username` = 'Milo Quarternote (resident)' WHERE `userid` = ?", [$kin]);
 $db->exec('UPDATE `users` SET `level` = 80 WHERE `userid` = ?', [$able]);
 $temper($old, 'proud');
 uw_gang_set($a, ['grip' => 60]);
@@ -147,6 +147,48 @@ for ($i = 0; $i < 60 && count($seen) < 2; $i++) {
     }
 }
 check(count($seen) === 2 && !in_array(false, $seen, true), 'a vote is theirs to win or lose, and either is remembered', $seen);
+
+// some of those who would walk out over it are counted on by players
+$lost = 0;
+$kept = $gone = [];
+for ($i = 0; $i < 40 && $lost === 0; $i++) {
+    $was = $boss($b);
+    $them = array_values(array_diff($in($b), [$was]));
+    usort($them, fn (int $x, int $y): int => resident_drive($y) <=> resident_drive($x));
+    $by = array_shift($them);                            // with enough to them for the gang to count heads at all
+    $some = array_slice($them, 0, 5);                    // these cannot stand the boss, and the rest cannot stand whoever asks
+    $db->exec('UPDATE `users` SET `level` = 30, `money` = 200000 WHERE `gang` = ?', [$b]);
+    $db->exec('DELETE FROM `v4_resident_sway` WHERE `userid` IN (' . implode(', ', $in($b)) . ')');
+    $db->exec('UPDATE `v4_resident_gangs` SET `form` = 0, `broke` = 0 WHERE `gang` = ?', [$b]);
+    $db->exec('UPDATE `v4_residents` SET `rival` = IF(`userid` IN (' . implode(', ', $some) . '), ?, ?) WHERE `userid` IN (' . implode(', ', $them) . ')', [$was, $by]);
+    $db->exec('UPDATE `users` SET `level` = 45 WHERE `userid` = ?', [$by]);
+    resident_club_set($by, ['saved' => MCC_GANG_PRICE]);
+    $kept = array_slice($some, 0, 3);
+    $db->run('INSERT INTO `v4_lodgings` (`deed`, `owner`, `resident`) VALUES (3001, 3, ?)', [$kept[0]]);
+    $db->run('INSERT INTO `v4_lodgings` (`deed`, `owner`, `resident`) VALUES (3002, 3, ?)', [$kept[1]]);
+    $db->run('INSERT INTO `v4_king_patrons` (`climber`, `userid`) VALUES (?, 3)', [$kept[2]]);
+    if ($i === 0) {
+        foreach ([$by, 3] as $w) {
+            $db->run('INSERT INTO `v4_hall_candidates` (`week`, `city`, `userid`) VALUES (?, 1, ?)', [turf_week(), $w]);
+        }
+        $clout = fn (): array => $db->all('SELECT `userid`, `clout` FROM `v4_resident_sway` ORDER BY `userid`');
+        $had = [$clout(), $in($b)];
+        $no = [uw_house_vote(uw_gang($b), $by, 'x'), uw_split($b, $by, 'x')];
+        check(!in_array(null, $no, true) && str_contains($no[0], 'for the Hall') && $no[0] === $no[1] && $had === [$clout(), $in($b)], 'nobody who stands against a player for the Hall gets talked about for a vote or a walk-out', $no);
+        $db->exec('DELETE FROM `v4_hall_candidates`');
+    }
+    $no = uw_house_vote(uw_gang($b), $by, 'thinks they would do it better');
+    $went = (int)$db->value('SELECT `gang` FROM `users` WHERE `userid` = ?', [$by]);
+    if ($no === null && $went > 0 && $went !== $b) {
+        $lost = $went;
+        $gone = $in($went);
+    }
+    $db->exec('DELETE FROM `v4_lodgings` WHERE `deed` IN (3001, 3002)');
+    $db->exec('DELETE FROM `v4_king_patrons`');
+}
+check($lost > 0 && count($gone) >= 2 && !array_intersect($kept, $gone) && count(array_intersect($kept, $in($b))) === 3, 'whoever walks out over a vote takes nobody along whom a player counts on or stands behind', [$no, $gone, $kept]);
+$db->exec('UPDATE `v4_residents` SET `rival` = 0');
+$db->exec("DELETE FROM `v4_power_log` WHERE `kind` = 'split'");
 
 echo "# the split\n";
 $db->exec('UPDATE `users` SET `money` = 40000 WHERE `gang` = ?', [$c]);
@@ -361,7 +403,7 @@ if ($whole) {
     $db->exec('UPDATE `v4_resident_gangs` SET `foe` = IF(`gang` = ?, ?, ?) WHERE `gang` IN (?, ?)', [$a, $d, $a, $a, $d]);
     uw_gangs(true);
     $hands = fn (int $id, int $gang): array => ['id' => $id, 'name' => 'Somebody', 'level' => 30, 'jail' => 50, 'gang' => $gang, 'foe' => 0, 'weight' => 20];
-    $one = ['id' => 1, 'name' => 'the Laundry', 'boss' => 7, 'boss_name' => 'Otto Quill', 'gang' => 0, 'gang_name' => '', 'heads' => 2, 'since' => 1, 'hold' => 100, 'st' => ['tax' => $now]];
+    $one = ['id' => 1, 'name' => 'the Laundry', 'boss' => 7, 'boss_name' => 'Otto Quarternote', 'gang' => 0, 'gang_name' => '', 'heads' => 2, 'since' => 1, 'hold' => 100, 'st' => ['tax' => $now]];
     $did = '';
     for ($i = 0; $i < 400 && $did !== 'settles'; $i++) {
         $copy = $one;

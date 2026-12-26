@@ -245,7 +245,7 @@ function uw_aim_wrong(array $g, int $now): ?array
     }
     if ($g['foe'] > 0) {
         $how = (string)$db->value('SELECT `foe_why` FROM `v4_resident_gangs` WHERE `gang` = ?', [$g['gang']], '');
-        $all[] = [$g['foe'], in_array($how, ['split', 'gate', 'lost'], true) ? $how : 'lost'];
+        $all[] = [$g['foe'], ['split' => 'split', 'gate' => 'gate', 'grudge' => 'words', 'words' => 'words'][$how] ?? 'lost'];
     }
     foreach ($all as [$who, $how]) {
         if ($who !== $g['gang'] && uw_free([$who]) === null && !in_array(great_gangs($g['gang'])[$who] ?? '', ['own', 'kin'], true)) {
@@ -451,6 +451,19 @@ function uw_aim_enter(array &$p, int $stage, int $now): void
 }
 
 /* ---- the end of one ---- */
+
+/** Whether a robbery that one of these plans set going must not go on: a player has come into one of the gangs since, or to work at $firm (0 for a vault). The plan may be over by now, or be about something else. Under the locks of big_job_end(). */
+function uw_job_off(int $job, int $by, int $firm, array $gangs): bool
+{
+    global $db;
+    foreach ($db->all('SELECT `st` FROM `v4_uw_plans` WHERE `gang` = ? AND (`ended` = 0 OR `ended` > ?)', [$by, time() - 30 * 86400]) as $p) {
+        $st = uw_unpack((string)$p['st']);
+        if (in_array($job, [(int)($st['job'] ?? 0), ...array_map(intval(...), $st['jobs'] ?? [])], true)) {
+            return ($firm > 0 && !string_firm_free($firm, true)) || uw_free(array_values(array_unique(array_filter($gangs))), true) !== null;
+        }
+    }
+    return false;
+}
 
 /** The live plan of a gang is over. $how: won, lost, left (they thought better of it), gone, or a word of the caller's. Whether there was one. Outside any transaction, for the others are told. */
 function uw_plan_end(int $gang, string $how, string $why, int $now): bool
@@ -1093,6 +1106,7 @@ function uw_aim_vault(array &$p, array $g, int $now): array
         }
         $due = $now + random_int(...MCC_BIG_JOB_WAIT);
         $p['st']['job'] = big_job_put('vault', (int)$all[$them]['city'], ['gang' => $us] + $all[$us], $them, (string)$all[$them]['gangNAME'], (int)$lead['userid'], $due);
+        $p['st']['jobs'][] = $p['st']['job'];            // for uw_job_off(), whatever becomes of the plan
         $p['due'] = max($p['due'], $due + 86400);
         uw_aim_say($p, 'did_vault', $now);
         return uw_plan_keep($p) ? $p : string_no('');
@@ -1202,6 +1216,7 @@ function uw_step_job(array &$p, array $g, int $now): array
             }
             $due = $now + random_int(...MCC_BIG_JOB_WAIT);
             $p['st']['job'] = big_job_put('till', $f['city'], ['gang' => $us] + $all[$us], $f['id'], (string)$f['name'], (int)$lead['userid'], $due);
+            $p['st']['jobs'][] = $p['st']['job'];
             $p['due'] = max($p['due'], $due + 86400);
             uw_aim_say($p, 'did_job', $now, ['shop' => big_name($f['name'])]);
             return uw_plan_keep($p) ? $p : string_no('');
@@ -1471,7 +1486,7 @@ uw_heard('peace', function (array $x): void {
     }
 });
 uw_heard('gone', function (array $x): void {
-    uw_plan_end((int)$x['gang'], 'gone', 'There is nobody left to want it.', time());
+    uw_plan_end((int)$x['gang'], 'gone', empty($x['small']) ? 'There is nobody left to want it.' : 'There are not enough of them left to want anything much.', time());
 });
 
 /** Who did what to them, remembered for when they next make up their minds. A players' gang is never remembered for anything: whoever it is has to be one of residents'. */
