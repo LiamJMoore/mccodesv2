@@ -48,7 +48,7 @@ def part(name, *more, php=()):
     check(code == 0, f"{name}: all of it", (out + err)[-600:])
 
 
-for name in ("read", "rules", "limits", "words", "money", "turns", "refused", "off", "shut", "slow", "diary"):
+for name in ("read", "rules", "limits", "plans", "words", "money", "turns", "refused", "off", "shut", "slow", "diary"):
     part(name)
 part("noproc", php=("-d", "disable_functions=proc_open"))
 part("noproc", php=("-d", "disable_functions=proc_close"))

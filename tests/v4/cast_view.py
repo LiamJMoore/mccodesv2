@@ -105,8 +105,15 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check("There is none in config.php" in body and "sk-ant" not in body, "and whether there is a key, and nothing of it")
     key = sql(f"SELECT `key` FROM v4_cast WHERE userid = {who}")[0][0]
     body = a.get(f"{STAFF}?see={key}")[2]
+    check("What they are working on" in body and "Your next company: " in body, "staff can read what one of them is working towards", re.sub(r"<[^>]+>", " ", body)[-900:])
     check("Trained &lt;i&gt;strength" in body and "gym.php" in body and "What they keep in mind" in body, "everything one did today, as plain text")
     check("for &#8364;5" in body and "&amp;#8364;" not in body + a.get(STAFF)[2], "with its letters as they were")
+    sql(f"UPDATE v4_cast SET due = 1, sitting = 0 WHERE userid = {who}")
+    soon = "Next in a moment" in a.get(STAFF)[2]
+    sql("INSERT INTO v4_writer_log (job, model, at, cost) VALUES ('cast', 'x', UNIX_TIMESTAMP(), 900000000)")
+    body = a.get(STAFF)[2]
+    sql("DELETE FROM v4_writer_log WHERE cost = 900000000")
+    check("Next when there is money for it" in body and "Next in a moment" not in body, "somebody who waits for money is not said to be about to move", soon)
     (_, _, body), _ = a.form(STAFF, {"do": "cap", "cap": "9999"})
     check(setting("cast_cap") == "200", "the limit has a limit", setting("cast_cap"))
     a.form(STAFF, {"do": "cap", "cap": "25"})
