@@ -438,6 +438,34 @@ $db->insert('v4_lodgings', ['resident' => $row($id)['who']] + array_diff_key(arr
 $e = $turn($id);
 check($e['how'] === 'nothing', 'a plotter who has a player\'s room by then thinks better of it', $e);
 $db->exec('DELETE FROM `v4_lodgings`');
+/** What happens to the plotter just before the night, and what the plot came to: it would have come off. */
+$gone = function (string $sql, string $back) use ($db, $clean, $anger, $turn, $row, $fate, $of, $now): array {
+    $clean();
+    $anger(1, 720);
+    $id = nation_coup_start(1, $now);
+    $turn($id);
+    $turn($id);
+    $fate($id, true);
+    $who = $row($id)['who'];
+    $db->exec(str_replace('{who}', (string)$who, $sql));
+    $cell = (int)$db->value('SELECT `jail` FROM `users` WHERE `userid` = ?', [$who]);
+    $e = $turn($id);
+    $out = [$e['how'], (int)$db->value('SELECT `jail` FROM `users` WHERE `userid` = ?', [$who]) === $cell, hall_state()[1]['don'] === $of[1][0]];
+    $db->exec(str_replace('{who}', (string)$who, $back));
+    return $out;
+};
+$was = array_map(fn (array $x): array => $gone(...$x), ['bed' => ['UPDATE `users` SET `hospital` = 30 WHERE `userid` = {who}', 'UPDATE `users` SET `hospital` = 0 WHERE `userid` = {who}'], 'cell' => ['UPDATE `users` SET `jail` = 30 WHERE `userid` = {who}', 'UPDATE `users` SET `jail` = 0 WHERE `userid` = {who}'],
+    'away' => ['UPDATE `users` SET `location` = 3 WHERE `userid` = {who}', 'UPDATE `users` SET `location` = 1 WHERE `userid` = {who}'], 'moved' => ['UPDATE `v4_residents` SET `home` = 3 WHERE `userid` = {who}', 'UPDATE `v4_residents` SET `home` = 1 WHERE `userid` = {who}']]);
+check(array_unique($was, SORT_REGULAR) === ['bed' => ['nothing', true, true]], 'a plotter in a bed, in a cell, in another city or with another home takes nothing, and it comes to nothing', $was);
+$clean();
+$anger(1, 720);
+$id = nation_coup_start(1, $now);
+$db->exec('UPDATE `users` SET `hospital` = 30 WHERE `userid` = ?', [$row($id)['who']]);
+check($db->transaction(fn (): bool => nation_coup_takes($row($id), $now)) === false && hall_state(true)[1]['don'] === $of[1][0], 'and it is asked again when the door is open', $row($id));
+$clean();
+nation_grudge_keep(1, ['strong' => 5], [["The Don of Saint-R\xe9my has it", 7, 'x']], $now);
+check(nation_grudge(1)['why'] === [["The Don of Saint-R\xe9my has it", 7, 'x']] && nation_grudge(1)['st'] === ['strong' => 5], 'a city with an accent in its name is remembered as it is written', nation_grudge(1));
+$clean();
 $same('after the plots');
 
 echo "\n# leaving\n";
@@ -504,7 +532,10 @@ check(nation_says('unrest_calm', ['id' => $id], 1)['ok'] && !nation_says('unrest
 check(!nation_says('unrest_sign', ['id' => $id + 99], 1)['ok'], 'nobody can carry a sign at nothing');
 $same('having had their say');
 nation_fresh();
-check(nation_pull('unrest_settle', ['id' => $id], 1)['ok'] && $row($id)['how'] === 'settled' && !nation_pull('unrest_settle', ['id' => $id], 1)['ok'], 'it is settled, once');
+$settled = nation_pull('unrest_settle', ['id' => $id], 1)['ok'];
+nation_fresh();
+check(nation_unrest_past(true)[0]['tag'] === 'Settled' && nation_unrest_past(false)[0]['tag'] === 'Blew over' && in_array(nation_unrest_past(false)[0]['line'], array_map(fn (string $l): string => strtr($l, ['{city}' => city_name($row($id)['city']), '{who}' => $row($id)['name']]), (require 'engine/nation/unrest.php')['unrest_late']), true), 'only the room reads that it was settled', nation_unrest_past(false)[0]);
+check($settled && $row($id)['how'] === 'settled' && !nation_pull('unrest_settle', ['id' => $id], 1)['ok'], 'it is settled, once');
 $db->exec("UPDATE `users` SET `money` = 5000000 WHERE `userid` = ?", [$of[1][30]]);
 $shop = firm_open($of[1][30], 'garage', 'Finch Garage');
 $db->exec("UPDATE `v4_firms` SET `npc` = 1, `city` = 1, `till` = 0, `opened` = ? WHERE `id` = ?", [time() - 20 * 86400, $shop['id']]);

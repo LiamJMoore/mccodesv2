@@ -27,7 +27,7 @@ function big_pulses(bool $fresh = false): array
     if ($kept === null || $fresh) {
         $kept = [];
         foreach ($db->all('SELECT * FROM `v4_big_pulse`') as $r) {
-            $kept[(int)$r['city']] = ['mood' => (int)$r['mood'], 'state' => (string)$r['state'], 'since' => (int)$r['since'], 'at' => (int)$r['at'], 'crack' => (int)$r['crack'], 'why' => json_decode((string)$r['why'], true) ?: []];
+            $kept[(int)$r['city']] = ['mood' => (int)$r['mood'], 'state' => (string)$r['state'], 'since' => (int)$r['since'], 'at' => (int)$r['at'], 'crack' => (int)$r['crack'], 'why' => firm_unpack_st((string)$r['why'])];
         }
     }
     return $kept;
@@ -138,10 +138,10 @@ function big_pulse_take(int $city): void
     if ($new !== 'boom' && big_times($old, $mood + (big_told_police($city) ? MCC_BIG_POLICE : 0) - ($firms ? intdiv(nation_weighs($city) * 10, 7) : 0)) === 'boom') {
         $new = 'boom';                                   // players are paid more in one: neither police that somebody asked for nor a quarrel between cities takes that from them
     }
-    if ($new === 'slump' && $why && (($firms && nation_weighs($city) < 0) || ($old === 'slump' && !empty(json_decode((string)$was['why'], true)[0][2])))) {
+    if ($new === 'slump' && $why && (($firms && nation_weighs($city) < 0) || ($old === 'slump' && !empty(firm_unpack_st((string)($was['why'] ?? ''))[0][2])))) {
         $why[0][2] = 1;                                  // cities did it to each other, and that stays so until the bad times are over: nation_slump()
     }
-    $db->exec('UPDATE `v4_big_pulse` SET `mood` = ?, `state` = ?, `since` = IF(? = 1, ?, `since`), `at` = ?, `why` = ? WHERE `city` = ?', [$mood, $new, (int)($new !== $old), $now, $now, (string)json_encode($why), $city]);
+    $db->exec('UPDATE `v4_big_pulse` SET `mood` = ?, `state` = ?, `since` = IF(? = 1, ?, `since`), `at` = ?, `why` = ? WHERE `city` = ?', [$mood, $new, (int)($new !== $old), $now, $now, firm_pack($why), $city]);
     if ($new !== $old && $new !== 'even' && $firms) {
         $name = city_name($city);
         $first = array_values(array_filter($why, fn (array $w): bool => ($w[1] > 0) === ($new === 'boom')))[0][0] ?? '';

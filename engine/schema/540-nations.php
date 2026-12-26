@@ -5,7 +5,7 @@ return [
     `a` INT NOT NULL,
     `b` INT NOT NULL,
     `base` SMALLINT NOT NULL DEFAULT 0,
-    `live` VARCHAR(1500) NOT NULL DEFAULT \'[]\',
+    `live` VARCHAR(8000) NOT NULL DEFAULT \'[]\',
     `score` SMALLINT NOT NULL DEFAULT 0,
     `was` SMALLINT NOT NULL DEFAULT 0,
     `mood` VARCHAR(8) NOT NULL DEFAULT \'even\',

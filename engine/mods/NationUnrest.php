@@ -212,7 +212,7 @@ function nation_grudge(int $city): array
     return nation_kept('grudges', function () use ($db): array {
         $out = [];
         foreach ($db->all('SELECT * FROM `v4_nation_grudge`') as $r) {
-            $out[(int)$r['city']] = ['at' => (int)$r['at'], 'why' => json_decode((string)$r['why'], true) ?: [], 'st' => json_decode((string)$r['st'], true) ?: []];
+            $out[(int)$r['city']] = ['at' => (int)$r['at'], 'why' => firm_unpack_st((string)$r['why']), 'st' => firm_unpack_st((string)$r['st'])];
         }
         return $out;
     })[$city] ?? ['at' => 0, 'why' => [], 'st' => []];
@@ -224,7 +224,7 @@ function nation_grudge_keep(int $city, array $st, ?array $why = null, ?int $at =
     global $db;
     $g = nation_grudge($city);
     $st = array_filter($st + $g['st'], fn (mixed $v): bool => $v !== null);
-    $db->exec('INSERT INTO `v4_nation_grudge` (`city`, `at`, `why`, `st`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE `at` = VALUES(`at`), `why` = VALUES(`why`), `st` = VALUES(`st`)', [$city, $at ?? $g['at'], (string)json_encode($why ?? $g['why']), (string)json_encode($st)]);
+    $db->exec('INSERT INTO `v4_nation_grudge` (`city`, `at`, `why`, `st`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE `at` = VALUES(`at`), `why` = VALUES(`why`), `st` = VALUES(`st`)', [$city, $at ?? $g['at'], firm_pack($why ?? $g['why']), firm_pack($st)]);
     unset($GLOBALS['mcc_nation_kept']['grudges']);
 }
 
@@ -687,7 +687,7 @@ function nation_unrest_turn(array $e, int $now): void
         return;
     }
     if ($e['phase'] !== 'out' && $e['next'] < $now - MCC_UNREST_TURN) {                  // nobody was here to see it
-        nation_unrest_end($e, 'late', nation_line('unrest_late', "late/{$e['id']}", ['city' => city_name($e['city'])]), $now);
+        nation_unrest_end($e, 'late', nation_line('unrest_late', "late/{$e['id']}", nation_unrest_with($e)), $now);
         return;
     }
     match ($e['kind']) { 'protest' => nation_protest_turn($e, $now), 'strike' => nation_strike_turn($e, $now), 'coup' => nation_coup_turn($e, $now), default => $e['phase'] === 'out' ? nation_out_turn($e, $now) : nation_leave_turn($e, $now) };
@@ -949,11 +949,19 @@ function nation_coup_warn(array $e, string $who): void
     nation_log('coup', nation_line('unrest_told', "told/{$e['id']}", nation_unrest_with($e)), $e['city']);
 }
 
+/** Whether a plotter lives in the city, is in it, and is in no bed, cell or train. $lock: held, for the moment itself. */
+function nation_coup_there(int $who, int $city, bool $lock = false): bool
+{
+    global $db;
+    return $db->value('SELECT 1 FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` AND `r`.`state` = 1 AND `r`.`home` = ? WHERE `u`.`userid` = ? AND `u`.`user_level` = 0 AND `u`.`location` = ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0
+        AND NOT EXISTS (SELECT 1 FROM `v3_travel` AS `t` WHERE `t`.`userid` = `u`.`userid`)' . ($lock ? ' FOR UPDATE' : ''), [$city, $who, $city]) !== null;
+}
+
 function nation_coup_turn(array $e, int $now): void
 {
     $city = $e['city'];
     $don = nation_don($city);
-    if ($don === null || $don['who'] !== $e['don'] || nation_coup_bar($city, $now, true) !== null || !isset(nation_unrest_free([$e['who']])[$e['who']])) {      // the office has changed hands, or something of a player's hangs on it now
+    if ($don === null || $don['who'] !== $e['don'] || nation_coup_bar($city, $now, true) !== null || !isset(nation_unrest_free([$e['who']])[$e['who']]) || !nation_coup_there($e['who'], $city)) {      // the office has changed hands, something of a player's hangs on it now, or whoever was to do it is not there to do it
         nation_unrest_end($e, 'nothing', nation_line('unrest_nothing', "nothing/{$e['id']}", ['city' => city_name($city)]), $now);
         return;
     }
@@ -979,8 +987,12 @@ function nation_coup_turn(array $e, int $now): void
     $e['st']['odds'] = $odds['odds'];
     $e['st']['why'] = array_slice($odds['why'], 0, 8);
     $with = nation_unrest_with($e);
-    if (crc32("coup/{$e['id']}/{$city}/{$e['began']}") % 100 < $odds['odds'] && nation_coup_takes($e, $now)) {
-        nation_unrest_end($e, 'took', nation_line('unrest_took', "took/{$e['id']}", $with), $now, 3);
+    if (crc32("coup/{$e['id']}/{$city}/{$e['began']}") % 100 < $odds['odds']) {
+        if (nation_coup_takes($e, $now)) {
+            nation_unrest_end($e, 'took', nation_line('unrest_took', "took/{$e['id']}", $with), $now, 3);
+        } else {                                                         // it would have come off, and under the locks there was no chair to take or nobody to take it: no cell for that
+            nation_unrest_end($e, 'nothing', nation_line('unrest_nothing', "nothing/{$e['id']}", ['city' => city_name($city)]), $now);
+        }
         return;
     }
     $e['st']['cell'] = nation_unrest_cell($e['who'], 300 + crc32("cell/{$e['id']}") % 301, 'Found on the stairs of City Hall with a list');
@@ -1004,6 +1016,10 @@ function nation_coup_takes(array $e, int $now): bool
     $t = string_don($city, true);
     $c = hall_state(true)[$city];
     if ($t === null || (int)$t['userid'] !== $e['don'] || $c['don'] !== $e['don'] || (string)$t['week'] !== turf_week($now)) {
+        return false;
+    }
+    $db->all('SELECT `userid` FROM `users` WHERE `userid` IN (?, ?) ORDER BY `userid` FOR UPDATE', [$e['who'], $e['don']]);
+    if (!nation_coup_there($e['who'], $city, true)) {
         return false;
     }
     $p = $db->row('SELECT `r`.`trade`, `r`.`temper`, `u`.`username` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` AND `u`.`user_level` = 0 WHERE `r`.`userid` = ? AND `r`.`state` = 1', [$e['who']]);
@@ -1286,7 +1302,7 @@ function nation_unrest_past(bool $staff): array
     foreach ($db->all('SELECT * FROM `v4_nation_unrest` WHERE `ended` > 0 AND `line` <> \'\' ORDER BY `ended` DESC, `id` DESC LIMIT 12') as $r) {
         $e = nation_unrest_unpack($r);
         $name = city_name($e['city']);
-        [$tag, $tone] = $tags[$e['how']] ?? ['Over', 'even'];
+        [$tag, $tone] = $tags[!$staff && $e['how'] === 'settled' ? 'late' : $e['how']] ?? ['Over', 'even'];       // things are only ever settled from one desk, and that is not for everybody
         $out[] = ['id' => $e['id'], 'at' => 'unrest', 'title' => ['protest' => "A protest in {$name}", 'strike' => "A strike in {$name}", 'coup' => $e['how'] === 'nothing' || ($e['how'] !== 'took' && $e['how'] !== 'foiled' && !$staff) ? "A quiet week in {$name}" : "A night in {$name}", 'leave' => "{$name} and the union"][$e['kind']] ?? $name,
             'tag' => $tag, 'tone' => $tone, 'line' => $e['line'], 'cities' => [$e['city']], 'when' => $e['ended'], 'why' => $e['kind'] === 'coup' && !$staff ? [] : ($e['st']['why'] ?? []), 'facts' => $staff && isset($e['st']['odds']) ? [['It would have come off', "{$e['st']['odds']} times in a hundred"]] : []];
     }
@@ -1445,7 +1461,7 @@ nation_lever('unrest_settle', ['at' => 'unrest', 'name' => 'Settle it', 'line' =
         foreach (array_filter(nation_unrest(), fn (array $x): bool => $x['id'] === $e['id'] || ($x['grp'] > 0 && $x['grp'] === $e['id'])) as $x) {
             $x = $x['id'] === $e['id'] ? $e : nation_unrest_hold($x['id']);
             nation_anger($x['city'], -40);
-            nation_unrest_end($x, 'settled', nation_line(['coup' => 'unrest_nothing', 'leave' => 'unrest_off'][$x['kind']] ?? 'unrest_settled', "settled/{$x['id']}", nation_unrest_with($x)), $now);
+            nation_unrest_end($x, 'settled', nation_line(['coup' => 'unrest_nothing', 'leave' => 'unrest_off'][$x['kind']] ?? 'unrest_late', "settled/{$x['id']}", nation_unrest_with($x)), $now);
             $n++;
         }
         return $n > 1 ? "It is over in {$n} cities." : 'It is over in ' . city_name($e['city']) . '.';

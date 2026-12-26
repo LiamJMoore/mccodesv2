@@ -36,8 +36,7 @@ return [
     'unrest_back' => ['{city} is back at the table.', 'The chair of {city} has been turned round again, and somebody is sitting on it.'],
     // whatever ends it from outside
     'unrest_quiet' => ['It has gone quiet in {city}, as it does when the office changes hands.', 'The people in {city} have gone home to see what happens next.'],
-    'unrest_settled' => ['It is over in {city}. Somebody has had a word with somebody, and there was a handshake.', 'They have settled it in {city}, and nobody can say who gave way.', '{who} has told the people of {city} to go home, and they have.'],
-    'unrest_late' => ['Nobody in {city} can quite remember what it was about, and it is over.', 'It has blown over in {city}.'],
+    'unrest_late' => ['Nobody in {city} can quite remember what it was about, and it is over.', 'It has blown over in {city}.', 'It is over in {city}. Somebody has had a word with somebody, and there was a handshake.', 'They have settled it in {city}, and nobody can say who gave way.', '{who} has told the people of {city} to go home, and they have.'],
     'unrest_feast' => ['There were long tables in {city} last night, out of the city\'s own pocket, and nobody was angry until the bill.', '{city} has been given bread, beer and a band. The band was the cheapest.', 'The Hall in {city} has paid for a feast. It is an old trick, and it has worked again.'],
     'unrest_borrow' => ['{city} has sent to {b} for musicians, and it is a cheerful evening. {b} would like them back.', 'There is dancing in {city}, to a band that belongs to {b}. The band has been promised its fare home.'],
     'unrest_stir' => ['There is a rumour going round {city}, and it gets worse on every corner.', 'Somebody has nailed a list to the door of City Hall in {city}. It is long, and people are adding to it.', 'A bad joke about {don} is going round {city}. It is a very good bad joke.'],

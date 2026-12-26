@@ -1171,18 +1171,32 @@ function nation_war_cards(bool $staff): array
     if ($w['phase'] === 'talk') {
         [$sum] = nation_war_sum($st['yield'] ?? []);
         return [$card + ['title' => "{$n['a']} wants a word with {$n['b']}", 'tag' => 'A letter with a date in it', 'tone' => 'bad', 'line' => "The matter is {$w['why']}. {$n['a']} asks for " . nation_war_wants($st['ask']) . ". If {$n['b']} does not give in by the date, it is war." . ($staff ? ' It gives in at ' . MCC_NWAR_YIELD . " points, and stands at {$sum}." : ''),
-            // everybody reads what speaks for it. That somebody asked for it, and that the rest would not have been enough, is not for them
-            'why' => $staff ? $st['yield'] ?? [] : array_values(array_filter(array_slice($st['why'], $st['word'] > 0 ? 1 : 0), fn (array $y): bool => $y[1] > 0)), 'facts' => [["Don of {$n['a']}", $st['dons']['a']], ["Don of {$n['b']}", $st['dons']['b']], ...($staff && $st['word'] > 0 ? [['The reason you gave them', $st['word'] . ' points']] : [])], 'says' => [['peace_sign', $id, 'Sign for peace']]]];
+            'why' => $staff ? $st['yield'] ?? [] : nation_war_reasons($w, false), 'facts' => [["Don of {$n['a']}", $st['dons']['a']], ["Don of {$n['b']}", $st['dons']['b']], ...($staff && $st['word'] > 0 ? [['The reason you gave them', $st['word'] . ' points']] : [])], 'says' => [['peace_sign', $id, 'Sign for peace']]]];
     }
     $signs = nation_war_signs($w['id']);
     $lead = $w['front'] > 0 ? 'a' : 'b';
     $ahead = $w['front'] === 0 ? 'The front runs down the middle.' : (abs($w['front']) < MCC_NWAR_LEAD ? "{$n[$lead]} is a street or two ahead." : (abs($w['front']) < 60 ? "{$n[$lead]} is well ahead" : "{$n[nation_war_other($lead)]} has its back to the wall") . (isset($st['place']) ? ", and holds {$st['place']}." : '.'));
     $ahead = abs($w['front']) >= 60 && isset($st['place']) ? "{$n[nation_war_other($lead)]} has its back to the wall." : $ahead;
     return [$card + ['title' => "{$n['a']} and {$n['b']} are at war", 'tag' => 'War', 'tone' => 'bad', 'line' => "The matter was {$w['why']}. {$ahead} It ends when one of them is through, when both have had enough, or when the days run out.",
-        'bar' => ['left' => $n['a'], 'right' => $n['b'], 'at' => max(0, min(100, 50 + intdiv($w['front'], 2)))], 'why' => $st['push'] ?? $st['why'],
+        'bar' => ['left' => $n['a'], 'right' => $n['b'], 'at' => max(0, min(100, 50 + intdiv($w['front'], 2)))], 'why' => $st['push'] ?? nation_war_reasons($w, $staff),
         'facts' => [["On their feet for {$n['a']}", number_format($st['stand']['a'] ?? 0)], ["On their feet for {$n['b']}", number_format($st['stand']['b'] ?? 0)], ...nation_war_facts($w), ['Players who have signed for peace', number_format($signs)],
             ...(!empty($st['host']) ? [['Offers a table', city_name((int)$st['host'])]] : []), ...($staff ? [['Points towards a truce, of ' . MCC_NWAR_TIRED, (string)nation_war_sum($st['tired'] ?? [])[0]], ['The front, from -100 to 100', (string)$w['front']]] : [])],
         'list' => nation_war_beds($st), 'says' => [['peace_sign', $id, 'Sign for peace'], ['peace_table', $id, 'Offer a table for the talks']]]];
+}
+
+/**
+ * Why the letter was sent, for a card. The room has all of it. Everybody else has what spoke for it, as parts of a hundred, and the same for every war: that somebody asked for this one (the first line then, see nation_war_start()),
+ * and that the rest would not have been enough, is in none of it. Nothing public reads st['why'] by itself.
+ */
+function nation_war_reasons(array $w, bool $staff): array
+{
+    $why = $w['st']['why'] ?? [];
+    if ($staff) {
+        return $why;
+    }
+    $why = array_values(array_filter(array_slice($why, ($w['st']['word'] ?? 0) > 0 ? 1 : 0), fn (array $y): bool => $y[1] > 0));
+    $sum = array_sum(array_column($why, 1));
+    return $sum > 0 ? array_map(fn (array $y): array => [$y[0], max(1, intdiv($y[1] * 100, $sum))], $why) : [['The matter was ' . $w['why'], 100]];
 }
 
 /** Who has taken in how many: for a card's list. */
@@ -1220,7 +1234,7 @@ function nation_war_past(bool $staff): array
         $out[] = ['id' => $w['id'], 'at' => 'war', 'title' => "{$n['a']} and {$n['b']}", 'tone' => $w['how'] === 'gave' || $w['how'] === 'calm' ? 'good' : 'even', 'cities' => [$w['a'], $w['b']], 'when' => $w['ended'],
             'tag' => match ($w['how']) { 'gave' => 'Gave in', 'calm' => 'Taken back', 'won' => "{$won} won", 'tired' => "{$won} was ahead", 'even' => 'A draw', default => empty($st['opened']) ? 'Taken back' : 'Called off' },
             'line' => "The matter was {$w['why']}. " . implode('. ', $st['terms'] ?? []) . '.', 'facts' => [...nation_war_facts($w), ...(array_sum($st['fled'] ?? []) > 0 ? [['Never went back', number_format($st['stayed'] ?? 0)]] : [])],
-            'why' => $st['why']];
+            'why' => nation_war_reasons($w, $staff)];
     }
     return $out;
 }
