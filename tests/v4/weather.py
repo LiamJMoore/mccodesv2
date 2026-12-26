@@ -243,9 +243,9 @@ with Server(port) as srv:
     check((num("SELECT crystals FROM users WHERE userid = 2") == 11) if ok else (num("SELECT hp FROM users WHERE userid = 2") == 86), "the risky one pays with a crystal or costs health")
     check("The Whiteout" in page, "and says what happened")
 
-    # ---- the Wire hears of a real one, once, from whoever comes by
+    # ---- the Wire hears of a real one, once, from whoever comes by (it may be on already, and told: then it is told again here)
     setting("engine_weather", "")
-    r = ask("$n=intdiv(intdiv(time(),3600),40);$r=null;while($r===null){$r=weather_rare_of($n++);if($r['to']<=time())$r=null;}$was=(int)$db->value('SELECT MAX(id) FROM v4_wire');weather_tick($r['from']+60);weather_tick($r['from']+120);weather_tick($r['to']+60);weather_tick($r['to']+120);"
+    r = ask("$n=intdiv(intdiv(time(),3600),40);$r=null;while($r===null){$r=weather_rare_of($n++);if($r['to']<=time())$r=null;}$was=(int)$db->value('SELECT MAX(id) FROM v4_wire');$db->exec(\"UPDATE settings SET conf_value = '' WHERE conf_name = 'engine_weather_said'\");weather_tick($r['from']+60);weather_tick($r['from']+120);weather_tick($r['to']+60);weather_tick($r['to']+120);"
             "echo $db->value(\"SELECT COUNT(*) FROM v4_wire WHERE id > ? AND (text LIKE CONCAT('%', ?, '%') OR text LIKE CONCAT('%', ?, '%'))\",[$was,city_name($r['city']).': '.MCC_WEATHER_RARE[$r['key']]['wire'],MCC_WEATHER_RARE[$r['key']]['name'].' has left '.city_name($r['city']).'.']);")
     check(r == "2", "the Wire says when rare weather comes and when it goes, once each", r)
 

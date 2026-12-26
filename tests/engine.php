@@ -314,7 +314,10 @@ check(fight_win($user(2), 3, 'mug') === null && fight_win($user(2), 3, 'hospital
 check(fight_win($user(2), 2, 'mug') === null && fight_win($user(2), 99999, 'leave') === null, 'you cannot win against yourself or against nobody');
 $db->exec('UPDATE `users` SET `hp` = 0, `hospital` = 0 WHERE `userid` = 3');
 $db->exec('DELETE FROM `attacklogs`');            // the first win over somebody is worth the whole of it (engine/mods/Fair.php)
+$sky = $set;
+[$set['engine_happening'], $set['engine_weather']] = ['off', 'off'];                 // whatever is on in the city at this hour may teach more: 'Old hands talking' is a quarter
 $w = fight_win($user(2), 3, 'leave');
+$set = $sky;
 check($w['exp'] >= 13 && $w['exp'] <= 27 && (float)$user(2)['exp'] == $w['exp'] && $w['stole'] === 0, 'leaving them gives experience from the loser\'s level and takes no money', $w['exp']);
 // a challenge bot pays its prize the first time only
 $db->exec('UPDATE `users` SET `hp` = 0, `hospital` = 0, `user_level` = 0, `money` = 0 WHERE `userid` = 4');
