@@ -287,6 +287,13 @@ check($gone === $goes && faith_of($goes) === null && $one('SELECT `prophet` FROM
 echo "\n# and nobody pays for it\n";
 $db->exec('UPDATE `users` SET `location` = 1, `jail` = 0 WHERE `userid` = ?', [$p]);
 check($players() === $before, 'no player has lost or gained a thing by any of it');
+foreach ([1, 2, 3] as $w) {
+    $db->insert('v4_faith_log', ['at' => 5, 'kind' => 'old', 'weight' => $w, 'line' => 'Long ago.']);
+}
+$plan = $db->all('EXPLAIN DELETE FROM `v4_faith_log` WHERE `weight` IN (1, 2) AND `at` < 9');
+faith_world($now);
+check(($plan[0]['possible_keys'] ?? '') === 'old' && $one("SELECT SUM(`weight`) FROM `v4_faith_log` WHERE `kind` = 'old'") === 3 && $one("SELECT COUNT(*) FROM `v4_faith_log` WHERE `kind` = 'old'") === 1, 'what was small is forgotten after a while, and what was not is kept', $plan);
+$db->exec("DELETE FROM `v4_faith_log` WHERE `kind` = 'old'");
 check($one("SELECT COUNT(*) FROM `v4_faith_log` WHERE CONCAT(' ', `line`) LIKE '% staff%' OR `line` LIKE '%administrator%' OR `line` LIKE '%{%'") === 0, 'and the record is all in whole sentences, and names no hand behind it');
 echo "\n" . ($failed ? "{$failed} failed\n" : "all good\n");
 exit($failed ? 1 : 0);

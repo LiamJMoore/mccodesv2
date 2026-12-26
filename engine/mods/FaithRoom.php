@@ -150,7 +150,7 @@ function faith_room_waiting(): array
 {
     global $db;
     $out = ['n' => 0, 'kind' => [], 'faith' => [], 'city' => [], 'lights' => []];
-    foreach ($db->all('SELECT `kind`, `faith`, `city`, COUNT(*) AS `n` FROM `v4_prayers` WHERE `state` = 0 AND `ends` > ? GROUP BY `kind`, `faith`, `city`', [time()]) as $p) {
+    foreach ($db->all('SELECT `kind`, `faith`, `city`, COUNT(*) AS `n` FROM `v4_prayers` WHERE `state` = 0 AND `ends` > ? GROUP BY `kind`, `faith`, `city`', [faith_prayers_clock()]) as $p) {
         $n = (int)$p['n'];
         $out['n'] += $n;
         foreach (['kind', 'faith', 'city'] as $k) {
@@ -167,7 +167,7 @@ function faith_room_waiting(): array
 function faith_room_prayers(array $by, int $st): array
 {
     global $db;
-    [$where, $with] = ['`state` = 0 AND `ends` > ?', [time()]];
+    [$where, $with] = ['`state` = 0 AND `ends` > ?', [faith_prayers_clock()]];
     foreach (['kind', 'faith', 'city'] as $k) {
         if ($by[$k]) {
             $where .= " AND `{$k}` = ?";
@@ -192,7 +192,7 @@ function faith_room_slip(array $p, array $can, string $url, string $signs, strin
     $f = faiths()[(int)$p['faith']] ?? null;
     $colour = faith_room_colour((string)($f['colour'] ?? ''));
     $kind = MCC_PRAYERS[$p['kind']] ?? ['Something else', 'chat'];
-    $left = (int)$p['ends'] - time();
+    $left = (int)$p['ends'] - faith_prayers_clock();
     $n = (int)$p['candles'];
     $chapel = faith_chapels()[(int)$p['chapel']] ?? null;
     $bits = ['level ' . (int)$p['level'], lcfirst($w['trades'][$p['trade']][0] ?? 'no trade'), lcfirst($w['tempers'][$p['temper']][0] ?? 'hard to read')];
@@ -246,7 +246,7 @@ function faith_room_total(array $by): int
 {
     global $db;
     $by = array_filter($by);
-    return (int)$db->value('SELECT COUNT(*) FROM `v4_prayers` WHERE `state` = 0 AND `ends` > ?' . implode('', array_map(fn (string $k): string => " AND `{$k}` = ?", array_keys($by))), [time(), ...array_values($by)], 0);
+    return (int)$db->value('SELECT COUNT(*) FROM `v4_prayers` WHERE `state` = 0 AND `ends` > ?' . implode('', array_map(fn (string $k): string => " AND `{$k}` = ?", array_keys($by))), [faith_prayers_clock(), ...array_values($by)], 0);
 }
 
 /* ---- who believes what ---- */

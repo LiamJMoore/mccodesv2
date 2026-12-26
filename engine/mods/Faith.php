@@ -182,7 +182,7 @@ function faith_world(int $now): void
         faith_happened("cut/{$day}", $rate > MCC_HARROW_FAIR ? 'squeezed' : 'spared', 0, 0, 0, min(80, 5 * abs($rate - MCC_HARROW_FAIR)), $now);
     }
     $db->exec('DELETE FROM `v4_faith_events` WHERE `at` < ?', [$now - 2 * MCC_FAITH_FEEL]);
-    $db->exec('DELETE FROM `v4_faith_log` WHERE `weight` < 3 AND `at` < ? LIMIT 500', [$now - MCC_FAITH_KEEP]);
+    $db->exec('DELETE FROM `v4_faith_log` WHERE `weight` IN (1, 2) AND `at` < ? LIMIT 500', [$now - MCC_FAITH_KEEP]);
 }
 
 /** What one creed makes of these, for somebody of this city, faith and chapel. $since: only what they have not felt yet. */

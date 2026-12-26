@@ -204,6 +204,61 @@ $c = faith_prayer_can($row($p));
 $out = faith_prayer_answer($p, 1);
 check($c['how'] === 'love_warm' && $out['ok'] && $one('SELECT `warmth` FROM `v4_lives` WHERE `userid` = ?', [$a]) === 2 && $one('SELECT `spouse` FROM `v4_lives` WHERE `userid` = ?', [$a]) === 0, 'or as fond of each other as those two are going to be', [$c, $out]);
 
+// a wedding that would reach a player: by a ballot, or by a feud between families with gangs. First one, then a page of them, and then with the page already open
+$db->exec("UPDATE `v4_lives` SET `last` = CONCAT('L', `userid`) WHERE `last` = 'Same'");
+$db->exec('DELETE FROM `v4_prayers`');
+$pairs = [];
+for ($i = 100; count($pairs) < 3 && $i < 236; $i++) {
+    [$a, $b] = $could($i);
+    if ($a === 0 || array_intersect([$a, $b], array_merge([0], ...$pairs))) {
+        continue;                                                         // three couples are six people
+    }
+    $wed($a, $b, 'sweet');
+    $n = 700 + 10 * count($pairs);
+    $db->exec('UPDATE `v4_lives` SET `house` = IF(`userid` = ?, ?, ?) WHERE `userid` IN (?, ?)', [$a, $n, $n + 1, $a, $b]);
+    $pairs[] = [$a, $b, $pray($a, 'love')];
+}
+$kin = $me(20);
+$db->exec('UPDATE `v4_lives` SET `house` = 701 WHERE `userid` = ?', [$kin]);
+$whys = fn (): array => array_map(fn (array $c): bool => $c['why'] !== null, array_values(faith_prayers_can(array_map(fn (array $x): array => $row($x[2]), $pairs))));
+check(count($pairs) === 3 && min(array_column($pairs, 2)) > 0 && $whys() === [false, false, false], 'three couples of six families who may', $pairs);
+foreach ([$kin, 1] as $id) {
+    $db->insert('v4_hall_candidates', ['week' => hall_next_week($now), 'userid' => $id, 'city' => 1, 'pledge' => '', 'policy' => '', 'deposit' => 0, 'at' => $now]);
+}
+$out = faith_prayer_answer($pairs[0][2], 1);
+check($whys() === [true, false, false] && !$out['ok'] && str_contains($out['why'], 'ballot') && $one('SELECT `spouse` FROM `v4_lives` WHERE `userid` = ?', [$pairs[0][0]]) === 0, 'not into a family with somebody on a ballot against a player', [$whys(), $out]);
+$db->exec('DELETE FROM `v4_hall_candidates`');
+$gangs = [];
+foreach ([[$pairs[1][0], 710], [$me(21), 799]] as [$boss, $house]) {
+    $db->exec('INSERT INTO `gangs` (`gangNAME`, `gangDESC`, `gangPREF`, `gangSUFF`, `gangPRESIDENT`, `gangVICEPRES`, `gangCAPACITY`, `gangCRIME`, `gangCHOURS`, `gangAMENT`) VALUES (?, \'\', \'\', \'\', ?, ?, 5, 0, 0, \'\')', ["Faith {$house}", $boss, $boss]);
+    $gangs[] = (int)$db->insert_id();
+    $db->exec('UPDATE `users` SET `gang` = ? WHERE `userid` = ?', [end($gangs), $boss]);
+    $db->exec('UPDATE `v4_lives` SET `house` = ? WHERE `userid` = ?', [$house, $boss]);
+}
+$db->exec("INSERT INTO `v4_great_ties` (`a`, `b`, `kind`, `began`, `at`) VALUES (711, 799, 'feud', ?, ?)", [$now, $now]);
+check($whys() === [false, false, false], 'a feud between residents is their own business', $whys());
+$was = $one('SELECT `gang` FROM `users` WHERE `userid` = 2');
+$db->exec('UPDATE `users` SET `gang` = ? WHERE `userid` = 2', [$gangs[1]]);
+$q0 = $db->num_queries;
+$is = $whys();
+$asked = $db->num_queries - $q0 - 3;
+$out = faith_prayer_answer($pairs[1][2], 1);
+check($is === [false, true, false] && $asked <= 16 && !$out['ok'] && str_contains($out['why'], 'war') && $one('SELECT `spouse` FROM `v4_lives` WHERE `userid` = ?', [$pairs[1][0]]) === 0, 'not into a feud with a gang that a player is in', [$is, $asked, $out]);
+$c = ['how' => 'love', 'cost' => 0];                                     // the page was read before the player came to the gang
+$out = faith_hand(function () use ($c, $row, $pairs, $now): string {
+    $all = faith_prayer_people([$pairs[1][0], $pairs[1][1]], $now);
+    faith_prayer_does($c, $row($pairs[1][2]), $all[$pairs[1][0]], $all[$pairs[1][1]], 1, $now);
+    return 'done';
+});
+check(!$out['ok'] && str_contains($out['why'], 'war') && $one('SELECT `spouse` FROM `v4_lives` WHERE `userid` = ?', [$pairs[1][0]]) === 0, 'and it is asked again at the altar', $out);
+$db->exec('UPDATE `users` SET `gang` = ? WHERE `userid` = 2', [$was]);
+$db->exec('UPDATE `users` SET `gang` = 0 WHERE `gang` IN (' . implode(', ', $gangs) . ')');
+$db->exec('DELETE FROM `gangs` WHERE `gangID` IN (' . implode(', ', $gangs) . ')');
+$db->exec('DELETE FROM `v4_great_ties` WHERE `a` = 711');
+check(faith_prayer_answer($pairs[2][2], 1)['ok'] && faith_prayer_answer($pairs[1][2], 1)['ok'], 'the others are married, and so are those two when it is over');
+$db->exec('UPDATE `v4_lives` SET `house` = 0');
+$db->exec('DELETE FROM `v4_prayers`');
+
 echo "# work\n";
 firm_world();
 $boss = $me(150);
@@ -295,6 +350,29 @@ $p = $pray($a, 'home');
 $c = faith_prayer_can($row($p));
 check($c['how'] === 'home_letter', 'somebody with a job there cannot come, and writes', $c);
 $db->exec('DELETE FROM `v4_resident_hands` WHERE `userid` = ?', [$b]);
+$how = fn (): string => faith_prayer_can($row($p))['how'];
+$kept = $set['engine_acts'] ?? '';
+$letters = [$how()];
+$db->exec('INSERT INTO `v4_king_patrons` (`userid`, `climber`, `since`) VALUES (2, ?, ?)', [$b, $now]);
+$letters[] = $how();
+$db->exec('DELETE FROM `v4_king_patrons`');
+foreach ([$a, $b] as $id) {
+    $db->exec('INSERT INTO `v4_act_folk` (`act`, `userid`, `state`, `from_city`, `to_city`) VALUES (99999, ?, 2, 1, 2)', [$id]);
+    $letters[] = $how();
+    $db->exec('DELETE FROM `v4_act_folk` WHERE `act` = 99999');
+    $db->exec('INSERT INTO `v4_string_people` (`string`, `userid`, `from_city`, `to_city`, `state`) VALUES (99999, ?, 1, 2, 2)', [$id]);
+    $letters[] = $how();
+    $db->exec('DELETE FROM `v4_string_people` WHERE `string` = 99999');
+    $db->exec("INSERT INTO `v4_nation_war_people` (`war`, `userid`, `kind`, `side`, `from_city`, `to_city`, `state`, `at`) VALUES (99999, ?, 'r', 'a', 1, 2, 1, ?)", [$id, $now]);
+    $letters[] = $how();
+    $db->exec('DELETE FROM `v4_nation_war_people` WHERE `war` = 99999');
+}
+$bad = array_key_first(array_filter(MCC_ACTS, fn (array $k): bool => !$k['good']));
+$set['engine_acts'] = json_encode([1 => ['id' => 99999, 'kind' => $bad, 'stage' => '', 'ends' => $now + 9999]]);
+$letters[] = $how();
+$set['engine_acts'] = $kept;
+$letters[] = $how();
+check($letters === ['home', ...array_fill(0, 8, 'home_letter'), 'home'], 'nobody is sent for whom a player stands behind, or an act, a flood or a war has moved, or to a city in trouble', $letters);
 $out = faith_prayer_answer($p, 1);
 check($out['ok'] && $one('SELECT `home` FROM `v4_residents` WHERE `userid` = ?', [$b]) === 1 && $one('SELECT `location` FROM `users` WHERE `userid` = ?', [$b]) === 1, 'somebody without one is on the next train', $out);
 
@@ -393,11 +471,30 @@ $q = $pray($me(201), 'debt');
 $db->exec('UPDATE `v4_harrow_payers` SET `due` = 0 WHERE `id` = ?', [$me(201)]);
 $m = [];
 check(faith_prayers_step($m, $now)[0] === 1 && (int)$row($q)['state'] === 5 && (int)$row($p)['state'] === 0 && $belief($me(201)) === 64, 'one that saw to itself is written off, and somebody is thanked', [$row($q), $m]);
+$m['prayers']['seen'] = (int)$row($p)['ends'] - 60;                       // the residents have been about all along
 check(faith_prayers_step($m, (int)$row($p)['ends'] + 5)[0] >= 1 && (int)$row($p)['state'] === 4 && $belief($me(200)) === 54 && $one("SELECT COUNT(*) FROM `v4_faith_events` WHERE `mark` = ? AND `kind` = 'silence'", ["prayer/{$p}"]) === 1, 'and one that ran out was heard by nobody', $row($p));
 $db->exec('UPDATE `v4_prayers` SET `ends` = ? WHERE `id` = ?', [$now - MCC_FAITH_KEEP - 5, $q]);
 $m['prayers']['look'] = 0;
 faith_prayers_step($m, $now);
 check($row($q) === [] && $row($p) !== [], 'after two months nobody remembers one');
+// while the residents stand still nobody's candle burns
+$db->exec('DELETE FROM `v4_prayers`');
+$owe($me(200));
+$p = $pray($me(200), 'debt');
+$ends = (int)$row($p)['ends'];
+$m = ['prayers' => ['seen' => $now, 'look' => $now, 'heard' => $now + 99 * 86400]];
+[$marks, $paused] = [$set['resident_marks'] ?? '', $set['resident_paused'] ?? '0'];
+$set['resident_marks'] = json_encode($m);
+$set['resident_paused'] = '1';
+check(faith_prayers_clock($now + 5 * 86400) === $now && faith_prayers_clock($now - 5) === $now - 5, 'a city that stands still has one time all day');
+$held = $db->transaction(fn (): array => faith_prayer_hold($p, (int)$row($p)['chapel'], $now + 5 * 86400));
+check((int)$held['id'] === $p, 'and whoever is waiting in it can still have an answer', $held);
+$set['resident_paused'] = '0';
+check(faith_prayers_clock($now + 1800) === $now + 1800 && faith_prayers_clock($now + 5 * 86400) === $now, 'and until somebody has been round again');
+[$set['resident_marks'], $set['resident_paused']] = [$marks, $paused];
+check(faith_prayers_due($m, $now + 5 * 86400) && faith_prayers_step($m, $now + 5 * 86400)[0] === 0 && (int)$row($p)['state'] === 0 && (int)$row($p)['ends'] === $ends + 5 * 86400, 'five days of that, and they have as long to wait as they had', $row($p));
+faith_prayers_step($m, $now + 5 * 86400 + 1800);
+check((int)$row($p)['ends'] === $ends + 5 * 86400, 'half an hour is half an hour');
 // what ended, and not well
 $db->exec('DELETE FROM `v4_prayers`');
 $sad = [];

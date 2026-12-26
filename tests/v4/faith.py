@@ -46,6 +46,8 @@ for name in ("chapels", "prayers", "engine"):
         continue
     r = fresh()
     check(r.returncode == 0, "a whole world, with fourteen cities", r.stdout[-300:] + r.stderr[-300:])
+    three = [(int(i), n) for i, n in sql("SELECT id, name FROM v4_faiths ORDER BY id")]
+    check(three == [(1, "The Rent Book"), (2, "The Tenants"), (3, "The Long Platform")], "and three faiths, numbered as the game knows them", three)
     r = php(f"tests/v4/faith_{name}.php")
     print(r.stdout.replace("\nall good\n", "").rstrip())
     check(r.returncode == 0 and "Warning" not in r.stdout + r.stderr, f"faith_{name}.php passes", r.stderr or r.stdout[-500:])
@@ -173,6 +175,23 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check(sql("SELECT goes, theme, plate FROM v4_chapels WHERE id = 1") == [["roof", "roof", "500"]] or [str(v) for v in sql("SELECT goes, theme, plate FROM v4_chapels WHERE id = 1")[0]] == ["roof", "roof", "500"], "once a day each, never to a pocket, and the plate itself is not touched", sql("SELECT goes, theme, plate FROM v4_chapels WHERE id = 1"))
     sql(f"INSERT INTO v4_faith_players (userid, faith, chapel, standing, lit) SELECT {other}, 1, 1, 50, lit FROM v4_faith_players WHERE userid = {me}")
     check("value='keep'" not in q.get(P + "?c=1")[2], "nobody else is offered them")
+    # who sits there says where they are, and nobody does whom the rest of the game does not tell of
+    pew = lambda s: (f"viewuser.php?u={other}'" in page_of(s.get(P + "?c=1")[2]), rack(s))
+    rack = lambda s: re.sub(r"\s+", " ", re.search(r"<svg.*?</svg>", page_of(s.get(P + "?c=1")[2]), re.S).group(0))
+    sql(f"UPDATE v4_faith_players SET lit = (SELECT d FROM (SELECT MAX(lit) AS d FROM v4_faith_players) AS m) WHERE userid = {other}")
+    seen, full = pew(p)
+    ways = {
+        "a bounty": (f"INSERT INTO v3_bounties (target, placer, amount, anonymous, placed, status, ends) VALUES ({other}, {third}, 500, 0, UNIX_TIMESTAMP(), 'open', 2000000000)", f"DELETE FROM v3_bounties WHERE target = {other}"),
+        "lying low": (f"INSERT INTO v4_heat (userid, low_until, file) VALUES ({other}, 2000000000, '') ON DUPLICATE KEY UPDATE low_until = 2000000000", f"UPDATE v4_heat SET low_until = 0 WHERE userid = {other}"),
+        "on a train": (f"REPLACE INTO v3_travel (userid, dest, left_at, arrives, origin) VALUES ({other}, 3, 1, 2000000000, 1)", f"DELETE FROM v3_travel WHERE userid = {other}"),
+    }
+    told = {}
+    for way, (on, off) in ways.items():
+        sql(on)
+        told[way] = pew(p)
+        sql(off)
+    check(seen and not any(t[0] for t in told.values()) and pew(p)[0], "nobody in the pews is named who has a bounty, lies low or is on a train", {k: v[0] for k, v in told.items()})
+    check(all(t[1] != full for t in told.values()) and pew(p)[1] == full, "nor does their candle give them away")
     q.get(P, {"do": "keep", "verf": token(q.get(P)[2])})
     check(num("SELECT keeper FROM v4_chapels WHERE id = 1") == me, "or gets them")
     p.get(P, {"do": "hand", "verf": token(p.get(P)[2])})
