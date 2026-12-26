@@ -364,7 +364,9 @@ function gifts_luck(array &$a, array &$x, string $kind, int $now): bool
             gifts_beat($a, $x, $now, 'bless_lesson', ['part' => min(100, (int)(($x['exp'] + $n) * 100 / resident_exp_need($x['level']))), 'level' => $x['level'] + 1]);
             return true;
         case 'word':
-            sway_give($id, MCC_GIFTS_WORD);
+            if (god_clout($id, MCC_GIFTS_WORD) === 0) {
+                return false;                                // they stand against a player
+            }
             $x['clout'] += MCC_GIFTS_WORD;
             gifts_beat($a, $x, $now, 'bless_word', ['n' => MCC_GIFTS_WORD, 'all' => $x['clout']]);
             return true;
@@ -400,8 +402,8 @@ god_power('bless', ['name' => 'A run of luck', 'line' => 'For five days small th
         $a['st']['n']++;
         return $now + random_int(...MCC_GIFTS_BLESS_PAUSE);
     },
-    'over' => function (array $a, int $now): void {
-        $x = gifts_still($a);
+    'over' => function (array $a, int $now, string $how = 'over'): void {
+        $x = $how === 'gone' ? [] : gifts_still($a);
         if (!$x) {
             return;
         }
@@ -424,13 +426,13 @@ function gifts_temper(array &$a, array $x, int $now): void
 {
     global $db;
     $id = $x['id'];
-    $sum = isset(MCC_GIFTS_PART[$x['temper']]) ? gifts_part($a, $x, $x['temper']) : 0;
+    $sum = isset(MCC_GIFTS_PART[$x['temper']]) && !($x['temper'] === 'proud' && god_stands_against([$id])) ? gifts_part($a, $x, $x['temper']) : 0;
     if ($sum < 1) {
         gifts_beat($a, $x, $now, 'rich_cold');               // the patient ones, and whoever has nothing of it left to be silly with
         return;
     }
     if ($x['temper'] === 'proud') {
-        sway_give($id, MCC_GIFTS_ROUND);
+        god_clout($id, MCC_GIFTS_ROUND);
         $sum = god_take($id, $x['level'], $x['location'], $sum);
         harrow(true);
         gifts_beat($a, $x, $now, 'rich_proud', ['sum' => gifts_money($sum), 'n' => MCC_GIFTS_ROUND]);
@@ -468,12 +470,15 @@ function gifts_trade(array &$a, array $x, int $now): void
 {
     $id = $x['id'];
     $how = MCC_GIFTS_TRADES[$x['trade']] ?? 'work';
+    if ($how === 'desk' && god_stands_against([$id])) {
+        return;                                              // no seat for somebody who stands against a player
+    }
     $sum = gifts_part($a, $x, $how);
     if ($sum < 1) {
         return;
     }
     if ($how === 'desk') {
-        sway_give($id, MCC_GIFTS_SEAT);
+        god_clout($id, MCC_GIFTS_SEAT);
         $sum = god_take($id, $x['level'], $x['location'], $sum);
         harrow(true);
         gifts_beat($a, $x, $now, 'rich_desk', ['sum' => gifts_money($sum), 'n' => MCC_GIFTS_SEAT]);
@@ -549,6 +554,9 @@ function gifts_loan(array &$a, array $x, int $now): void
 function gifts_looks(array &$a, array $x, int $now): void
 {
     global $db;
+    if (god_stands_against([$x['id']])) {
+        return;                                              // a company of their own brings clout, and they stand against a player
+    }
     if ($x['firm'] > 0) {
         gifts_beat($a, $x, $now, 'rich_look_more');
     } elseif ($x['level'] < min(array_column(MCC_FIRMS, 'level')) || $x['saved'] < 1.2 * min(array_column(MCC_FIRMS, 'price'))) {
@@ -627,9 +635,9 @@ god_power('rich', ['name' => 'Money', 'line' => 'So much out of Old Man Harrow\'
         $a['st']['n']++;
         return $now + random_int(...MCC_GIFTS_RICH_PAUSE);
     },
-    'over' => function (array $a, int $now): void {
+    'over' => function (array $a, int $now, string $how = 'over'): void {
         (empty($a['st']['wage']) && isset(string_free([$a['who']])[$a['who']])) || gifts_wage($a['who']);
-        $x = gifts_still($a);
+        $x = $how === 'gone' ? [] : gifts_still($a);
         if (!$x) {
             return;
         }
@@ -675,7 +683,7 @@ function gifts_use(array $u, array $t, int $now): int
             break;
         case 'tongue':
             $got = sway_of($id) < MCC_GIFTS_TONGUE ? 1 : 0;
-            sway_give($id, $got);
+            $got = god_clout($id, $got);
             break;
         case 'fighter':
             $most = gifts_muscle($level);
@@ -733,8 +741,7 @@ function gifts_shows(array &$a, array $x, int $now): void
             }
             return;
         case 'fighter':
-            sway_give($id, MCC_GIFTS_SEAT);
-            gifts_beat($a, $x, $now, 'fighter_room', ['n' => MCC_GIFTS_SEAT]);
+            god_clout($id, MCC_GIFTS_SEAT) > 0 && gifts_beat($a, $x, $now, 'fighter_room', ['n' => MCC_GIFTS_SEAT]);
             return;
         case 'trader':
             $b = gifts_near($x, ['gang', 'work', 'city']);
@@ -824,7 +831,7 @@ god_power('talent', ['name' => 'A talent', 'line' => 'Something they turn out to
         $a['st']['n']++;
         return $now + random_int(...MCC_GIFTS_TALENT_PAUSE);
     },
-    'over' => function (array $a, int $now): void {
-        $x = gifts_still($a);
+    'over' => function (array $a, int $now, string $how = 'over'): void {
+        $x = $how === 'gone' ? [] : gifts_still($a);
         $x && gifts_end($a, $x, $now, "{$a['arg']}_end");
     }]);

@@ -174,6 +174,12 @@ function raise_gang_options(array $x): array
     return ['new' => 'A gang of their own'] + ($g === null || (int)$g['gangPRESIDENT'] === $x['id'] ? [] : ['chair' => 'The chair of ' . raise_gang_name((string)$g['gangNAME'])]);
 }
 
+/** Why nobody is raised in the middle of an election they stand in against a player, or null: a gang or a company brings clout, and that is votes. */
+function raise_against(int $id): ?string
+{
+    return god_stands_against([$id]) ? 'They are on a ballot against a player, and people vote for whoever is getting on. Not until it is counted.' : null;
+}
+
 function raise_gang_bar(array $x, bool $lock): ?string
 {
     global $db;
@@ -185,13 +191,13 @@ function raise_gang_bar(array $x, bool $lock): ?string
     if ((int)($g['gangPRESIDENT'] ?? 0) === $x['id']) {
         return 'They run a gang as it is.';
     }
-    $foes = (int)$x['r']['rival'] === 0 ? [] : array_map(intval(...), array_column($db->all('SELECT `gangID` FROM `gangs` WHERE `gangPRESIDENT` = ?', [(int)$x['r']['rival']]), 'gangID'));
-    if ($foes && string_players_in($foes, $lock)) {                    // presidents who cannot stand each other go to war (resident_gang_feud())
-        return 'Whoever they cannot stand runs a gang with a player in it. With a gang of their own it could come to a war.';
+    if (($why = raise_against($x['id']) ?? god_chair_risk($x['id'], $x['arg'] === 'chair' ? $in : 0, $lock)) !== null) {
+        return $why;
     }
     if ($x['arg'] === 'chair') {
         $g = raise_gang($in);
-        return $g === null ? 'They are in no gang of residents.' : (raise_level_no($level, max(MCC_RAISE_GANG_LEVEL, (int)$g['least'])) ?? raise_chair_no($g, $lock));
+        return $g === null ? 'They are in no gang of residents.' : (raise_level_no($level, max(MCC_RAISE_GANG_LEVEL, (int)$g['least'])) ?? raise_chair_no($g, $lock)
+            ?? (god_war_players([$in], $lock) ? 'That gang has a player among its friends by treaty. If it split over a new president it could come to a war.' : null));
     }
     if ($g !== null && raise_tied($x['id'], $in)) {
         return 'They have something on with the gang they are in, and others are counting on it: a job, a post, a debt or a night on a roof.';
@@ -286,7 +292,7 @@ function raise_gang_chair(array $x, int $act, int $now): array
     resident_club_set($old, ['rest' => $now + 7 * 86400]);
     resident_news('gang', $id, "has the chair of {$name}, where {$two[$old]['username']} has stood down", (int)$g['city'], 2, $old, $gang);
     power_note('gang', 'heir', "{$me} has the chair of {$name}, and {$them} has stood down", ['weight' => 2, 'city' => (int)$g['city'], 'who' => $id, 'other' => $old, 'gang' => $gang]);
-    sway_give($id, MCC_RAISE_CLOUT);
+    god_clout($id, MCC_RAISE_CLOUT);
     $n = (int)$db->value('SELECT COUNT(*) FROM `users` WHERE `gang` = ?', [$gang], 1);
     raise_beat(['id' => $act], 'chair', ['name' => $me, 'old' => $them, 'gang' => $name, 'n' => raise_many($n)], $now, $old);
     return ['title' => "{$me} has the chair of {$name}", 'said' => "{$them} got up and {$me} sat down." . ((int)$u['level'] > $was ? " They were brought up from level {$was} to {$u['level']}." : '') . ' How the gang takes it will show.',
@@ -331,7 +337,7 @@ function raise_gang_room(array &$a, string $me, int $now): void
     $mine = $people[$a['who']] ?? 0;
     unset($people[$a['who']]);
     $more = count(array_filter($people, fn (int $w): bool => $w > $mine));
-    $light = $more * 2 > count($people) && !string_backed([$a['who']]);                  // a player who has come to stand behind them since has the peace of it too
+    $light = $more * 2 > count($people) && !string_backed([$a['who']]) && !god_war_players([(int)$s['gang']]);      // a player who has come to stand behind them since has the peace of it too, and so has one a war would reach
     if ($light) {
         $db->exec('UPDATE `v4_resident_gangs` SET `chair_at` = LEAST(`chair_at`, ?) WHERE `gang` = ?', [$now - MCC_CLUB_VOTE[2], (int)$s['gang']]);
     }
@@ -388,10 +394,10 @@ function raise_gang_step(array &$a, int $now): int
 }
 
 /** Whether it stands when the story is over. */
-function raise_gang_over(array $a, int $now): void
+function raise_gang_over(array $a, int $now, string $how = 'over'): void
 {
     $s = $a['st'];
-    if (isset($s['done']) || !isset($s['gang']) || $now < $a['ends'] || god_one($a['who']) === null) {
+    if ($how === 'gone' || isset($s['done']) || !isset($s['gang']) || $now < $a['ends'] || god_one($a['who']) === null) {
         return;
     }
     $g = raise_gang((int)$s['gang']);
@@ -439,6 +445,9 @@ function raise_firm_bar(array $x, bool $lock): ?string
     }
     if (harrow_spared([$x['id']])) {
         return 'They own a company with a player in it, and have enough on their plate.';
+    }
+    if (($why = raise_against($x['id'])) !== null) {
+        return $why;
     }
     return $lock ? null : raise_short(raise_firm_needs($x['arg'], god_saved($x['id'])));
 }
@@ -536,10 +545,10 @@ function raise_firm_step(array &$a, int $now): int
     return $next;
 }
 
-function raise_firm_over(array $a, int $now): void
+function raise_firm_over(array $a, int $now, string $how = 'over'): void
 {
     $s = $a['st'];
-    if (isset($s['done']) || !isset($s['firm']) || $now < $a['ends'] || god_one($a['who']) === null) {
+    if ($how === 'gone' || isset($s['done']) || !isset($s['firm']) || $now < $a['ends'] || god_one($a['who']) === null) {
         return;
     }
     $f = raise_firm((int)$s['firm']);
@@ -799,7 +808,7 @@ function raise_ballot_step(array &$a, int $now): int
         return raise_ballot_wait($a, $now);
     }
     [$id, $city, $week, $count] = [$a['who'], (int)$s['city'], (string)$s['week'], (int)$s['count']];
-    $with = ['name' => resident_plain(resident_user_name($id)), 'city' => city_name($city)];
+    $with = ['name' => resident_plain(resident_user_name($id)), 'city' => city_name($city) ?: 'a city that is gone'];
     if ($s['state'] === 'in') {                                          // a day in the office, or a day after it
         return raise_ballot_after($a, $with, $now);
     }
@@ -837,6 +846,10 @@ function raise_ballot_count(array &$a, array $with, int $now): int
     [$id, $city] = [$a['who'], (int)$s['city']];
     $t = $db->row('SELECT `t`.`userid`, `t`.`soul`, `t`.`score`, `t`.`outof`, `t`.`polled`, `t`.`polls`, `u`.`username` FROM `v4_hall_terms` AS `t` LEFT JOIN `users` AS `u` ON `u`.`userid` = `t`.`userid` WHERE `t`.`city` = ? AND `t`.`week` = ?', [$city, (string)$s['week']]);
     if ($t === null) {
+        if ((string)$db->value("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'engine_hall_week'", [], '') >= (string)$s['week'] || $db->value('SELECT 1 FROM `cities` WHERE `cityid` = ?', [$city]) === null) {
+            raise_beat($a, 'gone', $with, $now);                         // it has been counted without them, or there is no such city any more: there is nothing to wait for
+            return raise_done($a, $now);
+        }
         $a['ends'] = max($a['ends'], $now + 7200);
         return $now + 600;
     }
@@ -871,10 +884,10 @@ function raise_ballot_after(array &$a, array $with, int $now): int
 }
 
 /** Let go of before the count, nobody would be there to take the poster down for a player who stands after that: so it comes down now. */
-function raise_ballot_over(array $a, int $now): void
+function raise_ballot_over(array $a, int $now, string $how = 'over'): void
 {
     $s = $a['st'];
-    if (($s['state'] ?? '') === 'up' && !isset($s['done']) && !isset($s['kept']) && !isset($s['own']) && $now < (int)$s['count'] && god_one($a['who']) !== null && raise_withdraw($a, $now)) {
+    if ($how !== 'gone' && ($s['state'] ?? '') === 'up' && !isset($s['done']) && !isset($s['kept']) && !isset($s['own']) && $now < (int)$s['count'] && god_one($a['who']) !== null && raise_withdraw($a, $now)) {
         raise_beat($a, 'gone', ['name' => resident_plain(resident_user_name($a['who'])), 'city' => city_name((int)$s['city'])], $now);
     }
 }

@@ -363,8 +363,7 @@ function god_ripple_counts(array $a, array &$s, array $x, string $mood, string $
             $s['fame'] = $by;
         }
     } elseif ($side === 'follow' && $mood !== 'still' && ($n = min(count($got), $most - $s['sway'])) > 0) {
-        sway_give($a['who'], $n);
-        $s['sway'] += $n;
+        $s['sway'] += god_clout($a['who'], $n);
     } elseif ($side !== 'follow' && $mood === 'bad' && ($n = min(count($got), $least - $s['lost'])) > 0 && god_counted_on([$a['who']]) === null) {
         sway_give($a['who'], -$n);
         $s['lost'] += $n;

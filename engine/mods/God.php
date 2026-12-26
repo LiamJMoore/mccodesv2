@@ -109,6 +109,52 @@ function god_promised(array $ids): bool
         UNION ALL SELECT 1 FROM `v4_hall_candidates` AS `c` INNER JOIN `v4_hall_votes` AS `v` ON `v`.`week` = `c`.`week` AND `v`.`city` = `c`.`city` AND `v`.`candidate` = `c`.`userid` WHERE `c`.`userid` IN ({$in}) AND `c`.`settled` = 0 LIMIT 1") !== null;
 }
 
+/** Whether a war between any of these gangs could reach a player: one in them or at the door, one who stands behind a president, or any of that among those they would call by treaty (string_war_players()). Five queries at most. */
+function god_war_players(array $gangs, bool $lock = false): bool
+{
+    global $db;
+    $gangs = array_values(array_unique(array_filter(array_map(intval(...), $gangs))));
+    if (!$gangs) {
+        return false;
+    }
+    $all = string_circle($gangs, $lock);
+    $ids = array_keys($all);
+    return in_array(true, $all, true) || string_players_in($ids, $lock) || string_asked_in($ids, $lock)
+        || string_backed(array_map(intval(...), array_column($db->all('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` IN (' . implode(', ', $gangs) . ')'), 'gangPRESIDENT')), $lock);
+}
+
+/**
+ * Why this one is not to be given a chair, or null. A gang goes to war first with the one whose president its own cannot stand or the other way round, and with those whose families are not speaking to his (resident_gang_feud()).
+ * No player is to be in any of those, nor in $gang, the one they are to lead: 0 for a new one.
+ */
+function god_chair_risk(int $id, int $gang, bool $lock = false): ?string
+{
+    global $db;
+    $foes = array_map(intval(...), array_column($db->all("SELECT `g`.`gangID` FROM `gangs` AS `g` LEFT JOIN `v4_residents` AS `me` ON `me`.`userid` = ? LEFT JOIN `v4_lives` AS `m` ON `m`.`userid` = ? LEFT JOIN `v4_residents` AS `r` ON `r`.`userid` = `g`.`gangPRESIDENT` LEFT JOIN `v4_lives` AS `l` ON `l`.`userid` = `g`.`gangPRESIDENT`
+        LEFT JOIN `v4_great_ties` AS `t` ON `t`.`a` = LEAST(`m`.`house`, `l`.`house`) AND `t`.`b` = GREATEST(`m`.`house`, `l`.`house`) AND `t`.`kind` = 'feud'
+        WHERE `g`.`gangPRESIDENT` > 0 AND `g`.`gangPRESIDENT` <> ? AND `g`.`gangID` <> ? AND (`g`.`gangPRESIDENT` = `me`.`rival` OR `r`.`rival` = ? OR (`m`.`house` > 0 AND `l`.`house` > 0 AND `t`.`a` IS NOT NULL))", [$id, $id, $id, $gang, $id]), 'gangID'));
+    return $foes && god_war_players([...$foes, $gang], $lock) ? 'There is bad blood between them, or their family, and somebody who runs a gang, and a player on one side of it. With a gang of their own it could come to a war.' : null;
+}
+
+/** Whether they are on a ballot that is not counted yet, against a player or somebody a player stands behind. Clout counts in every resident's vote (engine/mods/ResidentHall.php), so nothing done here gives them any until it is. */
+function god_stands_against(array $ids): bool
+{
+    global $db;
+    $in = implode(', ', array_map(intval(...), $ids)) ?: '0';
+    return $db->value("SELECT 1 FROM `v4_hall_candidates` AS `c` INNER JOIN `v4_hall_candidates` AS `o` ON `o`.`week` = `c`.`week` AND `o`.`city` = `c`.`city` AND `o`.`userid` <> `c`.`userid` AND `o`.`settled` = 0 INNER JOIN `users` AS `u` ON `u`.`userid` = `o`.`userid`
+        LEFT JOIN `v4_king_patrons` AS `k` ON `k`.`climber` = `o`.`userid` WHERE `c`.`userid` IN ({$in}) AND `c`.`settled` = 0 AND (`u`.`user_level` <> 0 OR `k`.`userid` IS NOT NULL) LIMIT 1") !== null;
+}
+
+/** Clout that comes to somebody through a story, and how much of it did: all of it, or none while they stand against a player (god_stands_against()). */
+function god_clout(int $id, int $n): int
+{
+    if ($n < 1 || god_stands_against([$id])) {
+        return 0;
+    }
+    sway_give($id, $n);
+    return $n;
+}
+
 /** Whether these two may fall out over something done here: no player counts on either, and it could not come to a war with a player in it (god_war_risk()). */
 function god_may_quarrel(int $a, int $b): bool
 {
@@ -160,6 +206,9 @@ function god_bar(string $key, array $x, bool $lock = false): ?string
     }
     if ($p['harm'] && ($why = god_counted_on($ids, $lock)) !== null) {
         return $why;
+    }
+    if (in_array($p['group'], ['gift', 'pair'], true) && god_stands_against($ids)) {
+        return 'They are on a ballot against a player, and people vote for whoever things go well for. Not until it is counted.';
     }
     if ($p['options'] !== null && in_array('arg', $p['fields'], true) && !isset(($p['options'])($x)[$x['arg']])) {
         return 'Choose one of those that are offered.';
@@ -341,7 +390,7 @@ function god_close(array $a, string $how, int $now): void
 {
     global $db;
     $over = god_powers()[$a['power']]['over'] ?? null;
-    $over === null || $over($a, $now);
+    $over === null || $over($a, $now, $how);
     $db->exec('UPDATE `v4_god_acts` SET `slot` = NULL, `ended` = ?, `how` = ?, `st` = ?, `pic_now` = ? WHERE `id` = ?', [$now, $how, firm_pack($a['st']), $how === 'gone' ? '' : firm_pack(god_picture($a['who'])), $a['id']]);
 }
 
@@ -373,7 +422,10 @@ resident_on_depart(function (int $id): void {
     }
     $db->exec('DELETE FROM `v4_god_hearts` WHERE `who` = ?', [$id]);
     $db->exec('DELETE FROM `v4_god_hearts` WHERE `heart` = ?', [$id]);
-    $db->exec('UPDATE `v4_god_acts` SET `next` = 0 WHERE `who` = ? AND `ended` = 0', [$id]);           // the next step sees that they are gone, and ends it
+    foreach ($db->all('SELECT `id` FROM `v4_god_acts` WHERE `who` = ? AND `ended` = 0 ORDER BY `id`', [$id]) as $a) {      // here and now: there may be nobody left for a step to run for, and they may be back one day
+        $a = god_get((int)$a['id'], true);
+        $a !== null && $a['ended'] === 0 && god_close($a, 'gone', time());
+    }
 });
 
 /* ---- one life ---- */
