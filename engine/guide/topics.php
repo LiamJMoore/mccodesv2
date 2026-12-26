@@ -288,6 +288,12 @@ return [
         'text' => ['Your statement lists what came in and what went out, and why. The Books add up everything you own, a line a day, so you can see which way it is going.',
             'Only you can see either of them.'],
         'go' => ['ledger.php' => 'Statement', 'books.php' => 'The books']],
+    'economy' => ['group' => 'Money', 'title' => 'The cost of living', 'icon' => 'chart', 'page' => 'economy.php',
+        'text' => ['Residents pay for bread, rent, fuel and medicine, and work for what they pay with. What is short gets dear, pay follows some days behind, and people move to where there is work. The page says how it stands in each city, and why. You are never charged for any of it.',
+            'It is worth reading all the same. A city that is short pays a little more for freight of the sort it is short of, and one that has plenty takes nothing off. Shares and coins do not listen to it.',
+            '<b>The Reserve</b> lends to residents&#39; companies. Its rate, and whatever else it does, takes days to be felt, and somebody pays for it later. It has nothing to do with your bank.'],
+        'facts' => ['A price is never under' => (MCC_ECON_LOW / 10) . '% of the usual', 'Nor over' => (MCC_ECON_HIGH / 10) . '%', 'Freight to a short city earns' => 'up to ' . (MCC_ECON_FREIGHT / 10) . '% more', 'Worked out' => 'once a day'],
+        'go' => ['economy.php' => 'The cost of living', 'trade.php' => 'Freight']],
 
     // ---- companies and work
     'firms' => ['group' => 'Companies', 'title' => 'Your own company', 'icon' => 'briefcase', 'page' => 'business.php',

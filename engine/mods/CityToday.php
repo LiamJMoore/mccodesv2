@@ -119,7 +119,7 @@ function today_gather(int $now): array
         }
         $top = [0, 0];
         foreach (array_keys(city_names()) as $city) {
-            $top = max($top, [trade_sell_price($good, $home, (int)$city, $now), (int)$city]);
+            $top = max($top, [trade_sell_price($good, $home, (int)$city, $now, 0.0, econ_crate($good, (int)$city)), (int)$city]);
         }
         $best[] = [$top[0] / $price, $top[1], $name, $level];
     }

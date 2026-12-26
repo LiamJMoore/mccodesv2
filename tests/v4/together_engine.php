@@ -44,7 +44,7 @@ $GLOBALS['set']['engine_acts'] = '';
 
 // every door in the hub answers, and in few questions
 $doors = $GLOBALS['mcc_god_doors'];
-check(array_diff(['eye', 'acts', 'nations', 'under'], array_keys($doors)) === [], 'every feature has its door in the room', array_keys($doors));
+check(array_diff(['eye', 'acts', 'nations', 'under', 'bank'], array_keys($doors)) === [], 'every feature has its door in the room', array_keys($doors));
 foreach ($doors as $key => $d) {
     $was = $db->num_queries;
     $said = isset($d['now']) ? ($d['now'])() : '';
@@ -59,7 +59,7 @@ check($named(3) === [] && $named(2) === [2], 'not while they are lying low, exce
 
 // what an administrator does to the world is in the staff log for administrators alone
 $bad = [];
-foreach (glob('engine/mods/{Acts,Nation,Strings,God,Harrow,Faith,Underworld}*.php', GLOB_BRACE) + [1000 => 'staff_acts.php', 'staff_nations.php', 'staff_strings.php', 'staff_god.php', 'staff_harrow.php', 'staff_under.php'] as $file) {
+foreach (glob('engine/mods/{Acts,Nation,Strings,God,Harrow,Faith,Underworld,Economy}*.php', GLOB_BRACE) + [1000 => 'staff_acts.php', 'staff_nations.php', 'staff_strings.php', 'staff_god.php', 'staff_harrow.php', 'staff_under.php', 'staff_bank.php'] as $file) {
     preg_match_all('/(?<!function |\')staff_log\((.*)/', (string)file_get_contents($file), $m);
     foreach ($m[1] as $line) {
         preg_match('/^(?:\$\w+ \? |\(.*?\? )?[\'"]([^\'"{$]*)/', $line, $t);

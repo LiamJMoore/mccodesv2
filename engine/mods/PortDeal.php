@@ -522,7 +522,7 @@ function port_goods_price(string $good, int $to): ?int
 {
     static $glut = null;
     $home = trade_homes()[$good] ?? 0;
-    return $home === $to ? null : trade_sell_price($good, $home, $to, time(), ($glut ??= trade_glut())[$to][$good] ?? 0.0);
+    return $home === $to ? null : trade_sell_price($good, $home, $to, time(), ($glut ??= trade_glut())[$to][$good] ?? 0.0, econ_crate($good, $to));
 }
 
 /** Put trade goods you are carrying on a ship: an agent sells them where she lands. The freight is paid now. */

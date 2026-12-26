@@ -206,7 +206,7 @@ function among_name_price(string $good, int $city, int $now): array
     if ($home === 0 || $home === $city) {
         return ['sell' => 0, 'buy' => 0, 'home' => $home, 'gain' => 0];
     }
-    [$sell, $buy] = [trade_sell_price($good, $home, $city, $now), trade_buy_price($good, $now)];
+    [$sell, $buy] = [trade_sell_price($good, $home, $city, $now, 0.0, econ_crate($good, $city)), trade_buy_price($good, $now)];
     return ['sell' => $sell, 'buy' => $buy, 'home' => $home, 'gain' => $sell - $buy];
 }
 

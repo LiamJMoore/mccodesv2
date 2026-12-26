@@ -581,10 +581,11 @@ function convoy_sides(array $them, array $others): ?string
     return null;
 }
 
-/** What a good stands at in one of the towns. */
-function convoy_price(string $good, int $town): float
+/** What a good stands at in one of the towns. $sold: where the load is going, and a town that is short of it pays a little over (econ_freight()). Never asked of the town it comes from, where it would cost the driver. */
+function convoy_price(string $good, int $town, bool $sold = false): float
 {
-    return market_index($good, convoy_towns()[$town]['id'] ?? 1);
+    $city = (int)(convoy_towns()[$town]['id'] ?? 1);
+    return market_index($good, $city) * ($sold ? econ_freight($good, $city) : 1.0);
 }
 
 /**
@@ -641,7 +642,7 @@ function convoy_send(int $userid, array $f, ?int &$got = null): ?string
                 return "It takes {$energy} energy to load it and see it off.";
             }
             $leaves = $now + $f['delay'];
-            $margin = convoy_margin($f['from'], $f['to'], convoy_price($f['good'], $f['from']), convoy_price($f['good'], $f['to']));
+            $margin = convoy_margin($f['from'], $f['to'], convoy_price($f['good'], $f['from']), convoy_price($f['good'], $f['to'], true));
             if (!convoy_pay($userid, -$put - $costs, 'a load, ' . convoy_town($f['from']) . ' to ' . convoy_town($f['to']))) {
                 return 'It takes ' . money_formatter($put + $costs) . ' in your hand.';
             }

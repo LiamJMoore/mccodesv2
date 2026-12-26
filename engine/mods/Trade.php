@@ -65,6 +65,7 @@ const MCC_TRADE_TASTE = 0.12;              // each city likes each thing this mu
 const MCC_TRADE_DRIFT = 0.30;              // the margin drifts by this part of itself through the day
 const MCC_TRADE_DRIFT_HOURS = 3;           // a new turn about this often
 const MCC_TRADE_KEYED = 1798761600;        // from here on (1 January 2027) the turns need the game's secret; those before stay as they were, so no price jumped
+const MCC_TRADE_WANT = 1.08;               // the most a city that is short of something adds to its margin
 const MCC_TRADE_GLUT = 260;                // crates sold in a city that wipe out the margin there...
 const MCC_TRADE_GLUT_HALF = 5400;          // ...half forgotten after this many seconds
 const MCC_TRADE_RESTOCK_HOURS = 6;         // an empty shelf is full again after this long
@@ -145,9 +146,10 @@ function trade_buy_price(string $good, int $now): int
 
 /**
  * What one crate fetches in a city now. $glut is crates of it sold there lately. In the city that makes it, it is a
- * fifth under its usual price: less than it can ever have cost there.
+ * fifth under its usual price: less than it can ever have cost there. $want: how much more of its margin a city that is short of
+ * it pays, 1.0 as usual (econ_crate()): whoever quotes a price and whoever pays it pass the same. It never takes any away.
  */
-function trade_sell_price(string $good, int $home, int $city, int $now, float $glut = 0.0): int
+function trade_sell_price(string $good, int $home, int $city, int $now, float $glut = 0.0, float $want = 1.0): int
 {
     [, $price, , , , $margin] = MCC_TRADE_GOODS[$good];
     if ($home === $city) {
@@ -156,7 +158,9 @@ function trade_sell_price(string $good, int $home, int $city, int $now, float $g
     $far = $home === 0 ? 0 : min(1, travel_miles(travel_place($home), travel_place($city)) / MCC_TRADE_FAR_MILES);       // 0: something no city makes any more
     $taste = 1 + (crc32("{$good}|{$city}|taste") % 2001 / 1000 - 1) * MCC_TRADE_TASTE;
     $part = (MCC_TRADE_NEAR + (MCC_TRADE_FAR - MCC_TRADE_NEAR) * $far) * $taste * (1 + MCC_TRADE_DRIFT * trade_drift("{$good}|{$city}", $now));
-    return (int)round($price * (1 + $margin / 1000 * $part * max(-0.25, 1 - $glut / MCC_TRADE_GLUT)));
+    $left = max(-0.25, 1 - $glut / MCC_TRADE_GLUT);
+    $part *= $left > 0 ? max(1.0, min(MCC_TRADE_WANT, $want)) : 1.0;
+    return (int)round($price * (1 + $margin / 1000 * $part * $left));
 }
 
 /** Crates sold a while ago count for less. */
@@ -415,7 +419,7 @@ function trade_sell(int $userid, string $good, int $qty, ?int $now = null): arra
         }
         $home = trade_homes()[$good] ?? 0;
         $g = $db->row('SELECT `crates`, `at` FROM `v4_trade_glut` WHERE `city` = ? AND `good` = ? FOR UPDATE', [$city, $good]);
-        $each = trade_sell_price($good, $home, $city, $now, $g === null ? 0.0 : trade_glut_now((float)$g['crates'], (int)$g['at'], $now));
+        $each = trade_sell_price($good, $home, $city, $now, $g === null ? 0.0 : trade_glut_now((float)$g['crates'], (int)$g['at'], $now), econ_crate($good, $city));
         $part = intdiv((int)$c['paid'] * $qty, (int)$c['qty']);
         $db->exec('UPDATE `v3_trade_cargo` SET `qty` = `qty` - ?, `paid` = `paid` - ? WHERE `userid` = ? AND `good` = ?', [$qty, $part, $userid, $good]);
         trade_money($userid, $each * $qty, "sold {$qty} x " . MCC_TRADE_GOODS[$good][0]);
@@ -505,7 +509,7 @@ function trade_pack(array $m, int $level, int $from, int $to, int $room, int $ca
         }
         $there = $kind === 'lot' ? max(0, min($m['lots'][$from]['left'] ?? 0, trade_lot_share($room) - ($m['lots'][$from]['had'] ?? 0))) : ($m['stock'][$good] ?? 0);
         $buy = trade_buy_price($good, $buy_at);
-        $sell = trade_sell_price($good, $from, $to, $sell_at, $m['glut'][$to][$good] ?? 0.0);
+        $sell = trade_sell_price($good, $from, $to, $sell_at, $m['glut'][$to][$good] ?? 0.0, econ_crate($good, $to));
         if ($there > 0 && $sell > $buy) {
             $picks[$good] = [$there, $buy, $sell];
         }
