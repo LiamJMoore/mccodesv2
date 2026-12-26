@@ -4,6 +4,9 @@
  * tests/v4/underworld_table.py runs this against a fresh game:  php tests/v4/underworld_table_engine.php
  */
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 require __DIR__ . '/underworld_base.php';
 $G = uw_test_city([[1, 16, 90000], [1, 14, 80000], [2, 13, 70000], [2, 12, 60000], [3, 11, 50000], [3, 10, 40000]]);
 [$a, $b, $c, $d, $e, $f] = $G;

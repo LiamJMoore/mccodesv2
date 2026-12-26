@@ -4,6 +4,9 @@
  * tests/v4/underworld_joined.py runs this against a fresh game, with a clock that can be moved (tools/dev/moved_clock.php). Nothing here asks how a throw of the dice came out: only what has to be so however they fall.
  */
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 require dirname(__DIR__, 2) . '/tools/dev/moved_clock.php';
 moved_clock_start($argv);
 require __DIR__ . '/underworld_base.php';

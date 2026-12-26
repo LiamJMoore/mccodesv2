@@ -5,6 +5,9 @@
  * Nothing in it waits for luck: what is left to chance is asked until it has happened, and the time is handed in.
  */
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 require __DIR__ . '/underworld_base.php';
 [$a, $b, $c, $d, $e] = uw_test_city([[1, 20, 3000000], [1, 16, 2000000], [2, 14, 1500000], [3, 14, 1500000], [1, 10, 900000]]);
 $now = $t0 = time();
@@ -192,7 +195,7 @@ $ears = array_column(uw_ears($d), null, 'who');
 check($ears[$talks[0]]['for'] === $b && $ears[$talks[0]]['why'] === 'money' && $ears[$talks[1]]['why'] === 'cell' && $ears[$talks[1]]['kind'] === 'law', 'to whom, and what for', $ears);
 uw_house_keep($d, fn (array $h): array => ['talk' => ($h['talk'] ?? []) + array_fill(700000, 40, ['money', 1])] + $h);          // those who have moved away since
 uw_ear_tell($ears[$talks[1]], $now);
-check(count($house($d)['talk']) <= 8 && isset($house($d)['talk'][$talks[0]], $house($d)['talk'][$talks[1]]), 'whoever has long gone is forgotten in time, and nobody who still talks', count($house($d)['talk']));
+check(count($house($d)['talk']) <= 8 && isset($house($d)['talk'][$talks[0]]) && array_diff(array_column(uw_ears($d), 'who'), array_keys($house($d)['talk'])) === [], 'whoever has long gone is forgotten in time, and nobody who still talks', count($house($d)['talk']));
 uw_house_keep($d, fn (array $h): array => ['talk' => array_intersect_key($h['talk'], $ears)] + $h);
 $quiet = (int)$db->value("SELECT COUNT(*) FROM `v4_uw_log` WHERE `kind` = 'ear' AND `open` > 0") + (int)$db->value("SELECT COUNT(*) FROM `v4_power_log` WHERE `line` LIKE '%begun to talk%'");
 check($quiet === 0, 'and the city has not heard of it');

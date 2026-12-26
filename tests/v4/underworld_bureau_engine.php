@@ -4,6 +4,9 @@
  * tests/v4/underworld_bureau.py runs this against a fresh game:  php tests/v4/underworld_bureau_engine.php
  */
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 require __DIR__ . '/underworld_base.php';
 $gangs = uw_test_city([[1, 24, 900000], [1, 20, 800000], [2, 16, 700000], [2, 14, 600000], [3, 5, 5000]]);
 [$a, $b, $c, $d, $small] = $gangs;

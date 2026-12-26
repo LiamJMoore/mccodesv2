@@ -4,6 +4,9 @@
  * tests/v4/underworld_core.py runs this against a fresh game:  php tests/v4/underworld_core_engine.php
  */
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 require __DIR__ . '/underworld_base.php';
 [$a, $b, $c, $small] = uw_test_city([[1, 14, 90000], [1, 12, 80000], [2, 10, 70000], [3, 5, 5000]]);
 $now = time();
@@ -50,6 +53,26 @@ check(uw_free([$theirs]) !== null && uw_free([$a, $theirs]) !== null && uw_free(
 $kitty = $db->value('SELECT `kitty` FROM `v4_resident_gangs` WHERE `gang` = ?', [$a]);
 check(uw_kitty($a, -90001) === false && uw_kitty($a, -40000) && uw_kitty($a, 40000) && $db->value('SELECT `kitty` FROM `v4_resident_gangs` WHERE `gang` = ?', [$a]) == $kitty, 'a kitty is never less than empty');
 check(uw_kitty($theirs, 100) === false, 'and a gang of players has none');
+echo "# whom others have the care of\n";
+[$x, $y, $z] = array_map('intval', array_column($db->all('SELECT `userid` FROM `users` WHERE `gang` = ? ORDER BY `userid` LIMIT 3', [$c]), 'userid'));
+check(array_keys(uw_unasked([$x, $y, $z])) === [$x, $y, $z] && uw_unasked([]) === [] && uw_unasked([3]) === [], 'residents may be moved, and players never', uw_unasked([$x, $y, $z, 3]));
+$db->run('INSERT INTO `v4_act_folk` (`act`, `userid`, `state`) VALUES (9001, ?, 1)', [$x]);
+$db->run('INSERT INTO `v4_nation_war_people` (`war`, `userid`, `state`) VALUES (9001, ?, 1)', [$y]);
+check(array_keys(uw_unasked([$x, $y, $z])) === [$z], 'but not whoever an act of God or a war between cities has away from home', uw_unasked([$x, $y, $z]));
+$db->exec('DELETE FROM `v4_act_folk` WHERE `act` = 9001');
+$db->exec('DELETE FROM `v4_nation_war_people` WHERE `war` = 9001');
+$clout = fn (int $who): int => (int)$db->value('SELECT `clout` FROM `v4_resident_sway` WHERE `userid` = ?', [$who], 0);
+$db->run('INSERT INTO `v4_resident_sway` (`userid`, `clout`) VALUES (?, 50) ON DUPLICATE KEY UPDATE `clout` = 50', [$x]);
+uw_sway($x, 10);
+$up = $clout($x);
+foreach ([$x, 3] as $who) {
+    $db->run('INSERT INTO `v4_hall_candidates` (`week`, `city`, `userid`) VALUES (?, 1, ?)', [turf_week(), $who]);
+}
+uw_sway($x, 10);
+check($up === 60 && $clout($x) === 60, 'a good word is worth something, and nothing while they stand against a player', [$up, $clout($x)]);
+uw_sway($x, -10);
+check($clout($x) === 50, 'a bad one is always worth something');
+$db->exec('DELETE FROM `v4_hall_candidates`');
 echo "# a war, and the book\n";
 $seen = [];
 $n = (int)$db->value('SELECT COUNT(*) FROM `v4_power_log`');

@@ -706,7 +706,7 @@ function uw_truce_broken(int $by, int $on, int $now): void
     foreach ($with as $o) {
         (int)$db->value('SELECT `foe` FROM `v4_resident_gangs` WHERE `gang` = ?', [$o], 0) === 0 && uw_grudge($o, $by, $now);
     }
-    sway_give((int)(uw_gangs()[$by]['boss'] ?? 0), -10);
+    uw_sway((int)(uw_gangs()[$by]['boss'] ?? 0), -10);
     uw_note('truce', uw_say('truce_broken', "broken/{$by}/{$on}/{$now}", ['a' => uw_name($by), 'b' => uw_name($on), 'span' => $days < 2 ? 'about a day' : "{$days} days"]), ['open' => 2, 'gang' => $by, 'other' => $on]);
 }
 
@@ -779,7 +779,7 @@ function uw_elder_bar(int $id, array $gangs): ?string
         $u === null => 'That is not somebody who lives here.',
         in_array((int)$u['gang'], $gangs, true) => 'They are in one of the gangs it is about.',
         (int)$u['hospital'] > 0 || (int)$u['jail'] > 0 => 'They are not able to come.',
-        !string_free([$id]) || string_backed([$id]) || string_busy([$id]) => 'A player is counting on them.',
+        !uw_unasked([$id]) || string_backed([$id]) || string_busy([$id]) => 'A player is counting on them.',
         default => null,
     };
 }
@@ -975,7 +975,7 @@ function uw_table_step(array $t, int $now): int
             uw_note('table', uw_name($from) . ' paid ' . uw_name($to) . ' ' . money_formatter($sum) . ' at the table', ['gang' => $from, 'other' => $to, 'money' => $sum]);
         }
         uw_note('table', $line, ['open' => 2, 'city' => $t['city'], 'who' => $t['elder'], 'gang' => $did['gangs'][0], 'other' => $did['gangs'][1]]);
-        sway_give($t['elder'], 25);
+        uw_sway($t['elder'], 25);
         return $now + $wait;
     }
     if ($db->exec("UPDATE `v4_uw_tables` SET `st` = ? WHERE `id` = ? AND `slot` = 'on'", [uw_pack($st), $t['id']]) === 1) {
@@ -1216,7 +1216,7 @@ uw_clock('city', MCC_UW_LOOK, function (array &$st, int $now): ?int {
         if ($c['ruled'] > 0 && $c['ours']) {
             uw_cities_keep($st);
             uw_note('city', uw_say('fallen', "fallen/{$city}/{$now}", ['a' => uw_name($c['g']), 'city' => city_name($city)]), ['open' => 3, 'gang' => $c['g'], 'city' => $city, 'who' => uw_gangs()[$c['g']]['boss']]);
-            sway_give(uw_gangs()[$c['g']]['boss'], 20);
+            uw_sway(uw_gangs()[$c['g']]['boss'], 20);
             uw_happened('fallen', ['city' => $city, 'gang' => $c['g']]);
             $st['cities'][$city] = uw_city_answer($city, $c, $now);
             uw_cities_keep($st);

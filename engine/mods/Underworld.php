@@ -241,6 +241,22 @@ function uw_name(int $gang): string
     return uw_gangs()[$gang]['name'] ?? string_gang_name($gang);
 }
 
+/** Which of these may be moved, put in a cell or a bed, or shown the door: whoever no player counts on (string_free()), and nobody whom a flood, an act of God or a war between cities has away from home. id => anything. */
+function uw_unasked(array $ids): array
+{
+    global $db;
+    $ids = array_keys(string_free($ids));
+    return $ids ? array_flip(array_map('intval', array_column($db->all('SELECT `r`.`userid` FROM `v4_residents` AS `r` WHERE `r`.`userid` IN (' . implode(', ', $ids) . ') AND ' . act_unmoved_sql() . ' AND ' . nation_war_free()), 'userid'))) : [];
+}
+
+/** Clout, more or less. More of it goes to nobody who is standing for the Hall against a player, or against somebody a player stands behind. */
+function uw_sway(int $id, int $by): void
+{
+    if ($id > 0 && $by !== 0) {
+        $by > 0 ? god_clout($id, $by) : sway_give($id, $by);
+    }
+}
+
 /** Money out of a gang's kitty, or into it. Only residents' own money is in there. False when it is not there. */
 function uw_kitty(int $gang, int $by): bool
 {

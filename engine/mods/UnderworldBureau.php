@@ -787,7 +787,7 @@ function uw_bureau_takes(array $ids, bool $lock = false): array
     if (!$ids) {
         return [];
     }
-    [$free, $busy, $backed] = [string_free($ids), string_busy($ids), string_backed($ids, $lock)];
+    [$free, $busy, $backed] = [uw_unasked($ids), string_busy($ids), string_backed($ids, $lock)];
     $priced = array_flip(array_map('intval', array_column($db->all("SELECT `b`.`target` FROM `v3_bounties` AS `b` INNER JOIN `users` AS `u` ON `u`.`userid` = `b`.`placer` AND `u`.`user_level` <> 0 WHERE `b`.`status` = 'open' AND `b`.`target` IN (" . implode(', ', $ids) . ')'), 'target')));
     return array_values(array_filter($ids, fn (int $id): bool => isset($free[$id]) && !isset($busy[$id]) && !isset($backed[$id]) && !isset($priced[$id])));
 }
@@ -1023,7 +1023,7 @@ function uw_bureau_verdict(array $c, ?array $cop, string $temper, int $now): voi
                 $kitty = $db->row('SELECT `kitty`, `broke` FROM `v4_resident_gangs` WHERE `gang` = ? FOR UPDATE', [$gang]);
                 if ($yes <= $no) {
                     uw_bureau_shut($c, 'acquitted', $now);
-                    (int)$g['gangPRESIDENT'] === $boss && sway_give($boss, 8);
+                    (int)$g['gangPRESIDENT'] === $boss && uw_sway($boss, 8);
                     uw_bureau_says($c, $now, uw_bureau_line('free', $c['id'], uw_bureau_names($c, $with)), 2, 'case', ['who' => $boss]);
                     return 'acquitted';
                 }
@@ -1088,7 +1088,7 @@ function uw_bureau_sent(array $g, int $boss, int $minutes, array $c, int $now): 
         $db->exec('UPDATE `v4_resident_gangs` SET `members` = (SELECT COUNT(*) FROM `users` WHERE `gang` = ?) WHERE `gang` = ?', [$gang, $gang]);
     }
     resident_jailed($boss, $minutes, 'Running ' . uw_name($gang) . ", and {$c['st']['charges'][0]}");
-    sway_give($boss, $sits ? -20 : -8);
+    uw_sway($boss, $sits ? -20 : -8);
     return $sits ? 'guilty' : 'guilty_was';
 }
 

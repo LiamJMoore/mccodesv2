@@ -4,6 +4,9 @@
  * Nothing in it is left to chance. Whatever is a secret has the word ZEBRA in it, so that it can be looked for. Prints the numbers of what it made, as JSON.
  */
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 require __DIR__ . '/underworld_base.php';
 $now = time();
 $GLOBALS['mcc_uw_think'] = [];

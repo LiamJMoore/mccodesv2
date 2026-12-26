@@ -133,7 +133,7 @@ function uw_house_touch(array $ids, bool $lock = false): ?string
     $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
     return match (true) {
         !$ids => 'There is nobody there.',
-        count(string_free($ids)) !== count($ids) => 'A player is counting on one of them: a post, a room or a job that is open.',
+        count(uw_unasked($ids)) !== count($ids) => 'A player is counting on one of them: a post, a room or a job that is open.',
         (bool)string_backed($ids, $lock) => 'A player stands behind one of them.',
         (bool)string_busy($ids) => 'One of them is on a train, or in the middle of a fight. Wait for that to be over.',
         default => null,
@@ -258,8 +258,8 @@ function uw_house_seat(int $gang, int $who, string $how, string $why): ?string
                 $db->exec('UPDATE `v4_resident_gangs` SET `members` = GREATEST(1, `members`) - 1 WHERE `gang` = ?', [$gang]);
                 resident_club_set($old, ['was' => $gang, 'paid' => 0, 'rest' => time() + MCC_CLUB_AFTER]);
             }
-            sway_give($who, $how === 'coup' ? 20 : 12);
-            sway_give($old, $how === 'coup' ? -15 : 3);
+            uw_sway($who, $how === 'coup' ? 20 : 12);
+            uw_sway($old, $how === 'coup' ? -15 : 3);
             uw_house_reign($gang, $who, $how === 'coup' ? 46 : 62, $why, $how === 'coup' && !$out ? [$old => 'lost'] : []);
             uw_house_keep($gang, ['blow' => uw_house_now()]);
         });
@@ -366,7 +366,7 @@ function uw_house_with(array $g, array $all, int $who): array
     }
     arsort($go);
     $go = array_slice(array_keys($go), 0, min(MCC_CLUB_WALK, max(0, intdiv(count($all) * 45, 100) - 1)));
-    [$free, $held] = [string_free($go), string_backed($go) + string_busy($go)];
+    [$free, $held] = [uw_unasked($go), string_backed($go) + string_busy($go)];
     return array_values(array_filter($go, fn (int $id): bool => isset($free[$id]) && !isset($held[$id])));
 }
 
@@ -487,7 +487,7 @@ function uw_house_out(int $gang, int $who, bool $sour = true): ?string
             $db->exec('UPDATE `v4_resident_gangs` SET `members` = GREATEST(1, `members`) - 1 WHERE `gang` = ?', [$gang]);
             $db->exec('UPDATE `v4_uw_gangs` SET `heir` = 0 WHERE `gang` = ? AND `heir` = ?', [$gang, $who]);
             resident_club_set($who, ['was' => $gang, 'paid' => 0, 'rest' => time() + random_int(3, 10) * 86400]);
-            sway_give($who, -8);
+            uw_sway($who, -8);
             $sour && $db->exec('UPDATE `v4_residents` SET `rival` = IF(`userid` = ?, ?, ?) WHERE `userid` IN (?, ?) AND `rival` = 0', [$who, $boss, $who, $who, $boss]);
         });
     } catch (DomainException $no) {
@@ -507,7 +507,7 @@ function uw_house_example(array $g, array $all): ?string
     $heavy = $all ? reset($all)['weight'] : 0;
     // whoever has been heard to grumble and does not count for too much; or else one of the lighter ones, who had nothing to do with it
     $who = array_values(array_filter($may, fn (array $p): bool => isset($sore[$p['id']]) && $p['weight'] < $heavy * 0.9)) ?: array_slice(array_values($may), -max(1, intdiv(count($may), 3)));
-    $free = string_free(array_column($who, 'id'));
+    $free = uw_unasked(array_column($who, 'id'));
     $who = array_values(array_filter($who, fn (array $p): bool => isset($free[$p['id']])));
     if (!$who) {
         return 'There is nobody it could be.';
@@ -786,7 +786,7 @@ function uw_house_ear_pick(array $g, string $kind): ?array
     global $db;
     $all = uw_house_people($g);
     $all = array_diff_key($all, uw_house_ear_rows($g['gang']), string_backed(array_keys($all)));
-    $all = array_intersect_key($all, string_free(array_keys($all)));
+    $all = array_intersect_key($all, uw_unasked(array_keys($all)));
     if (!$all) {
         return null;
     }
@@ -1147,7 +1147,7 @@ function uw_house_landing(array &$w, array $here, array &$st, int $now): string
         [$old, $lost] = [$w['boss_name'], $w['gang']];
         $w = ['boss' => $next['id'], 'boss_name' => $next['name'], 'gang' => $gang, 'gang_name' => $gang > 0 ? $think[$gang]['name'] : '', 'hold' => 60] + $w;
         $tell($old === '' ? ($gang > 0 ? 'wing_takes' : 'wing_takes_own') : ($gang > 0 ? 'wing_turns' : 'wing_turns_own'), ['who' => $next['name'], 'gang' => $w['gang_name'], 'old' => $old], ['gang' => $gang, 'other' => $lost, 'who' => $next['id']]);
-        sway_give($next['id'], 4);
+        uw_sway($next['id'], 4);
         $gang > 0 && uw_grip($gang, 1, "{$next['name']} has {$w['name']}");
         if ($gang > 0 && $lost > 0) {
             function_exists('uw_trust') && uw_trust($gang, $lost, -10, "One took {$w['name']} from the other");
@@ -1205,7 +1205,7 @@ function uw_house_tax(array $w, array $here): int
     global $db;
     [, $part, $most] = MCC_UW_WING_TAX;
     $from = array_filter($here, fn (array $p): bool => $p['id'] !== $w['boss'] && ($w['gang'] === 0 || $p['gang'] !== $w['gang']));
-    $from = array_slice(array_intersect_key($from, string_free(array_keys($from))), 0, $most, true);
+    $from = array_slice(array_intersect_key($from, uw_unasked(array_keys($from))), 0, $most, true);
     $from = array_diff_key($from, string_backed(array_keys($from)), string_busy(array_keys($from)));
     if (!$from) {
         return 0;

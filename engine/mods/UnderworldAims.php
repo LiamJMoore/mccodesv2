@@ -478,7 +478,7 @@ function uw_plan_end(int $gang, string $how, string $why, int $now): bool
     uw_aim_mark($gang, ['rest' => $now + random_int($least, $most) * 3600, 'last' => $p['aim']] + ($p['aim'] === 'revenge' && $how !== 'left' ? ['hurt' => null] : []));        // it is settled, or they have had enough of it
     if (in_array($how, ['won', 'lost'], true)) {
         $boss = uw_gang($gang)['boss'] ?? 0;
-        $boss > 0 && sway_give($boss, $how === 'won' ? 12 : -6);
+        $boss > 0 && uw_sway($boss, $how === 'won' ? 12 : -6);
         // the city sees how it ended. Of one that came to nothing it hears only when they had got far enough for anybody to notice
         if ($how === 'won') {
             uw_note('aim', uw_aim_told("open_{$p['aim']}", "won/{$p['id']}", uw_aim_names($p)), ['open' => 2, 'gang' => $gang, 'city' => $p['city'], 'who' => $boss, 'other' => $p['aim'] === 'revenge' ? $p['target'] : 0]);
@@ -810,7 +810,7 @@ function uw_aim_hat(int $gang): int
 {
     global $db;
     $ids = array_map('intval', array_column($db->all('SELECT `userid` FROM `users` WHERE `gang` = ? AND `user_level` = 0 ORDER BY `money` DESC, `userid` LIMIT 8', [$gang]), 'userid'));
-    $ids = array_slice(array_values(array_intersect($ids, array_keys(string_free($ids)), array_diff($ids, array_keys(string_busy($ids))))), 0, 4);
+    $ids = array_slice(array_values(array_intersect($ids, array_keys(uw_unasked($ids)), array_diff($ids, array_keys(string_busy($ids))))), 0, 4);
     if (!$ids) {
         return 0;
     }

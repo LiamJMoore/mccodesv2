@@ -4,6 +4,9 @@
  * tests/v4/underworld_room.py runs this against a fresh game:  php tests/v4/underworld_room_engine.php
  */
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') {
+    exit('Command line only.');
+}
 require __DIR__ . '/underworld_base.php';
 [$a, $b, $c, $d, $e] = uw_test_city([[1, 16, 900000], [1, 14, 900000], [2, 12, 900000], [3, 11, 900000], [4, 10, 900000]]);
 $GLOBALS['mcc_uw_think'] = [];
