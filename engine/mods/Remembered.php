@@ -136,7 +136,7 @@ function echoes_street(int $userid, int $city, string $district): string
 /** Whether a player knows one of the people of Souls.php from a story, though they have never sat down together. */
 function echoes_known(int $userid, string $who): bool
 {
-    $s = souls_people()[$who]['scenes']['known'] ?? null;
+    $s = souls_books()['people'][$who]['scenes']['known'] ?? null;               // as it is written: how they are today is of no matter here
     return $s !== null && saga_holds(saga_condition($s['tags']['did']), echoes_marks($userid));
 }
 

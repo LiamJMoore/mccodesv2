@@ -137,7 +137,7 @@ if ($part === 'read') {
     $r = cast_read($page, 'explore.php?t=1');
     $t = $r['text'];
     $forms = array_filter($r['things'], fn (array $x): bool => $x['k'] === 'form');
-    check($r['title'] === 'A page' && $r['said'] === 'Well done You have it.', 'the title, and the card that says what came of it', [$r['title'], $r['said']]);
+    check($r['title'] === 'A page' && $r['said'] === 'Well done. You have it.', 'the title, and the card that says what came of it', [$r['title'], $r['said']]);
     check(!str_contains($t, 'Outside') && !str_contains($t, 'Foot') && !str_contains($t, 'nothing') && !str_contains($t, 'gone') && !str_contains($t, 'var a'), 'only the page itself is read: no menus, scripts, drawings or remarks', writer_out($t));
     check(preg_match('/Gym \[1\]/', $t) === 1 && $r['things'][1]['to'] === 'gym.php?x=1&y=2', 'a link has a number', $r['things'][1]);
     check(str_contains($t, 'Their page [2]') && !preg_match('/(office|elsewhere|down|send money) \[/', $t) && count(array_filter($r['things'], fn (array $x): bool => $x['k'] === 'link')) === 2, 'one that leads out, to staff or to giving money away has none, and one that says the same twice has one', writer_out($t));
@@ -261,6 +261,43 @@ if ($part === 'limits') {
     cast_note('mags', 'a fight', '', true, 'attack.php', 'fight', 3);
     cast_note('mags', 'a fight', '', true, 'attack.php', 'fight', 4);
     check($hit(1) !== null && $hit($who['bram']) === null, 'and with three people at most. Their own kind and residents do not count', [$hit(1), $hit($who['bram'])]);
+}
+
+if ($part === 'plans') {
+    $who = cast_all_here();
+    $all = cast_people();
+    $bad = array_filter($all, fn (array $p, string $k): bool => (MCC_FIRMS[$p['firm']]['class'] ?? 0) !== 1 || (MCC_FIRMS[$p['dream']]['class'] ?? 0) !== 2 || !isset($all[$p['rival']]) || $p['rival'] === $k, ARRAY_FILTER_USE_BOTH);
+    check(count($all) === 12 && $bad === [], 'each of the twelve has a company to open, a giant after it, and one of the others to beat', array_keys($bad));
+    $long = array_filter(array_keys($all), fn (string $k): bool => cast_words_wrong(cast_about_them($k), 20, 400) !== null || cast_words_wrong($all[$k]['tag'], 5, 120) !== null || str_contains(cast_about_them($k), ' you '));
+    check($long === [], 'what is said of them can be read by everybody', array_map('cast_about_them', $long));
+    $id = $who['jonah'];
+    $plan = fn (): string => implode(' ', cast_plan(cast_row('jonah'), $db->row('SELECT * FROM `users` WHERE `userid` = ?', [$id])));
+    $db->exec('DELETE FROM `v4_cast_log`');
+    $db->exec('UPDATE `users` SET `level` = 2, `money` = 5000, `bankmoney` = 0, `job` = 0, `course` = 0, `energy` = `maxenergy`, `brave` = 0 WHERE `userid` = ?', [$id]);
+    $p = $plan();
+    check(str_contains($p, 'Garage, $140,000. You still need level 8 and $135,000 more') && str_contains($p, 'no job') && str_contains($p, 'energy to spend') && !str_contains($p, 'nerve to spend') && str_contains($p, 'too much in your pocket') && str_contains($p, 'Your rival: Vera Lindqvist (AI)') && !str_contains($p, 'last 12'), 'the plan says how far it is, what to see to, and how the rival does', $p);
+    check(str_contains(cast_aim_line('jonah', ['level' => 2, 'money' => 14000, 'bankmoney' => -1], []), 'Saving for a garage: 10% of the money, and level 8 to reach.'), 'and everybody can see how far it is', cast_aim_line('jonah', ['level' => 2, 'money' => 14000, 'bankmoney' => -1], []));
+    for ($i = 0; $i < 9; $i++) {
+        cast_note('jonah', 'Try a crime on criminal.php', 'It came off.', true, 'criminal.php');
+    }
+    check(str_contains($plan(), '9 of your last 12 moves on criminal.php'), 'who does nothing but one thing is told so', $plan());
+    $db->exec('UPDATE `users` SET `level` = 8, `money` = 5000, `bankmoney` = 150000 WHERE `userid` = ?', [$id]);
+    check(str_contains($plan(), 'take the money out of the bank'), 'with the money in the bank they are told to fetch it', $plan());
+    $db->exec('UPDATE `users` SET `money` = 155000, `bankmoney` = 0 WHERE `userid` = ?', [$id]);
+    check(str_contains($plan(), 'You can open it now: business.php?new&k=garage'), 'and with it in the pocket, to open the doors', $plan());
+    // and they can: by the page, as they would
+    $got = cast_page_run($id, 'GET', 'business.php?new&k=garage', []);
+    $r = cast_read($got['body'], $got['url']);
+    $form = array_filter($r['things'], fn (array $t): bool => $t['k'] === 'form' && in_array('name', array_column($t['fields'], 'n'), true));
+    $did = $form ? cast_press($id, $r['things'], $got['url'], (int)array_key_first($form), [['name' => 'name', 'value' => 'Pike Impossible Motors']]) : ['ok' => false, 'why' => $got['why'], 'what' => ''];
+    $f = cast_firms()[$id]['firm'] ?? null;
+    check($did['ok'] && $f !== null && $f['kind'] === 'garage' && $f['name'] === 'Pike Impossible Motors' && str_starts_with($did['what'], 'Run the company on business.php'), 'one of them opens a company of their own', [$did['why'], $did['what'], $f]);
+    check(str_contains($plan(), 'You own Pike Impossible Motors (business.php?f=') && str_contains($plan(), 'Your next company: Airline'), 'and wants the giant next', $plan());
+    $got = cast_page_run($id, 'GET', 'business.php?f=' . ($f['id'] ?? 0), []);
+    check($got['ok'] && str_contains($got['body'], 'Pike Impossible Motors'), 'the page named in the plan is theirs to run', $got['why']);
+    check(str_contains(cast_public_page(), 'Pike Impossible Motors') && str_contains(cast_staff_one('jonah', '', fn (): string => ''), 'What they are working on'), 'the city and the staff can both see it');
+    $brief = cast_brief(cast_row('vera'), $db->row('SELECT * FROM `users` WHERE `userid` = ?', [$who['vera']]), time());
+    check(count($brief['plan'] ?? []) >= 2 && strlen((string)json_encode($brief['plan'])) < 1500, 'it goes with every question, and is short', $brief['plan'] ?? null);
 }
 
 if ($part === 'words') {

@@ -134,12 +134,13 @@ function cast_above(array $levels): array
 
 function cast_public_page(): string
 {
-    $out = "<h3>The Twelve</h3><p class='lede'>Twelve characters who live here and are played by Claude, an AI. Nobody is behind them, and every one of their names ends in (AI).</p>";
+    $out = "<h3>The Twelve</h3><p class='lede'>Twelve characters who live here and are played by Claude, an AI. Each of them means to own a company, and then a bigger one. Nobody is behind them, and every one of their names ends in (AI).</p>";
     $rows = array_filter(cast_rows(), fn (array $r): bool => $r['state'] !== 'away' && isset(cast_people()[$r['key']]));
     if (!$rows) {
         return $out . talk_empty('users', 'None of them are here', cast_on() ? 'They are on the train. The first arrives within minutes.' : 'They have not come to town. The city manages without.');
     }
     people_prime(array_keys($rows));
+    $firms = cast_firms();
     $above = cast_above(array_column($rows, 'level'));
     $out .= cast_on() ? '' : "<p class='ca-off'><b>Asleep.</b> They are where they stood when the lights went out, and they do nothing until somebody puts them on again.</p>";
     $out .= "<h4>How they are doing</h4><ol class='ca-table'>";
@@ -148,7 +149,7 @@ function cast_public_page(): string
         $n++;
         $p = $above[(int)$r['level']];
         $busy = (int)$r['hospital'] > 0 ? 'in hospital' : ((int)$r['jail'] > 0 ? 'in jail' : ((int)$r['laston'] > 0 ? 'seen ' . talk_ago((int)$r['laston']) : 'just off the train'));
-        $out .= "<li><b class='ca-n'>{$n}</b><a class='ca-face' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, 56) . "</a><div class='ca-who'><a href='viewuser.php?u={$id}'>" . plate_name($id, (string)$r['username']) . '</a><small>' . e(cast_people()[$r['key']]['tag']) . "</small></div>
+        $out .= "<li><b class='ca-n'>{$n}</b><a class='ca-face' href='viewuser.php?u={$id}' tabindex='-1' aria-hidden='true'>" . art_face_img($id, 56) . "</a><div class='ca-who'><a href='viewuser.php?u={$id}'>" . plate_name($id, (string)$r['username']) . '</a><small>' . e(cast_people()[$r['key']]['tag']) . "</small><small class='ca-aim'>" . cast_aim_line((string)$r['key'], $r, $firms[$id] ?? []) . "</small></div>
             <div class='ca-lv'><b>Level " . number_format((int)$r['level']) . '</b><small>' . money_formatter((int)$r['money']) . ' on ' . ($r['gender'] === 'Female' ? 'her' : 'him') . ", {$busy}</small></div>
             <div class='ca-of'><span class='bar' style='--v:{$p}%;--c:var(--c-will)'><i></i></span><small>Above {$p}% of residents</small></div></li>";
     }
@@ -340,6 +341,7 @@ function cast_staff_page(string $see = '', string $said = ''): string
     $out .= '<h4>Each of them</h4>';
     $rows = array_column(cast_rows(), null, 'key');
     $coming = array_column($db->all("SELECT `key`, `due`, `why` FROM `v4_cast` WHERE `userid` = 0"), null, 'key');
+    $soon = !function_exists('cast_may_spend') || cast_may_spend(time(), MCC_CAST_SITTING) ? 'in a moment' : 'when there is money for it: the month\'s limit is spread over its days and hours';
     $words = ['here' => 'Here', 'paused' => 'Paused', 'away' => 'Sent away'];
     $out .= "<ul class='tw-list'>";
     foreach (array_keys($rows + cast_people()) as $key) {
@@ -352,7 +354,7 @@ function cast_staff_page(string $see = '', string $said = ''): string
         $id = (int)$r['userid'];
         $today = (string)$r['day'] === date('Y-m-d');
         $out .= "<li class='{$r['state']}'>" . art_face_img($id, 52) . "<div class='tw-who'><b><a href='viewuser.php?u={$id}'>" . e((string)$r['username']) . '</a></b><small>' . $words[$r['state']] . ", level {$r['level']}, " . money_formatter((int)$r['money'] + max(0, (int)$r['bankmoney'])) . '. ' . staff_count($today ? (int)$r['moves'] : 0, 'move') . ', ' . staff_count($today ? (int)$r['letters'] : 0, 'letter') . ' and ' . staff_count($today ? (int)$r['fights'] : 0, 'fight') . ' with players today'
-            . ($r['state'] === 'here' && $s['on'] ? '. Next ' . ((int)$r['due'] > time() ? 'in ' . fair_left((int)$r['due'] - time()) : 'in a moment') : '') . '.</small>'
+            . ($r['state'] === 'here' && $s['on'] ? '. Next ' . ((int)$r['due'] > time() ? 'in ' . fair_left((int)$r['due'] - time()) : $soon) : '') . '.</small>'
             . ((int)$r['last'] > 0 ? '<p>' . text_show((string)$r['what']) . ((string)$r['came'] !== '' ? '<br /><small>' . text_show((string)$r['came']) . '</small>' : '') . ' <small>' . talk_ago((int)$r['last']) . '</small></p>' : '') . ((string)$r['why'] !== '' ? "<p class='tw-why'>" . text_show((string)$r['why']) . '</p>' : '') . "</div><div class='tw-do'><a class='btn ghost' href='staff_twelve.php?see={$key}'>Today</a>"
             . ($r['state'] === 'away' ? $button('Bring back', ['do' => 'back', 'who' => $key]) : $button($r['state'] === 'paused' ? 'Go on' : 'Pause', ['do' => $r['state'] === 'paused' ? 'go' : 'pause', 'who' => $key]) . $button('Send away', ['do' => 'away', 'who' => $key])) . '</div></li>';
     }
@@ -379,7 +381,8 @@ function cast_staff_one(string $key, string $said, callable $button): string
     if ($c === null || (int)$c['userid'] === 0) {
         return $out . "<p class='quiet'>Not here yet.</p>";
     }
-    $out .= '<h4>What they keep in mind</h4><p>' . (trim((string)$c['notes']) === '' ? 'Nothing so far.' : nl2br(text_show((string)$c['notes']))) . '</p>';
+    $u = $db->row('SELECT * FROM `users` WHERE `userid` = ?', [$c['userid']]);
+    $out .= '<h4>What they are working on</h4>' . ($u === null ? '' : "<ul class='plain'>" . implode('', array_map(fn (string $l): string => '<li>' . text_show(writer_in($l)) . '</li>', cast_plan($c, $u))) . '</ul>') . '<h4>What they keep in mind</h4><p>' . (trim((string)$c['notes']) === '' ? 'Nothing so far.' : nl2br(text_show((string)$c['notes']))) . '</p>';
     $did = $db->all('SELECT `at`, `kind`, `who`, `page`, `what`, `came`, `ok` FROM `v4_cast_log` WHERE `key` = ? AND `at` >= ? ORDER BY `at` DESC, `id` DESC LIMIT ' . MCC_CAST_LOG, [$key, (int)strtotime('today')]);
     $out .= '<h4>Today</h4>' . (count($did) === MCC_CAST_LOG ? '<p class="quiet">The last ' . MCC_CAST_LOG . '.</p>' : '') . staff_table(['When', 'Did', 'What came of it', 'Where'], array_map(fn (array $l): array => [date('H:i', (int)$l['at']),
         text_show((string)$l['what']) . ((int)$l['who'] > 0 ? " <a href='viewuser.php?u={$l['who']}'>#{$l['who']}</a>" : ''), ((int)$l['ok'] ? '' : "<b class='tw-why'>Failed.</b> ") . text_show((string)$l['came']), e((string)$l['page'])], $did), 'Nothing yet today.');

@@ -16,21 +16,57 @@ const MCC_CAST_JOB = 'cast';               // what their requests are called in 
 const MCC_CAST_TRAIN = 300;                // seconds between one arriving and the next: twelve of them within the hour
 /**
  * Who they are. name: without the mark (cast_full() has it on). nature and goal: said to the one who plays them, after "You are" and "What you want".
- * tag: a line about them for everybody.
+ * tag: a line about them for everybody. firm: the company they save up for first, and dream: the giant after it (MCC_FIRMS). rival: the one of them they mean to beat.
  */
 const MCC_CAST = [
-    'dutch' => ['name' => 'Dutch Calloway', 'sex' => 'Male', 'nature' => 'a big, loud, generous man who thinks loyalty is the only currency', 'goal' => 'to build a gang of your own (or rise in one) and have people say your name with care', 'tag' => 'Loud, generous, and counting who stays loyal.'],
-    'vera' => ['name' => 'Vera Lindqvist', 'sex' => 'Female', 'nature' => 'cool, exact, reads every price twice, never raises her voice', 'goal' => 'to own a company and be the richest of the newcomers, by honest arithmetic', 'tag' => 'Reads every price twice. Has never raised her voice.'],
-    'rook' => ['name' => 'Rook Abernathy', 'sex' => 'Male', 'nature' => 'restless, proud, easily insulted, trains like a fighter', 'goal' => 'to be the one nobody wants to meet in the street: strength, weapons, won fights', 'tag' => 'Trains like a fighter, and is easily insulted.'],
-    'mags' => ['name' => 'Mags Tolliver', 'sex' => 'Female', 'nature' => 'warm, sly, remembers every favour, a born organiser', 'goal' => 'to get people working together, collect favours, and end up running something', 'tag' => 'Remembers every favour, in both directions.'],
-    'silas' => ['name' => 'Silas Quill', 'sex' => 'Male', 'nature' => 'charming, patient, morally flexible, a con man who dislikes violence', 'goal' => 'to climb by crime and cunning without ever spending a night in a cell', 'tag' => 'Charming, patient, and never where the police are.'],
-    'nina' => ['name' => 'Nina Fairweather', 'sex' => 'Female', 'nature' => 'kind, stubborn, believes a bad city can be made better', 'goal' => 'to earn honestly, help those who are down, and prove kindness is not stupidity', 'tag' => 'Thinks this city can be made better. Has been told.'],
-    'bram' => ['name' => 'Bram Oakes', 'sex' => 'Male', 'nature' => 'slow-spoken, steady as a wall, hates gambling', 'goal' => 'to do the same sensible things every day and quietly end up ahead', 'tag' => 'The same sensible things, every day.'],
-    'odette' => ['name' => 'Odette Marsh', 'sex' => 'Female', 'nature' => 'curious, nosy, a born reporter who writes to everybody', 'goal' => 'to know everybody and everything: who runs the city, who is rising, who is lying', 'tag' => 'Wants to know who runs the city, and who is lying.'],
-    'jonah' => ['name' => 'Jonah Pike', 'sex' => 'Male', 'nature' => 'a dreamer with itchy feet and a sailor\'s luck', 'goal' => 'to travel, trade between the cities, and see all of them', 'tag' => 'Itchy feet, and a sailor\'s luck.'],
-    'cleo' => ['name' => 'Cleo Vantage', 'sex' => 'Female', 'nature' => 'glamorous, vain, funny, spends before she earns', 'goal' => 'to be famous and be seen to be: clothes, a fine house, a name on the lists', 'tag' => 'Spends it before she earns it, and looks well on it.'],
-    'walt' => ['name' => 'Walt Finnegan', 'sex' => 'Male', 'nature' => 'a cheerful gambler, superstitious, always sure of the next one', 'goal' => 'to win big on something: cards, dogs, races, shares, and to keep it this time', 'tag' => 'Always sure of the next one.'],
-    'ivy' => ['name' => 'Ivy Sorrow', 'sex' => 'Female', 'nature' => 'quiet, watchful, forgets nothing and forgives slowly', 'goal' => 'to find out who has the real power in this city, get close to them, and take some', 'tag' => 'Forgets nothing. Forgives slowly.'],
+    'dutch' => ['name' => 'Dutch Calloway', 'sex' => 'Male', 'firm' => 'cart', 'dream' => 'casino', 'rival' => 'mags',
+        'nature' => 'a big, loud, generous boss who feeds his people first and thinks loyalty is the only currency',
+        'goal' => 'to own a company people beg to work for, then a casino with your name over the door',
+        'tag' => 'Pays well, shouts often, and counts who stays loyal.'],
+    'vera' => ['name' => 'Vera Lindqvist', 'sex' => 'Female', 'firm' => 'stand', 'dream' => 'rig', 'rival' => 'jonah',
+        'nature' => 'cool, exact, an investor who reads every price twice and never raises her voice',
+        'goal' => 'to be the richest of the Twelve by honest arithmetic: a small company run perfectly, then an oil rig bought at the right moment',
+        'tag' => 'Reads every price twice. Has never raised her voice.'],
+    'rook' => ['name' => 'Rook Abernathy', 'sex' => 'Male', 'firm' => 'garage', 'dream' => 'mine', 'rival' => 'bram',
+        'nature' => 'restless, proud, up at five, trains like a fighter and runs his business like a fight',
+        'goal' => 'to build a garage into the hardest working firm in the city, then a mine, and be beaten by nobody at anything',
+        'tag' => 'First in, last out, and easily insulted.'],
+    'mags' => ['name' => 'Mags Tolliver', 'sex' => 'Female', 'firm' => 'laundry', 'dream' => 'airline', 'rival' => 'dutch',
+        'nature' => 'warm, sly, remembers every favour, came up from nothing and never lets anybody forget it',
+        'goal' => 'to build an empire on favours: a laundry first, then an airline, with everybody owing you something',
+        'tag' => 'Came up from nothing. Remembers every favour.'],
+    'silas' => ['name' => 'Silas Quill', 'sex' => 'Male', 'firm' => 'laundry', 'dream' => 'casino', 'rival' => 'walt',
+        'nature' => 'charming, patient, a dealmaker who could sell a man his own hat and dislikes violence',
+        'goal' => 'to talk your way from a laundry with two sets of books to the biggest casino in the city, without a night in a cell',
+        'tag' => 'Could sell you your own hat. You would thank him.'],
+    'nina' => ['name' => 'Nina Fairweather', 'sex' => 'Female', 'firm' => 'cart', 'dream' => 'mine', 'rival' => 'silas',
+        'nature' => 'kind, stubborn, works twice the hours of anybody and believes a bad city can be made better',
+        'goal' => 'to prove a boss can be decent and still win: good wages, honest books, then a mine where everybody comes up again',
+        'tag' => 'Good wages, honest books, and up before you are.'],
+    'bram' => ['name' => 'Bram Oakes', 'sex' => 'Male', 'firm' => 'garage', 'dream' => 'mine', 'rival' => 'rook',
+        'nature' => 'slow-spoken, steady as a wall, hates gambling and hates waste more',
+        'goal' => 'to do the same sensible things every day, own a garage with no debts, then a mine, and quietly end up ahead of all of them',
+        'tag' => 'The same sensible things, every day. It adds up.'],
+    'odette' => ['name' => 'Odette Marsh', 'sex' => 'Female', 'firm' => 'stand', 'dream' => 'rig', 'rival' => 'ivy',
+        'nature' => 'curious, nosy, a born newspaperwoman who writes to everybody and prints half of it in her head',
+        'goal' => 'to be the one who knows everything and sells it: a newsstand first, then money enough for an oil rig and the ear of whoever runs the city',
+        'tag' => 'Knows who runs the city, and what it would cost.'],
+    'jonah' => ['name' => 'Jonah Pike', 'sex' => 'Male', 'firm' => 'garage', 'dream' => 'airline', 'rival' => 'vera',
+        'nature' => 'an inventor and a dreamer who sleeps at the workshop, promises the impossible by Friday, takes enormous risks, argues with everybody and is right just often enough',
+        'goal' => 'to build machines nobody believes in: a garage first, then an airline to every city there is, whatever it costs and whoever laughs',
+        'tag' => 'Sleeps at the workshop. Promises it by Friday.'],
+    'cleo' => ['name' => 'Cleo Vantage', 'sex' => 'Female', 'firm' => 'cart', 'dream' => 'airline', 'rival' => 'jonah',
+        'nature' => 'glamorous, vain, funny, a showwoman who knows that a name sells better than the goods',
+        'goal' => 'to turn being looked at into money: a small stand everybody talks about, then an airline with champagne in it',
+        'tag' => 'Her name is the business. Business is good.'],
+    'walt' => ['name' => 'Walt Finnegan', 'sex' => 'Male', 'firm' => 'stand', 'dream' => 'casino', 'rival' => 'silas',
+        'nature' => 'a cheerful gambler, superstitious, who bets on himself every time and always gets up again',
+        'goal' => 'to stop being the man at the table and become the man who owns it: a newsstand, then a casino',
+        'tag' => 'Went broke twice before breakfast. Owns the breakfast now.'],
+    'ivy' => ['name' => 'Ivy Sorrow', 'sex' => 'Female', 'firm' => 'stand', 'dream' => 'rig', 'rival' => 'odette',
+        'nature' => 'quiet, watchful, a strategist who forgets nothing and forgives slowly',
+        'goal' => 'to own things quietly until it turns out that you own most of it: a newsstand, an oil rig, and a friend in office',
+        'tag' => 'Says little. Owns more than you think.'],
 ];
 
 /* ---- names ---- */
@@ -235,4 +271,43 @@ function cast_open(string $key, int $now): int|string
         }
         return $id;
     });
+}
+
+/* ---- what they are working towards ---- */
+
+/** Their companies, of all of them: [account => ['firm' => row or null, 'dream' => row or null]], a row being id, name, kind and state. One query. */
+function cast_firms(): array
+{
+    global $db;
+    $ids = cast_ids();
+    $out = [];
+    foreach ($ids ? $db->all("SELECT `id`, `owner`, `class`, `name`, `kind`, `state` FROM `v4_firms` WHERE `state` <> 'closed' AND `owner` IN (" . implode(',', array_map('intval', $ids)) . ') ORDER BY `id`') : [] as $f) {
+        $out[(int)$f['owner']][(int)$f['class'] === 2 ? 'dream' : 'firm'] = $f;
+    }
+    return $out;
+}
+
+/** What comes next for one of them on the way to their company, or to the giant after it: ['kind', 'which' => firm or dream, 'level' and 'price' it takes, 'has' => what they own], or null when they own both. */
+function cast_aim(string $key, array $owns): ?array
+{
+    $p = cast_people()[$key];
+    foreach (['firm', 'dream'] as $which) {
+        if (!isset($owns[$which])) {
+            return ['kind' => $p[$which], 'which' => $which, 'level' => (int)MCC_FIRMS[$p[$which]]['level'], 'price' => (int)MCC_FIRMS[$p[$which]]['price']];
+        }
+    }
+    return null;
+}
+
+/** That, in a line for people to read. $r: a row with level, money and bankmoney. In HTML. */
+function cast_aim_line(string $key, array $r, array $owns): string
+{
+    $has = implode(' and ', array_map(fn (array $f): string => "<a href='firms.php?f={$f['id']}'>" . e((string)$f['name']) . '</a>', array_filter([$owns['firm'] ?? null, $owns['dream'] ?? null])));
+    $aim = cast_aim($key, $owns);
+    if ($aim === null) {
+        return "Owns {$has}.";
+    }
+    $name = strtolower(MCC_FIRMS[$aim['kind']]['name']);
+    $got = min(100, intdiv(100 * ((int)$r['money'] + max(0, (int)$r['bankmoney'])), $aim['price']));
+    return ($has !== '' ? "Owns {$has}. " : '') . 'Saving for ' . (in_array($name[0], ['a', 'o'], true) ? 'an ' : 'a ') . "{$name}: {$got}% of the money" . ((int)$r['level'] < $aim['level'] ? ", and level {$aim['level']} to reach" : '') . '.';
 }
