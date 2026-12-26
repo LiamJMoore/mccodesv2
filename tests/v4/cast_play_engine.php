@@ -295,7 +295,7 @@ if ($part === 'plans') {
     check(str_contains($plan(), 'You own Pike Impossible Motors (business.php?f=') && str_contains($plan(), 'Your next company: Airline'), 'and wants the giant next', $plan());
     $got = cast_page_run($id, 'GET', 'business.php?f=' . ($f['id'] ?? 0), []);
     check($got['ok'] && str_contains($got['body'], 'Pike Impossible Motors'), 'the page named in the plan is theirs to run', $got['why']);
-    check(str_contains(cast_public_page(), 'Pike Impossible Motors') && str_contains(cast_staff_one('jonah', '', fn (): string => ''), 'What they are working on'), 'the city and the staff can both see it');
+    check(str_contains(cast_public_page(), 'Pike Impossible Motors'), 'and the city can see it');
     $brief = cast_brief(cast_row('vera'), $db->row('SELECT * FROM `users` WHERE `userid` = ?', [$who['vera']]), time());
     check(count($brief['plan'] ?? []) >= 2 && strlen((string)json_encode($brief['plan'])) < 1500, 'it goes with every question, and is short', $brief['plan'] ?? null);
 }

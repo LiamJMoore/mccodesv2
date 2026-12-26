@@ -105,6 +105,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     check("There is none in config.php" in body and "sk-ant" not in body, "and whether there is a key, and nothing of it")
     key = sql(f"SELECT `key` FROM v4_cast WHERE userid = {who}")[0][0]
     body = a.get(f"{STAFF}?see={key}")[2]
+    check("What they are working on" in body and "Your next company: " in body, "staff can read what one of them is working towards", re.sub(r"<[^>]+>", " ", body)[-900:])
     check("Trained &lt;i&gt;strength" in body and "gym.php" in body and "What they keep in mind" in body, "everything one did today, as plain text")
     check("for &#8364;5" in body and "&amp;#8364;" not in body + a.get(STAFF)[2], "with its letters as they were")
     (_, _, body), _ = a.form(STAFF, {"do": "cap", "cap": "9999"})

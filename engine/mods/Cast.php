@@ -33,7 +33,7 @@ const MCC_CAST = [
         'tag' => 'First in, last out, and easily insulted.'],
     'mags' => ['name' => 'Mags Tolliver', 'sex' => 'Female', 'firm' => 'laundry', 'dream' => 'airline', 'rival' => 'dutch',
         'nature' => 'warm, sly, remembers every favour, came up from nothing and never lets anybody forget it',
-        'goal' => 'to build an empire on favours: a laundry first, then an airline, with everybody owing you something',
+        'goal' => 'to build an empire on favours: a laundry first, then an airline, with half the city in debt for it',
         'tag' => 'Came up from nothing. Remembers every favour.'],
     'silas' => ['name' => 'Silas Quill', 'sex' => 'Male', 'firm' => 'laundry', 'dream' => 'casino', 'rival' => 'walt',
         'nature' => 'charming, patient, a dealmaker who could sell a man his own hat and dislikes violence',
@@ -65,7 +65,7 @@ const MCC_CAST = [
         'tag' => 'Went broke twice before breakfast. Owns the breakfast now.'],
     'ivy' => ['name' => 'Ivy Sorrow', 'sex' => 'Female', 'firm' => 'stand', 'dream' => 'rig', 'rival' => 'odette',
         'nature' => 'quiet, watchful, a strategist who forgets nothing and forgives slowly',
-        'goal' => 'to own things quietly until it turns out that you own most of it: a newsstand, an oil rig, and a friend in office',
+        'goal' => 'to own things quietly until everything turns out to have the same owner: a newsstand, an oil rig, and a friend in office',
         'tag' => 'Says little. Owns more than you think.'],
 ];
 
