@@ -180,7 +180,7 @@ function string_moves(array $was, array $now, int $city = 0, array $gangs = []):
 const MCC_STRING_TIMES = ['boom' => 'booming', 'even' => 'ordinary', 'slump' => 'on its knees'];
 
 /** What a string of each kind has written down in the record: its own story, which comes before whatever else happened in the city meanwhile. */
-const MCC_STRING_OWN = ['flood' => ['flood', 'gate'], 'sick' => ['sick'], 'war' => ['war', 'won'], 'gang' => ['taken', 'heir', 'vote'], 'hall' => ['fell', 'government', 'broke'], 'scandal' => ['scandal', 'fell'], 'robbery' => ['robbery'], 'crack' => ['crackdown']];
+const MCC_STRING_OWN = ['vote' => ['snap', 'elected', 'government', 'fell'], 'flood' => ['flood', 'gate'], 'sick' => ['sick'], 'war' => ['war', 'won'], 'gang' => ['taken', 'heir', 'vote'], 'hall' => ['fell', 'government', 'broke'], 'scandal' => ['scandal', 'fell'], 'robbery' => ['robbery'], 'crack' => ['crackdown']];
 
 /** The lines in the city's record from after $from until $until, $n of them, oldest first: [['at', 'field', 'line', 'weight', 'city'], ...]. Those a string of this $kind writes come first, and then the weightiest. */
 function string_lines(int $from, int $until, int $n = 30, string $kind = ''): array

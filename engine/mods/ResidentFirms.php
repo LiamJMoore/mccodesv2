@@ -1035,18 +1035,20 @@ function resident_firm_crew(array &$f): void
     }
     $level = MCC_FIRMS[$f['kind']]['level'];
     $ready = array_map('intval', array_column($db->all('SELECT `h`.`userid` FROM `v4_resident_hands` AS `h` INNER JOIN `users` AS `u` ON `u`.`userid` = `h`.`userid` WHERE `h`.`firm` = ? AND `u`.`level` >= ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0 ORDER BY `u`.`level` DESC, `h`.`userid` LIMIT ' . count($free), [$f['id'], $level]), 'userid'));
+    $took = 0;
     foreach ($free as $post) {
         if (!resident_firm_room($f, MCC_FIRMS[$f['kind']]['posts'][$post][4])) {
-            return;                                                      // a chair stays empty rather than unpaid
+            break;                                                       // a chair stays empty rather than unpaid
         }
         $who = array_shift($ready) ?? resident_firm_pick($level, $f['city']);
         if ($who === 0) {
-            return;
+            break;
         }
         resident_hands_leave($who);                                      // one job each
         $ask = ['firm' => $f['id'], 'userid' => $who, 'post' => $post, 'wage' => MCC_FIRMS[$f['kind']]['posts'][$post][4], 'side' => 'asks', 'at' => time()];
-        firm_hire($f, ['id' => $db->insert('v4_firm_asks', $ask)] + $ask);
+        is_array(firm_hire($f, ['id' => $db->insert('v4_firm_asks', $ask)] + $ask)) && $took++;
     }
+    $took > 0 && resident_book('taken', 0, $took);
 }
 
 /**

@@ -67,6 +67,48 @@ function hall_policy(string $key): array
     return MCC_HALL_POLICIES[$key] ?? MCC_HALL_CARETAKER;
 }
 
+/**
+ * The election that has been called for today, as far as it is about this city (0: any), or null: ['id' => its row in v4_strings, 'key' => what stands where a week does in the tables of an
+ * election, 'began', 'posters' (until when), 'ends', 'cities']. From a setting that is there already: no query. The key begins with a letter, after every week, so Monday's count never takes it for one of its own.
+ */
+function hall_snap(int $city = 0, ?int $now = null): ?array
+{
+    global $set;
+    $s = explode(':', (string)($set['engine_hall_snap'] ?? ''));
+    if (count($s) !== 5) {
+        return null;
+    }
+    [$id, $began, $posters, $ends] = array_map(intval(...), $s);
+    $cities = array_map(intval(...), explode(',', $s[4]));
+    return ($now ?? time()) < $ends && ($city === 0 || in_array($city, $cities, true)) ? ['id' => $id, 'key' => hall_snap_key($id), 'began' => $began, 'posters' => $posters, 'ends' => $ends, 'cities' => $cities] : null;
+}
+
+function hall_snap_key(int $id): string
+{
+    return sprintf('S%07d', $id);
+}
+
+/** The election a player or a resident in this city takes part in now: the one called for today if there is one, and next week's if not. */
+function hall_ahead(int $city, ?int $now = null): string
+{
+    return hall_snap($city, $now)['key'] ?? hall_next_week($now);
+}
+
+/** Inside a transaction, before anything else is held: whether the ballot is still open. Next week's always is. The one called for today is held until the transaction is over, so the count does not begin meanwhile. */
+function hall_held(string $week): bool
+{
+    global $db;
+    return $week[0] !== 'S' || $db->value("SELECT `id` FROM `v4_strings` WHERE `id` = ? AND `ended` = 0 AND `phase` = 'polls' FOR UPDATE", [(int)substr($week, 1)]) !== null;
+}
+
+/** How far the election in a city has got, in days of a week (0 to 7). One that takes an hour has its seven days in that hour. */
+function hall_gone(int $city, ?int $now = null): float
+{
+    $now ??= time();
+    $snap = hall_snap($city, $now);
+    return $snap === null ? 7 - turf_week_left($now) / 86400 : max(0.0, min(7.0, 7 * ($now - $snap['began']) / max(1, $snap['ends'] - $snap['began'])));
+}
+
 /** The week after this one, which this week's election decides. */
 function hall_next_week(?int $now = null): string
 {
@@ -74,9 +116,11 @@ function hall_next_week(?int $now = null): string
     return turf_week((int)strtotime('next monday', strtotime(date('Y-m-d', $now))) + 43200);
 }
 
-function hall_posters_open(?int $now = null): bool
+function hall_posters_open(?int $now = null, int $city = 0): bool
 {
-    return turf_week_left($now) > MCC_HALL_POSTERS_CLOSE;
+    $now ??= time();
+    $snap = $city > 0 ? hall_snap($city, $now) : null;
+    return $snap !== null ? $now < $snap['posters'] : turf_week_left($now) > MCC_HALL_POSTERS_CLOSE;
 }
 
 /** What a policy or a work does, as [good?, words]: longer stays are bad news although the number behind them is negative too. */
@@ -220,25 +264,37 @@ function hall_stand(int $userid, string $pledge, string $policy, ?int $now = nul
     if (!isset(MCC_HALL_POLICIES[$policy])) {
         return 'Pick the policy you would run.';
     }
-    if (!hall_posters_open($now)) {
-        return 'It is too late for new posters. Today is for voting; stand again tomorrow.';
+    $city = (int)$db->value('SELECT `location` FROM `users` WHERE `userid` = ?', [$userid], 0);
+    $week = hall_ahead($city, $now);
+    if (!hall_posters_open($now, $city)) {
+        return $week[0] === 'S' ? 'It is too late for new posters. What is left of the time is for voting.' : 'It is too late for new posters. Today is for voting; stand again tomorrow.';
     }
-    $why = 'Your poster is already up this week.';
-    $city = 0;
-    $ok = $db->attempt(function () use ($db, $userid, $pledge, $policy, $party, $now, &$why, &$city) {
-        $me = $db->row('SELECT `level`, `signedup`, `location` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
+    $why = $week[0] === 'S' ? 'Your poster is already up.' : 'Your poster is already up this week.';
+    $ok = $db->attempt(function () use ($db, $userid, $pledge, $policy, $party, $now, $week, $city, &$why) {
+        if (!hall_held($week)) {
+            $why = 'The ballot has just closed.';
+            return false;
+        }
+        $me = $db->row('SELECT `username`, `level`, `signedup`, `location` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
         if ($me === null || (int)$me['level'] < MCC_HALL_STAND_LEVEL) {
             $why = 'You need to be level ' . MCC_HALL_STAND_LEVEL . ' to stand.';
             return false;
         }
-        if ((int)$me['signedup'] > $now - MCC_HALL_STAND_DAYS * 86400) {
+        if ((int)$me['signedup'] > $now - MCC_HALL_STAND_DAYS * 86400 && !resident_named($me['username'])) {      // residents have lived here all their lives, whenever they were written down
             $why = 'Nobody here knows you yet. You can stand ' . MCC_HALL_STAND_DAYS . ' days after signing up.';
             return false;
         }
-        $city = (int)$me['location'];
+        if ((int)$me['location'] !== $city) {
+            $why = 'You have just left town.';
+            return false;
+        }
+        if ($week[0] === 'S' && $db->value('SELECT 1 FROM `v4_hall_terms` WHERE `week` = ? AND `userid` = ? AND `ousted` = 0 AND `city` NOT IN (' . implode(', ', hall_snap($city, $now)['cities'] ?? [0]) . ') LIMIT 1', [turf_week($now), $userid]) !== null) {
+            $why = 'You are Don of another city this week. One desk each.';
+            return false;
+        }
         // one poster a week, whichever city: the primary key refuses a second
         if ($db->exec('INSERT IGNORE INTO `v4_hall_candidates` (`week`, `userid`, `city`, `pledge`, `policy`, `deposit`, `at`, `party`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                [hall_next_week($now), $userid, $city, substr($pledge, 0, MCC_HALL_PLEDGE_LENGTH), $policy, MCC_HALL_DEPOSIT, $now, $party]) !== 1) {
+                [$week, $userid, $city, substr($pledge, 0, MCC_HALL_PLEDGE_LENGTH), $policy, MCC_HALL_DEPOSIT, $now, $party]) !== 1) {
             return false;
         }
         if (!wallet_take($userid, 'money', MCC_HALL_DEPOSIT)) {
@@ -273,7 +329,7 @@ function hall_cast(int $userid, string $week, int $candidate, array $first, stri
     global $db;
     $why = null;
     $ok = $db->attempt(function () use ($db, $userid, $week, $candidate, $first, $sql, $with, &$why): bool {
-        if ($db->value(...$first) === null || $db->exec($sql, $with) !== 1) {
+        if (!hall_held($week) || $db->value(...$first) === null || $db->exec($sql, $with) !== 1) {
             return false;
         }
         $behind = array_map('intval', array_column($db->all('SELECT `voter` FROM `v4_hall_votes` WHERE `week` = ? AND `candidate` = ?', [$week, $candidate]), 'voter'));
@@ -287,12 +343,12 @@ function hall_cast(int $userid, string $week, int $candidate, array $first, stri
     return null;
 }
 
-/** One vote a week, in the city the player is in. Null when counted, or why not. */
+/** One vote a week, in the city the player is in, and one in an election that is called in between. Null when counted, or why not. */
 function hall_vote(int $userid, int $candidate, ?int $now = null): ?string
 {
     global $db;
     $now ??= time();
-    $week = hall_next_week($now);
+    $week = hall_ahead((int)$db->value('SELECT `location` FROM `users` WHERE `userid` = ?', [$userid], 0), $now);
     // the rules are in the statement itself, and the primary key (week, voter) takes one vote however many are sent
     return hall_cast($userid, $week, $candidate, ['SELECT 1 FROM `v4_hall_candidates` WHERE `week` = ? AND `userid` = ? FOR UPDATE', [$week, $candidate]],
         'INSERT IGNORE INTO `v4_hall_votes` (`week`, `voter`, `city`, `candidate`, `at`)
@@ -306,7 +362,7 @@ function hall_vote_no(int $userid, string $week): string
 {
     global $db;
     if ($db->value('SELECT `voter` FROM `v4_hall_votes` WHERE `week` = ? AND `voter` = ?', [$week, $userid]) !== null) {
-        return 'You have used your vote this week.';
+        return $week[0] === 'S' ? 'You have used your vote in this election.' : 'You have used your vote this week.';
     }
     $me = $db->row('SELECT `level`, `signedup` FROM `users` WHERE `userid` = ?', [$userid]);
     return hall_vote_bar($me) ?? 'That name is not on the ballot in the city you are in.';
@@ -492,7 +548,7 @@ function hall_recall(int $userid, int $city): array
 function hall_ballot(int $city, ?string $week = null): array
 {
     global $db;
-    $week ??= hall_next_week();
+    $week ??= hall_ahead($city);
     return $db->all('SELECT `c`.`userid`, `c`.`pledge`, `c`.`policy`, `c`.`party`, `c`.`at`, `u`.`username`, `u`.`level`, (SELECT COUNT(*) FROM `v4_hall_votes` AS `v` WHERE `v`.`week` = `c`.`week` AND `v`.`city` = `c`.`city` AND `v`.`candidate` = `c`.`userid`) AS `votes`
                      FROM `v4_hall_candidates` AS `c` INNER JOIN `users` AS `u` ON `u`.`userid` = `c`.`userid` WHERE `c`.`week` = ? AND `c`.`city` = ? ORDER BY `u`.`user_level` = 0, `c`.`at`, `c`.`userid` LIMIT 60', [$week, $city]);
 }
@@ -584,9 +640,12 @@ function hall_settle(?int $now = null): int
         $db->exec('DELETE FROM `v4_hall_works` WHERE `until` < ?', [$now - 28 * 86400]);
         return true;
     });
-    if (!$done) {
-        return 0;
-    }
+    return $done ? hall_announce($elected, $folk) : 0;
+}
+
+/** Tell the city who won. $elected and $folk: as hall_settle_new() leaves them. Returns how many of the first there are. */
+function hall_announce(array $elected, array $folk): int
+{
     $theirs = [];
     foreach ($elected as $one) {
         [$who, $city, $name, $votes, $policy, $called, $party, $said] = $one + [5 => '', 6 => '', 7 => ''];
@@ -612,9 +671,10 @@ function hall_settle(?int $now = null): int
 
 /**
  * The count in every city under the rules of HallCampaign.php, inside the changeover. $by_city has the players' and residents' posters with their votes. Adds those of them who won to
- * $elected and returns [city => name] of the characters who did.
+ * $elected and returns [city => name] of the characters who did. $only: these cities, for an election called in the middle of a week: whoever wins takes the office for the rest of $term,
+ * from a caretaker, a character or a resident, and never from a player.
  */
-function hall_settle_new(string $week, array $by_city, array &$elected, int $now): array
+function hall_settle_new(string $week, array $by_city, array &$elected, int $now, ?array $only = null, string $term = ''): array
 {
     global $db;
     $votes = hall_folk_votes($week);
@@ -624,13 +684,19 @@ function hall_settle_new(string $week, array $by_city, array &$elected, int $now
     $folk = [];
     foreach ($db->all('SELECT `cityid`, `cityname` FROM `cities` ORDER BY `cityid`') as $row) {
         $city = (int)$row['cityid'];
+        if ($only !== null && !in_array($city, $only, true)) {
+            continue;
+        }
         $posters = $by_city[$city] ?? [];
         usort($posters, fn (array $a, array $b): int => [(int)$a['at'], (int)$a['userid']] <=> [(int)$b['at'], (int)$b['userid']]);
         $race = hall_count($city, $week, $posters, $votes[$city] ?? [], $favour[$city] ?? [], 7, $polls[$city] ?? []);
         $won = $race['won'];
+        if ($won !== null && $only !== null) {
+            hall_seat($city, $term);
+        }
         if ($won !== null) {
             $db->run('INSERT IGNORE INTO `v4_hall_terms` (`city`, `week`, `userid`, `soul`, `promise`, `policy`, `votes`, `turnout`, `score`, `outof`, `backed`, `party`, `polled`, `polls`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                [$city, $week, (int)$won['userid'], $won['soul'], $won['policy'], $won['policy'], $won['votes'], $race['voters'], $won['score'], $race['total'], implode(',', $won['crowds']), $won['party'] ?? '', $won['polled'], $race['polls']]);
+                [$city, $only !== null ? $term : $week, (int)$won['userid'], $won['soul'], $won['policy'], $won['policy'], $won['votes'], $race['voters'], $won['score'], $race['total'], implode(',', $won['crowds']), $won['party'] ?? '', $won['polled'], $race['polls']]);
         }
         if ($won !== null && $won['soul'] !== '') {
             $folk[$city] = $won['username'];
@@ -662,12 +728,22 @@ function hall_settle_new(string $week, array $by_city, array &$elected, int $now
                 continue;
             }
             $said = "{$c['score']} of {$race['total']} at the count in " . e((string)$row['cityname']) . ', from ' . hall_backers($c['votes'], count($c['crowds']), $c['polled']);
-            event_add($id, ($in ? "You won. {$said}: you are Don for the week. <a href='cityhall.php?city={$city}'>Your desk is waiting</a>."
+            event_add($id, ($in ? "You won. {$said}: you are Don for " . ($only !== null ? 'the rest of the week' : 'the week') . ". <a href='cityhall.php?city={$city}'>Your desk is waiting</a>."
                 : "You lost. {$said}. " . ($won !== null ? e($won['username']) . " has the office, with {$won['score']}." : 'Nobody had two people behind them, so the caretaker keeps the keys.'))
                 . ($back ? ' Your deposit is back in your pocket.' : ' Your deposit went to the city fund.'));
         }
     }
     return $folk;
+}
+
+/** Clear a city's desk in the middle of a week, for whoever was just elected: what the last one in the chair was told to do, what was signed against them and what they built is not the next one's. */
+function hall_seat(int $city, string $week): void
+{
+    global $db;
+    foreach (['v4_hall_terms', 'v4_hall_recall', 'v4_harrow_tax', 'v4_harrow_policy'] as $t) {
+        $db->exec("DELETE FROM `{$t}` WHERE `city` = ? AND `week` = ?", [$city, $week]);
+    }
+    $db->exec('UPDATE `v4_hall_fund` SET `works` = 0 WHERE `city` = ?', [$city]);
 }
 
 /** "2 voters, 3 crowds and 120 residents" */
@@ -693,6 +769,9 @@ function hall_tick(array $ir): string
 function hall_scene(array $ir): string
 {
     global $set;
+    if (($snap = hall_snap((int)$ir['location'])) !== null) {
+        return 'An election has been called: ' . e(city_name((int)$ir['location'])) . ' chooses a Don at ' . date('H:i', $snap['ends']);
+    }
     if (!in_array((string)$ir['location'], explode(',', (string)($set['engine_hall_dons'] ?? '')), true)) {
         return '';
     }

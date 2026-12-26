@@ -28,6 +28,8 @@ const MCC_ROUND_THRONG = [2500.0, 120];    // ...or this, when there are more th
 const MCC_ROUND_TIMES = 5;                 // a timer that has not been for a while gets as many minutes' worth at once, up to this many: some hosts allow one only every five minutes
 const MCC_CLOCK_SEEN = 360;                // seconds after which clock.php counts as not running: more than five minutes, or a host's five-minute timer would seem to stop now and then
 const MCC_CLOCK_GRACE = 20;                // seconds a page leaves what is due to a clock.php that runs. When it has stopped, pages are this late until MCC_CLOCK_SEEN is over, and then not at all
+const MCC_STEP_SHARE = 0.05;               // the house steps of a round beyond the first three of each minute are done while they have all taken less than this share of its time...
+const MCC_STEP_MOST = 6;                   // ...and never more than so many times three
 const MCC_CLOCK_WAIT = 3;                  // seconds clock.php waits for a page that is just giving the residents their round
 const MCC_CLOCK_CROWD = 250;               // more residents than this want the timer
 const MCC_LOGS_KEEP = 14 * 86400;          // fights between two residents are forgotten after this long. Those with a player in them are kept
@@ -115,7 +117,7 @@ function city_scene_clocks(): void
 
 /**
  * One round for the residents, by whoever moves its due time on. $timer: this is the host's timer, which need not wait
- * for the due time; anybody else leaves it to one that runs (clock_grace()). $most: turns at most. $steps: house steps at most. Returns how many were taken.
+ * for the due time; anybody else leaves it to one that runs (clock_grace()). $most: turns at most. $steps: house steps it may do whatever they take (MCC_STEP_SHARE has the rest). Returns how many were taken.
  */
 function resident_round(float $ms, int $most, bool $timer = false, int $steps = 3): int
 {
@@ -187,17 +189,22 @@ function resident_run(float $ms, int $most, ?bool &$more = null, int $steps = 3)
         if ($left() > 0) {
             resident_quietly(fn () => resident_housekeeping($s, fn (): float => $left(0.3)));      // a third of the time at most goes on people arriving: the rest have business too
         }
-        for ($n = 0; $n < $steps && $left(0.5) > 0 && resident_steps() !== ''; $n++);                // their gangs, companies and the rest: three at most for each minute, and only in the first half of the time
+        // their gangs, companies and the rest, only in the first half of the time: three for each minute, and more while they are quick. Most take a few milliseconds, so it is
+        // the time that has to be shared out and not the places: with a fixed number of them everybody waits longer for each piece of work that is added
+        $from = hrtime(true);
+        for ($n = 0; $n < $steps * MCC_STEP_MOST && $left(0.5) > 0 && ($n < $steps || (hrtime(true) - $from) / 1e6 < $ms * MCC_STEP_SHARE) && resident_steps() !== ''; $n++);
         $due = array_column($db->all('SELECT `userid` FROM `v4_residents` WHERE `state` = 1 AND `due` <= ? ORDER BY `due` LIMIT ' . ($most + 1), [time()]), 'userid');
         $more = count($due) > $most;
-        foreach (array_slice($due, 0, $most) as $id) {
-            if ($turns > 0 && $left() <= 0) {                           // one at least, however long the rest took: nobody is to be put off for ever
-                $more = true;
-                break;
+        $due && resident_quietly(function () use ($due, $most, $left, &$turns, &$more): void {          // round all of them, so that the database is told once and not twice a turn
+            foreach (array_slice($due, 0, $most) as $id) {
+                if ($turns > 0 && $left() <= 0) {                       // one at least, however long the rest took: nobody is to be put off for ever
+                    $more = true;
+                    break;
+                }
+                resident_quietly(fn () => resident_turn((int)$id));
+                $turns++;
             }
-            resident_quietly(fn () => resident_turn((int)$id));
-            $turns++;
-        }
+        });
         $m = resident_settings()['marks'];                              // read again: housekeeping and the others have written in them
         $part = intdiv(time(), 600);
         $m['round_at'] = time();

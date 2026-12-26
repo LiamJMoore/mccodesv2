@@ -260,8 +260,9 @@ def jobs(s, more):
     check(held == 3 or num("SELECT COUNT(*) FROM v4_port_jobs WHERE state = 'caught'") > 0, "and none of them is lost on the way", (held, left))
 
     # to the end, by the page
-    away = caught = 0
-    for _ in range(4):
+    away = caught = lifts = 0
+    while lifts < 4 or (away < 1 and lifts < 30):                                        # now and then the first four are all caught
+        lifts += 1
         fit()
         sql(f"UPDATE v4_port_boxes SET loads = 12, kind = 'contra', what = 'silver', crew = 1 WHERE id = {box}")
         sql("DELETE FROM v4_port_shed")
@@ -275,7 +276,7 @@ def jobs(s, more):
         ok = (state == "away" and 0 < shed <= gone) or (state == "caught" and shed == 0 and num("SELECT jail FROM users WHERE userid = 2") > 0) or (state == "left" and shed == 0)
         if not ok:
             check(False, "a lift ends as it says", (state, shed, gone))
-    check(away >= 1, f"four lifts by the page alone: {away} away, {caught} caught, and the shed agrees with every one")
+    check(away >= 1, f"{lifts} lifts by the page alone: {away} away, {caught} caught, and the shed agrees with every one")
     check(num("SELECT score FROM v4_port_grudges WHERE userid = 2 AND crew = 1") < 0, "and the crew whose silver it was has noticed")
 
     # daylight, and a fourth job
