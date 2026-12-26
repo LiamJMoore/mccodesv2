@@ -315,7 +315,9 @@ function god_trial_curse_friend(array &$a, array $x, array $home, int $now): boo
     if ($them === null) {
         return false;
     }
-    sway_give($a['who'], 2);
+    if (god_clout($a['who'], 2) === 0) {
+        return false;
+    }
     god_trial_beat($a, 'kind', 'curse_drink', $now, ['name' => $name, 'them' => god_trial_name($them), 'n' => 2], (int)$them['userid']);
     return true;
 }
@@ -501,7 +503,7 @@ function god_trial_poor_sell(array &$a, array $x, int $now): bool
     $who = $db->row('SELECT `userid`, `saved` FROM `v4_resident_means` WHERE `userid` IN (' . implode(', ', array_map(intval(...), array_keys($near))) . ') ORDER BY `saved` DESC LIMIT 1');
     $them = $near[(int)($who['userid'] ?? 0)] ?? null;
     $sum = $them === null ? 0 : min((int)($n * ordinary_day($level) / $day), intdiv((int)$who['saved'], MCC_TRIAL_LOAN[1]), intdiv($a['st']['took'], 2));
-    if ($sum < MCC_TRIAL_SUM || god_counted_on([$id, (int)$them['userid']]) !== null || god_one((int)$them['userid'], true) === null || ($sum = god_trial_lend((int)$them['userid'], (int)$them['level'], $id, $sum)) < 1) {
+    if ($sum < MCC_TRIAL_SUM || god_stands_against([(int)$them['userid']]) || god_counted_on([$id, (int)$them['userid']]) !== null || god_one((int)$them['userid'], true) === null || ($sum = god_trial_lend((int)$them['userid'], (int)$them['level'], $id, $sum)) < 1) {
         return false;
     }
     sway_give($id, -$n);
@@ -547,7 +549,7 @@ function god_trial_poor_turn(array &$a, array $x, int $now): void
     if (random_int(1, 100) <= (MCC_TRIAL_POOR_PLUCK[$x['r']['temper']] ?? 40) + 10 * $st['work'] + 10 * ($st['warm'] ?? 0) + min(20, $back)) {
         $st['came'] = 'again';
         god_trial_learn($x['u']);
-        sway_give($id, 3);
+        god_clout($id, 3);
         $x['r']['ambition'] === 'fat' && god_trial_wants($x['r'], 'shop');             // dividends are for people who have something
         life_note($id, 'luck', god_line('trials', 'life_again', (string)$a['id']));
         god_trial_beat($a, 'turn', 'poor_again', $now, $with);
@@ -671,7 +673,7 @@ function god_trial_ill_lies(array &$a, array $x, int $now): int
             $them = god_trial_any(array_filter(god_trial_company($u), fn (array $v): bool => (int)$v['userid'] !== (int)$r['rival'] && (int)$v['rival'] !== $id));
             if ($said = $them !== null) {
                 $st['came'] = 1;
-                sway_give($id, 1);
+                god_clout($id, 1);
                 god_trial_beat($a, 'visit', 'ill_mate', $now, ['name' => $name, 'them' => god_trial_name($them)], (int)$them['userid']);
             } elseif ($said = empty($st['came'])) {
                 god_trial_beat($a, 'visit', 'ill_nobody', $now, ['name' => $name]);
@@ -838,11 +840,10 @@ function god_trial_arrest_turn(array &$a, array $x, int $now): void
     $n = MCC_TRIAL_CELL_CLOUT + intdiv($st['n'], 90);
     $up = random_int(1, 100) <= (MCC_TRIAL_CELL_NAME[$x['r']['temper']] ?? 50) + ((int)$x['u']['gang'] > 0 ? 10 : 0);      // a gang thinks well of anybody who keeps quiet
     $st['came'] = $up ? 'name' : 'shame';
-    if (!$up && ($n = god_trial_fall($id, $n)) === 0) {
+    if (($n = $up ? god_clout($id, $n) : god_trial_fall($id, $n)) === 0) {
         god_trial_beat($a, 'turn', 'cell_same', $now, ['name' => god_trial_name($x['u'])]);
         return;                                          // nobody thought anything of them before, either
     }
-    $up && sway_give($id, $n);
     life_note($id, 'luck', god_line('trials', $up ? 'life_name' : 'life_shame', (string)$a['id']));
     god_trial_beat($a, 'turn', $up ? 'cell_name' : 'cell_shame', $now, ['name' => god_trial_name($x['u']), 'n' => $n]);
 }

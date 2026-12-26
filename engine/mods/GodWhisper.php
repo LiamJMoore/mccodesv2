@@ -146,7 +146,7 @@ function god_whisperof_options(array $x): array
     $one = fn (string $k, array $u): array => ['userid' => (int)$u['userid'], 'gender' => $u['gender'], 'last' => $f["{$k}_last"] ?? life_last((string)$u['username']), 'house' => (int)$f["{$k}_house"], 'spouse' => (int)$f["{$k}_spouse"], 'gone' => 0];
     $can = [
         'peace' => $reach && ((int)$x['r']['rival'] === $b || (int)$x['or']['rival'] === $a || $f['tie'] !== null),
-        'fight' => $reach && ($mine === 0 || $mine !== $theirs),
+        'fight' => $reach && ($mine === 0 || ($mine !== $theirs && (int)$f['war'] === 0)),       // a fight in a war costs a gang its respect, and there may be a player in it
         'court' => $reach && !$sore && (int)$f['a_sweet'] + (int)$f['b_sweet'] === 0 && (int)$x['r']['rival'] !== $b && (int)$x['or']['rival'] !== $a && life_could($one('a', $x['u']), $one('b', $x['ou'])),
         'join' => $f['gang'] !== null && $mine !== $theirs && (int)$f['players'] === 0 && (int)$f['boss'] !== $a && (int)$f['room'] > (int)$f['members'] + MCC_RESIDENT_GANG_KEEP && $level >= max((int)$f['gate'], (int)(resident_charter((string)$f['charter'])[4] ?? 0)),
     ];
@@ -174,6 +174,9 @@ function god_idea_risk(array $x, bool $lock): ?string
 {
     global $db;
     $kind = god_idea_kind($x['arg']);
+    if ($kind === 'court') {                                             // as for bringing two together
+        return god_stands_against([$x['id'], $x['other']]) ? 'One of them is on a ballot against a player. Not until it is counted.' : god_wed_no($x['id'], $x['other'], $lock);
+    }
     if (!in_array($kind, MCC_WHISPER_RISKY, true)) {
         return null;
     }
@@ -182,6 +185,15 @@ function god_idea_risk(array $x, bool $lock): ?string
         'chair' => (int)$db->value('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?', [(int)$x['u']['gang']], 0),
         default => 0,
     };
+    if (in_array($kind, ['gang', 'chair', 'firm'], true) && god_stands_against(array_filter([$x['id'], $them]))) {
+        return 'They would be thought more of for it, or somebody else would, in the middle of a ballot against a player. Not until it is counted.';
+    }
+    if ($kind === 'chair' && god_war_players([(int)$x['u']['gang']], $lock)) {      // whoever loses the vote may walk out with their friends, and there is a war in that (resident_gang_walk())
+        return 'That gang has a player at the door, behind its president or among its friends by treaty. If it split it could come to a war.';
+    }
+    if (in_array($kind, ['gang', 'chair'], true) && ($why = god_chair_risk($x['id'], $kind === 'chair' ? (int)$x['u']['gang'] : 0, $lock)) !== null) {
+        return $why;
+    }
     return god_counted_on(array_values(array_filter([$x['id'], $them])), $lock) ?? ($kind === 'fight' && god_war_risk($x['id'], $them, $lock) ? 'Each of them has a gang, or family who do, and there is a player in one. It could come to a war.' : null);
 }
 
@@ -389,6 +401,9 @@ function god_idea_try(string $kind, string $arg, array $x, int $n, int $now): ar
             life_note($other, 'feud', 'made peace with ' . resident_plain((string)$u['username']), $id);
             return ['street', true, 'peace', []];
         case 'fight':
+            if (fight_at_war((int)$u['gang'], (int)$ou['gang'])) {
+                return ['', false, '', []];                              // there is a war between their gangs since: that is for them to begin, as god_foes_step() has it
+            }
             $how = resident_fight($id, $other, ['leave', 'leave', 'hospitalise'][random_int(0, 2)]);
             return $how === '' ? ['', false, '', []] : ['street', true, "fight_{$how}", []];
         case 'court':
@@ -663,14 +678,14 @@ function god_idea_else(array $f, array $was, array $a): array
 }
 
 /** Whatever happened, the idea is out of their head. Whoever lived on a wage, and looked at companies for once and has none, lives on a wage again. */
-function god_idea_over(array $a, int $now): void
+function god_idea_over(array $a, int $now, string $end = 'over'): void
 {
     global $db;
     $db->exec('DELETE FROM `v4_god_ideas` WHERE `userid` = ? AND `act` = ?', [$a['who'], $a['id']]);
     if (!empty($a['st']['wage'])) {
         $db->exec("UPDATE `v4_resident_means` AS `m` SET `m`.`next` = ? WHERE `m`.`userid` = ? AND NOT EXISTS (SELECT 1 FROM `v4_firms` AS `f` WHERE `f`.`owner` = `m`.`userid` AND `f`.`state` <> 'closed')", [MCC_HANDS_NEVER, $a['who']]);
     }
-    if ($how = $a['st']['out'] ?? '') {
+    if ($end !== 'gone' && ($how = $a['st']['out'] ?? '')) {
         $name = resident_plain(resident_user_name($a['who']));
         god_one($a['who']) !== null && god_beat($a['id'], 'end', god_line('whisper', $how === 'no' ? 'end_no' : 'end_did', "{$a['id']}", ['name' => $name, 'idea' => (string)$a['st']['says']]), 0, $now);
     }

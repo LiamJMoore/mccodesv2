@@ -94,7 +94,8 @@ function god_pair_taken(array $x, bool $either): ?string
 
 /**
  * Whether bad blood between these two could come to a war with a player in it. A gang of residents goes to war with the one its president cannot stand, or whose house his is not speaking to (resident_gang_feud()): so when each
- * side has a gang that one of the two leads, or one of their house, there must be no player in any of those, nor one at the door. One query, and two more when both sides have a gang.
+ * side has a gang that one of the two leads, or one of their house, there must be no player in any of those, nor among those they would call (god_war_players()).
+ * Two who are married to each other may part over it, and then the houses their wedding made family are not speaking (great_parting()): it is asked of those as well. Two queries, and a few more when both sides have a gang or a house.
  */
 function god_war_risk(int $a, int $b, bool $lock = false): bool
 {
@@ -105,7 +106,56 @@ function god_war_risk(int $a, int $b, bool $lock = false): bool
         $led[(int)$g['id']][] = (int)$g['gangID'];
     }
     $all = array_unique([...$led[$a], ...$led[$b]]);
-    return $led[$a] && $led[$b] && count($all) > 1 && (string_players_in($all, $lock) || string_asked_in($all, $lock));
+    if ($led[$a] && $led[$b] && count($all) > 1 && god_war_players($all, $lock)) {
+        return true;
+    }
+    $kin = $db->row("SELECT `a`, `b` FROM `v4_great_ties` WHERE `kind` = 'kin' AND ((`x` = ? AND `y` = ?) OR (`x` = ? AND `y` = ?)) LIMIT 1", [$a, $b, $b, $a]);
+    if ($kin === null) {
+        return false;
+    }
+    $ours = [...god_led_by($a, (int)$kin['a']), ...god_led_by($b, (int)$kin['b'])];      // each goes home again, with whatever they lead, to the feuds of that house as well
+    $all = array_unique([...$ours, ...god_led_against((int)$kin['a']), ...god_led_against((int)$kin['b'])]);
+    return $ours && count($all) > 1 && god_war_players($all, $lock);
+}
+
+/** The gangs this one leads, or somebody of this house. */
+function god_led_by(int $id, int $house): array
+{
+    global $db;
+    return array_map(intval(...), array_column($db->all('SELECT `g`.`gangID` FROM `gangs` AS `g` LEFT JOIN `v4_lives` AS `l` ON `l`.`userid` = `g`.`gangPRESIDENT` WHERE `g`.`gangPRESIDENT` > 0 AND (`g`.`gangPRESIDENT` = ? OR (`l`.`house` > 0 AND `l`.`house` = ?))', [$id, $house]), 'gangID'));
+}
+
+/** The gangs led by somebody of a house that this one is not speaking to; with $id, also of a house with somebody in it whom they have a feud with, which their own takes up sooner or later (great_fall_out()). Not those of $but. */
+function god_led_against(int $house, int $id = 0, int $but = 0): array
+{
+    global $db;
+    return array_map(intval(...), array_column($db->all("SELECT `g`.`gangID` FROM (SELECT IF(`t`.`a` = ?, `t`.`b`, `t`.`a`) AS `house` FROM `v4_great_ties` AS `t` WHERE `t`.`kind` = 'feud' AND ? > 0 AND (`t`.`a` = ? OR `t`.`b` = ?)
+            UNION SELECT `o`.`house` FROM `v4_resident_ties` AS `s` INNER JOIN `v4_lives` AS `o` ON `o`.`userid` = IF(`s`.`a` = ?, `s`.`b`, `s`.`a`) WHERE `s`.`kind` = 'feud' AND (`s`.`a` = ? OR `s`.`b` = ?)) AS `f`
+        INNER JOIN `v4_lives` AS `l` ON `l`.`house` = `f`.`house` INNER JOIN `gangs` AS `g` ON `g`.`gangPRESIDENT` = `l`.`userid` WHERE `f`.`house` > 0 AND `f`.`house` <> ?", [$house, $house, $house, $house, $id, $id, $id, $but]), 'gangID'));
+}
+
+/**
+ * Why these two are not to be married, or null. Whoever marries into a house, and in the end the house they came from, is not speaking to those it is not speaking to (great_wedding()), and a gang goes to war with those first
+ * (resident_gang_feud()): no player is to be in reach of that. And a family votes for its own (great_sides()): nobody of either is to stand against a player. A feud between their own two houses ends with it, and does not count.
+ * $of: the houses they are of, where that is known. Nothing is asked for two without a family, five queries nearly always, and seventeen at most.
+ */
+function god_wed_no(int $a, int $b, bool $lock = false, ?array $of = null): ?string
+{
+    global $db;
+    $of ??= array_map(intval(...), array_column($db->all('SELECT `userid`, `house` FROM `v4_lives` WHERE `userid` IN (?, ?)', [$a, $b]), 'house', 'userid')) + [$a => 0, $b => 0];
+    if ($of[$a] === $of[$b]) {
+        return null;                                                     // of no house, or of one, and those do not marry
+    }
+    $stand = array_column($db->all('SELECT `c`.`userid` FROM `v4_hall_candidates` AS `c` LEFT JOIN `v4_lives` AS `l` ON `l`.`userid` = `c`.`userid` WHERE `c`.`settled` = 0 AND (`c`.`userid` IN (?, ?) OR (`l`.`house` > 0 AND `l`.`house` IN (?, ?)))', [$a, $b, $of[$a], $of[$b]]), 'userid');
+    if ($stand && god_stands_against($stand)) {
+        return 'One of them, or somebody of their family, is on a ballot against a player, and a family votes for its own. Not until it is counted.';
+    }
+    foreach ([[$a, $b], [$b, $a]] as [$x, $y]) {
+        if (($ours = god_led_by($x, $of[$x])) && ($foes = god_led_against($of[$y], $y, $of[$x])) && god_war_players([...$ours, ...$foes], $lock)) {
+            return 'One of them, or somebody of their family, has a gang, and would marry into a feud with another that a player is in or would be called to. It could come to a war.';
+        }
+    }
+    return null;
 }
 
 /** How likely an evening of theirs is to go wrong, in a hundred. */
@@ -221,6 +271,9 @@ function god_match_bar(array $x, bool $lock): ?string
     if (($why = god_pair_taken($x, true)) !== null) {
         return $why;
     }
+    if (god_pair_way($x, $lives)[0] === 'wed' && ($why = god_wed_no($x['id'], $x['other'], $lock)) !== null) {
+        return $why;
+    }
     $friends = (int)$db->value("SELECT COUNT(*) FROM `v4_god_hearts` WHERE ((`who` = ? AND `heart` = ?) OR (`who` = ? AND `heart` = ?)) AND `kind` = 'follow'", [$x['id'], $x['other'], $x['other'], $x['id']], 0);
     if ($friends === 2) {
         [$way, , $bad] = god_pair_way($x, $lives);
@@ -301,7 +354,7 @@ function god_match_go(array $x, int $act, int $now): array
         foreach ([[$id, $other, $b], [$other, $id, $a]] as [$who, $heart, $name]) {
             $db->run("INSERT INTO `v4_god_hearts` (`who`, `heart`, `kind`, `warmth`, `act`, `at`) VALUES (?, ?, 'follow', 3, ?, ?) ON DUPLICATE KEY UPDATE `kind` = 'follow', `warmth` = GREATEST(`warmth`, 3), `act` = VALUES(`act`), `at` = VALUES(`at`)", [$who, $heart, $act, $now]);
             $bad === 'feud' || life_note($who, 'mates', "made a friend of {$name}", $heart);
-            sway_give($who, MCC_GOD_PAIR_CLOUT[0]);
+            god_clout($who, MCC_GOD_PAIR_CLOUT[0]);
         }
         god_pair_say($me, 'start', 'mates', $two, $now);
         $t = god_foes_score($id, $other);
@@ -383,6 +436,11 @@ function god_court_step(array &$a, array $two, int $now): int
         return god_pair_wait($a, $two, $what, $who, '', $now);
     }
     unset($st['w']);
+    if (god_wed_no($id, $other, false, [$id => (int)$x['house'], $other => (int)$y['house']]) !== null) {      // a feud or a ballot has come into it since, with a player at the end of that: it is broken off now, or they would marry by themselves
+        life_apart($id);
+        god_pair_say($a, 'end', 'end_cold', $two, $now);
+        return god_pair_done($a, $now);
+    }
     if ((int)$x['warmth'] >= MCC_LIFE_EVENINGS) {
         $had = (int)$x['money'];
         if (!resident_as($x, fn (): bool => life_wed($id, $other))) {    // nothing that was not asked already, but life_wed() has the last word
@@ -462,7 +520,7 @@ function god_mates_step(array &$a, array $two, int $now): int
     $useful = function (string $kind, int $x, int $y, array $with = []) use (&$a, &$st, $two, $now): int {
         $st[$kind] = 1;
         $st['did']++;
-        sway_give($y, MCC_GOD_PAIR_CLOUT[1]);
+        god_clout($y, MCC_GOD_PAIR_CLOUT[1]);
         god_pair_say($a, 'mate', "mates_{$kind}", $two, $now, ['x' => god_pair_name($two[$x]), 'y' => god_pair_name($two[$y])] + $with);
         return $now + random_int(...MCC_GOD_PAUSE);
     };
@@ -513,9 +571,9 @@ function god_mates_step(array &$a, array $two, int $now): int
 }
 
 /** What is left when the story is over. Nothing has to be undone: whatever is between them is theirs. */
-function god_match_over(array $a, int $now): void
+function god_match_over(array $a, int $now, string $how = 'over'): void
 {
-    $p = $a['st']['p'] ?? 'done';
+    $p = $how === 'gone' ? 'done' : ($a['st']['p'] ?? 'done');
     $two = in_array($p, ['court', 'mates'], true) ? god_pair_two($a['who'], $a['other'], $now) : [];
     if (count($two) === 2 && ($p === 'mates' || (int)$two[$a['who']]['sweet'] === $a['other'])) {
         god_pair_say($a, 'end', $p === 'mates' ? 'mates_end' : 'left', $two, $now);
@@ -571,7 +629,7 @@ function god_foes_bar(array $x, bool $lock): ?string
         return 'They have a feud on already. They do not need you for it.';
     }
     if (god_war_risk($x['id'], $x['other'], $lock)) {
-        return 'There is a gang on either side of this, theirs or their family\'s, and a player in one of them. It could come to a war.';
+        return 'There is a gang on either side of this, theirs or their family\'s, and a player in one of them or in one they would call. It could come to a war.';
     }
     if ((int)$db->value("SELECT COUNT(*) FROM `v4_resident_ties` WHERE `kind` = 'feud'", [], 0) >= resident_feuds_most()) {
         return 'There are ' . resident_feuds_most() . ' feuds on, and that is as many as the city can keep track of. Let one of them end.';
@@ -654,7 +712,7 @@ function god_foes_look(array &$a, array $two, int $now): ?bool
         $n = $db->row("SELECT `a`, `text` FROM `v4_resident_news` WHERE `a` IN (?, ?) AND `at` >= ? AND `kind` = 'feud' AND `b` IN (?, ?) AND `text` LIKE 'has settled%' ORDER BY `id` DESC LIMIT 1", [$id, $other, $a['began'], $id, $other]);
         if ($n !== null && preg_match('/by (\d+) fights to (\d+)$/', (string)$n['text'], $m) === 1) {
             [$w, $l] = (int)$n['a'] === $id ? [$id, $other] : [$other, $id];
-            sway_give($w, MCC_GOD_FOE_CLOUT[0]);
+            god_clout($w, MCC_GOD_FOE_CLOUT[0]);
             sway_give($l, MCC_GOD_FOE_CLOUT[1]);
             god_pair_say($a, 'end', 'settled', $two, $now, ['w' => god_pair_name($two[$w]), 'l' => god_pair_name($two[$l]), 'for' => $m[1], 'against' => $m[2]]);
         } else {
@@ -687,8 +745,15 @@ function god_foes_look(array &$a, array $two, int $now): ?bool
     }
     if (!isset($st['mate']) && (int)$two[$l]['gang'] > 0 && (int)$two[$l]['gang'] !== (int)$two[$w]['gang']) {              // and somebody of the loser's gang
         $st['mate'] = 1;
-        $m = $db->row('SELECT `u`.`userid`, `u`.`username` FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` AND `r`.`state` = 1 WHERE `u`.`gang` = ? AND `u`.`user_level` = 0 AND `u`.`userid` <> ? AND `r`.`rival` = 0 AND `r`.`temper` NOT IN (\'kind\', \'nervy\') AND ' . MCC_STRING_FREE . '
-            ORDER BY ABS(CAST(`u`.`level` AS SIGNED) - ?), `u`.`userid` LIMIT 1', [(int)$two[$l]['gang'], $l, (int)$two[$w]['level']]);
+        $can = god_counted_on([$w]) !== null ? [] : $db->all('SELECT `u`.`userid`, `u`.`username` FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` AND `r`.`state` = 1 WHERE `u`.`gang` = ? AND `u`.`user_level` = 0 AND `u`.`userid` <> ? AND `r`.`rival` = 0 AND `r`.`temper` NOT IN (\'kind\', \'nervy\') AND ' . MCC_STRING_FREE . '
+            ORDER BY ABS(CAST(`u`.`level` AS SIGNED) - ?), `u`.`userid` LIMIT 3', [(int)$two[$l]['gang'], $l, (int)$two[$w]['level']]);
+        $m = null;
+        foreach ($can as $c) {                                           // one whose quarrel with them no player would pay for, or nobody
+            if (god_may_quarrel((int)$c['userid'], $w)) {
+                $m = $c;
+                break;
+            }
+        }
         if ($m !== null && $db->exec('UPDATE `v4_residents` SET `rival` = ? WHERE `userid` = ? AND `rival` = 0', [$w, (int)$m['userid']]) === 1) {
             god_beat($a['id'], 'mate', god_line('pairs', 'foes_mate', "{$a['id']}", ['m' => god_pair_name($m), 'w' => god_pair_name($two[$w]), 'l' => god_pair_name($two[$l])]), (int)$m['userid'], $now);
         }
@@ -726,6 +791,14 @@ function god_foes_step(array &$a, int $now): int
         return $now + random_int(...MCC_GOD_PAUSE);
     }
     if ((int)$two[$id]['spouse'] === $other && (int)$two[$id]['met'] <= $now - MCC_LIFE_MEET) {          // an evening at home, as life_evening() has it for two with a feud
+        if (isset($st['spared'])) {
+            return $now + random_int(...MCC_GOD_PAUSE);
+        }
+        if (god_counted_on([$id, $other]) !== null || god_war_risk($id, $other)) {      // as below: a parting is a matter for two houses
+            $st['spared'] = 1;
+            god_pair_say($a, 'wait', 'foes_spared', $two, $now);
+            return $now + random_int(...MCC_GOD_PAUSE);
+        }
         $warm = (int)$two[$id]['warmth'] - 2;
         if ($warm <= MCC_LIFE_WARM[0]) {
             life_part($id, 'feud');
@@ -786,9 +859,9 @@ function god_foes_step(array &$a, int $now): int
 }
 
 /** Let go of. The feud is a feud like any other by now, and stays. */
-function god_foes_over(array $a, int $now): void
+function god_foes_over(array $a, int $now, string $how = 'over'): void
 {
-    if (($a['st']['p'] ?? 'done') === 'done') {
+    if ($how === 'gone' || ($a['st']['p'] ?? 'done') === 'done') {
         return;
     }
     $two = god_pair_two($a['who'], $a['other'], $now);
