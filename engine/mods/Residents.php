@@ -271,14 +271,15 @@ function resident_as(array $user, callable $do): mixed
     }
 }
 
-/** Run some of the residents' business without waiting for locks, and without its trouble becoming the page's. */
+/** Run some of the residents' business without waiting for locks, and without its trouble becoming the page's. Inside another of these the database is not told again, nor told to wait before the outer one is over. */
 function resident_quietly(callable $do): mixed
 {
     global $db;
     $was = $GLOBALS['mcc_db_throw'] ?? false;
-    $GLOBALS['mcc_db_throw'] = true;
+    $inside = $GLOBALS['mcc_resident_hush'] ?? false;
+    $GLOBALS['mcc_db_throw'] = $GLOBALS['mcc_resident_hush'] = true;
     try {
-        $db->run('SET SESSION innodb_lock_wait_timeout = 0');
+        $inside || $db->run('SET SESSION innodb_lock_wait_timeout = 0');
         return $do();
     } catch (Throwable $e) {
         // 1205: somebody else holds the row. That is ordinary, and their turn comes round again
@@ -288,7 +289,8 @@ function resident_quietly(callable $do): mixed
         return null;
     } finally {
         $GLOBALS['mcc_db_throw'] = $was;
-        $db->run('SET SESSION innodb_lock_wait_timeout = ' . MCC_DB_WAIT);
+        $GLOBALS['mcc_resident_hush'] = $inside;
+        $inside || $db->run('SET SESSION innodb_lock_wait_timeout = ' . MCC_DB_WAIT);
     }
 }
 

@@ -408,10 +408,10 @@ def tournaments(s, many, s2):
     act(s, CUPS, do="enter", room="night")
     tid = num("SELECT table_id FROM v4_table_chairs WHERE userid = 2")
     path, right, older = f"/cardroom.php?table={tid}", True, False
-    for _ in range(400):
+    for turn in range(800):
         t = table(tid)
-        if t["status"] == "open" and not older:
-            older = True                                                             # the blinds go up by the clock, which this test has no time for: start a quarter of an hour in
+        if t["status"] == "open" and (not older or turn % 50 == 49):
+            older = True                                                             # the blinds go up by the clock, which this test has no time for: start a quarter of an hour in, and go on by as much now and then
             t["s"]["began"] -= 900000
             put(tid, t)
         if t["status"] == "closed" or chair(t, 2) < 0:
