@@ -15,6 +15,7 @@ declare(strict_types=1);
  *   hall    of that same money, what the city's tax makes of it. A city fund is never touched, in or out: it buys works that players use
  *   means   v4_resident_means: what a resident with drive has put by. No player, page, theft or gang can reach it
  *   firm    what an owner draws out of a company of theirs once wages, rent, repairs and the float are seen to (resident_firm_tend()). Never the till: no company is a dollar poorer for it
+ *   chapel  the plate of a chapel that holds that everything is owed (FaithChapels.php): out of residents' savings, and no player sits near it
  *   gang    the kitty of a gang of residents, when it has grown, over what it takes before it asks nobody for dues (resident_gang_ample()): dues come out of the pockets players are paid from. Never the vault, which players can be paid from
  * A company with a player at a post, owed a wage or asking for one is left alone (string_firm_free()), and so is whoever owns it, whose savings may have to keep it open. So is a gang with a player in it (string_players_in()).
  * The vault is one number in v4_harrow. It is in no wallet, on no board, in no price and in no sum of anybody's worth, and nothing can move it to a player.
@@ -43,7 +44,7 @@ const MCC_HARROW_MOST = [20, 75];          // percent: of what somebody has put 
 const MCC_HARROW_OWED = 7;                 // days a payer can be behind with. The rest is written off
 const MCC_HARROW_KEEP = 60;                // days the lines are kept
 const MCC_HARROW_STATES = ['pays' => 'Pays', 'behind' => 'Behind', 'hides' => 'Hides some of it', 'refuses' => 'Refuses', 'plots' => 'Plotting'];
-const MCC_HARROW_KINDS = ['street' => 'The street', 'hall' => 'City halls', 'means' => 'People with money put by', 'firm' => 'Companies', 'gang' => 'Gangs'];
+const MCC_HARROW_KINDS = ['street' => 'The street', 'hall' => 'City halls', 'means' => 'People with money put by', 'firm' => 'Companies', 'gang' => 'Gangs', 'chapel' => 'Chapels'];
 /** The heat, in words: from so much, [key, what it is like]. */
 const MCC_HARROW_HEAT = [0 => ['quiet', 'Nobody says anything'], 300 => ['mutters', 'They mutter'], 450 => ['hides', 'They hide money'], 600 => ['plots', 'Somebody is counting heads'], 850 => ['strike', 'They have stopped being afraid']];
 /** How a temper takes to paying somebody nobody has seen. */
