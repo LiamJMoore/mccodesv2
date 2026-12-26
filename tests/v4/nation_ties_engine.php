@@ -426,7 +426,8 @@ $db->exec('DELETE FROM `v4_hall_terms` WHERE `userid` > 10');                   
 nation_fresh();
 $later = $now + 100 * 86400;
 $n = $run($later, 200);
-check($one("SELECT COUNT(*) FROM `v4_nation_deals` WHERE `slot` IS NOT NULL AND `kind` <> 'debt'") === 0, 'without a Don everything runs out by itself', $db->all('SELECT * FROM `v4_nation_deals` WHERE `slot` IS NOT NULL'));
+check($one("SELECT COUNT(*) FROM `v4_nation_deals` WHERE `slot` IS NOT NULL AND `kind` <> 'debt' AND (`kind` <> 'cold' OR `at` < ?)", [$later]) === 0, 'without a Don everything runs out by itself, and nothing begins but what two bitter cities do without one',
+    $db->all('SELECT * FROM `v4_nation_deals` WHERE `slot` IS NOT NULL'));
 check($n <= count($open) * 3 + 5, 'and a hundred days of standing still are no more work than one', [$n, count($open)]);
 
 echo "\n# small print\n";
