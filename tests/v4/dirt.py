@@ -365,7 +365,7 @@ with Server(PORT) as srv:
 
     check("Look again" in post(p1, "/funny.php", do="pass", place="grocer", n=3, sign="nonsense"), "what was seen from the door has to be what is there")
     seen = {}
-    for i in range(150):
+    for i in range(600):                  # on a day when the grocer hardly looks, 150 of them can go by with nobody caught
         sql(f"UPDATE v4_funny SET notes=40, passes='{{}}', notes_quality={90 if i % 2 else 5} WHERE userid={A}")
         sql("DELETE FROM v4_funny_city")
         sql(f"DELETE FROM v4_heat WHERE userid={A}")
