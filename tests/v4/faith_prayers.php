@@ -393,7 +393,7 @@ $q = $pray($me(201), 'debt');
 $db->exec('UPDATE `v4_harrow_payers` SET `due` = 0 WHERE `id` = ?', [$me(201)]);
 $m = [];
 check(faith_prayers_step($m, $now)[0] === 1 && (int)$row($q)['state'] === 5 && (int)$row($p)['state'] === 0 && $belief($me(201)) === 64, 'one that saw to itself is written off, and somebody is thanked', [$row($q), $m]);
-check(faith_prayers_step($m, $now + 3 * 86400 + 5)[0] >= 1 && (int)$row($p)['state'] === 4 && $belief($me(200)) === 54 && $one("SELECT COUNT(*) FROM `v4_faith_events` WHERE `mark` = ? AND `kind` = 'silence'", ["prayer/{$p}"]) === 1, 'and one that ran out was heard by nobody', $row($p));
+check(faith_prayers_step($m, (int)$row($p)['ends'] + 5)[0] >= 1 && (int)$row($p)['state'] === 4 && $belief($me(200)) === 54 && $one("SELECT COUNT(*) FROM `v4_faith_events` WHERE `mark` = ? AND `kind` = 'silence'", ["prayer/{$p}"]) === 1, 'and one that ran out was heard by nobody', $row($p));
 $db->exec('UPDATE `v4_prayers` SET `ends` = ? WHERE `id` = ?', [$now - MCC_FAITH_KEEP - 5, $q]);
 $m['prayers']['look'] = 0;
 faith_prayers_step($m, $now);
