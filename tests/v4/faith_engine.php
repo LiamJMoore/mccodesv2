@@ -107,6 +107,21 @@ try {
     $threw = true;
 }
 check($threw, 'and nothing happens that there is no word for');
+$db->exec("INSERT INTO `v4_faith_events` (`mark`, `kind`, `city`, `size`, `at`) SELECT CONCAT('busy/', `userid`), 'answered', 1, 100, ? FROM `v4_residents` ORDER BY `userid` LIMIT 450", [$now + 50]);
+$many = $one("SELECT COUNT(*) FROM `v4_faith_events` WHERE `mark` LIKE 'busy/%'");
+for ($i = $many; $i < 450; $i++) {
+    faith_happened("busy/more/{$i}", 'answered', 1, 0, 0, 100, $now + 50);
+}
+$last = faith_lately($now + 200);
+check(count($last) === 400 && end($last)['kind'] === 'flood' && $last[0]['at'] <= end($last)['at'], 'a flood is not lost behind a busy week at the tray', [count($last), end($last)]);
+$db->exec("DELETE FROM `v4_faith_events` WHERE `mark` LIKE 'busy/%'");
+$bent = 0;
+foreach (range(1, 300) as $i) {
+    $x = ['userid' => 1000 + $i] + $r;
+    $a = faith_choice(faith_scores($x, faiths(), [], [], 0, 20000), 1)[0];
+    $bent += $a !== faith_choice(faith_scores($x, faiths(), [], [], 0, 20021), 1)[0] ? 1 : 0;
+}
+check($bent > 5 && $bent < 150, 'in three quiet weeks a few still think again, and most do not', $bent);
 $events = faith_lately($now + 200);
 $feels = fn (string $k): int => $creeds[$k]['feels']['flood'];
 check(faith_felt($events, 'owed', 1, 1, 0) === (int)round($feels('owed') * 1.5) && faith_felt($events, 'owed', 2, 1, 0) === 0, 'they feel it in that city and not in the next one');
@@ -129,10 +144,11 @@ echo "\n# a marriage\n";
 // a couple in which one is close to changing: the pull of the other has to be what does it
 $pair = null;
 $all = [];
+$day = intdiv($now, 86400) + 7;
 foreach ($db->all('SELECT `r`.`userid`, `r`.`trade`, `r`.`temper`, `b`.`faith` FROM `v4_residents` AS `r` INNER JOIN `v4_believers` AS `b` ON `b`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 ORDER BY `r`.`userid`') as $x) {
     $x = faith_ints($x) + ['lean' => 0, 'with' => 0, 'brought' => 0];
     foreach (faiths() as $f) {
-        [$alone, $wed] = [faith_choice(faith_scores($x, faiths(), [], []), $x['faith'])[0], faith_choice(faith_scores(['with' => $f['id']] + $x, faiths(), [], []), $x['faith'])[0]];
+        [$alone, $wed] = [faith_choice(faith_scores($x, faiths(), [], [], 0, $day), $x['faith'])[0], faith_choice(faith_scores(['with' => $f['id']] + $x, faiths(), [], [], 0, $day), $x['faith'])[0]];
         $pair ??= $alone !== $f['id'] && $wed === $f['id'] ? [$x['userid'], $f['id']] : null;
     }
 }

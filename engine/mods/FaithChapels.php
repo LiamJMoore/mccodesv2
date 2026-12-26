@@ -33,6 +33,8 @@ const MCC_CHAPEL_GIVE = [5, 20000];        // in a thousand, of what somebody ha
 const MCC_CHAPEL_POOR = [3000, 6, 30];     // dollars for each of the poor, where it can be done with so many of them at least and at most
 const MCC_CHAPEL_CROWD = 250;              // more than this do not agree about anything
 const MCC_CHAPEL_BREAKS = 90;              // strain
+const MCC_CHAPEL_DEAF = [36, 8 * 86400];   // a preacher with less fervour in the room than this, after so long, is thanked
+const MCC_CHAPEL_HOME = 21 * 86400;        // how old a chapel of people who walked out has to be before they may think better of it
 const MCC_CHAPEL_SPLIT = [20, 40];         // percent of a flock that walks out
 const MCC_CHAPEL_FEAST = [9, 16];          // days from one feast to the next
 const MCC_CHAPEL_FEUD = [3, 6];            // days a feud lasts...
@@ -137,10 +139,10 @@ function faith_chapel_name(string $creed, int $faith, int $city): string
 }
 
 /** Whether a city has room for a chapel of this faith. No query when the chapels have been read. */
-function faith_chapel_room(int $faith, int $city): bool
+function faith_chapel_room(int $faith, int $city, int $over = 0): bool
 {
     $here = array_filter(faith_chapels(), fn (array $c): bool => $c['city'] === $city);
-    return count($here) < MCC_CHAPEL_CITY && !in_array($faith, array_column($here, 'faith'), true);
+    return count($here) < MCC_CHAPEL_CITY + $over && !in_array($faith, array_column($here, 'faith'), true);
 }
 
 /** $id has looked round and there is nowhere to go of an evening: if there are enough of them, and room, they open a chapel and preach in it. Its number, or 0. */
@@ -156,13 +158,13 @@ function faith_chapel_wanted(int $faith, int $city, int $id): int
  * Open one: everybody of that faith who lives there has a pew at once. $preacher: who, or 0 for whoever rises among them. $name: '' for one of its creed's own. Its number, or 0 when the faith is not there,
  * the city has no room, or it has one. A transaction of its own, or a part of the caller's.
  */
-function faith_chapel_open(int $faith, int $city, int $preacher = 0, string $name = '', ?int $now = null): int
+function faith_chapel_open(int $faith, int $city, int $preacher = 0, string $name = '', ?int $now = null, int $over = 0): int
 {
     global $db;
     $now ??= time();
     faith_chapels(true);
     $f = faiths()[$faith] ?? faiths(true)[$faith] ?? null;
-    if ($f === null || !faith_chapel_room($faith, $city) || $db->value('SELECT 1 FROM `cities` WHERE `cityid` = ?', [$city]) === null) {
+    if ($f === null || !faith_chapel_room($faith, $city, $over) || $db->value('SELECT 1 FROM `cities` WHERE `cityid` = ?', [$city]) === null) {
         return 0;
     }
     $name = $name !== '' ? $name : faith_chapel_name($f['creed'], $faith, $city);
@@ -180,8 +182,8 @@ function faith_chapel_open(int $faith, int $city, int $preacher = 0, string $nam
     });
 }
 
-/** Shut one. $why: empty, over or sent. What is on the plate goes to the poor first. The flock believes what it believed, and so do players in its pews: they have nowhere to sit. */
-function faith_chapel_close(int $id, string $why, ?int $now = null): void
+/** Shut one. $why: empty, over, sent, or home (to $old). What is on the plate goes to the poor first. The flock believes what it believed, and so do players in its pews: they have nowhere to sit. */
+function faith_chapel_close(int $id, string $why, ?int $now = null, string $old = ''): void
 {
     global $db;
     $now ??= time();
@@ -189,7 +191,7 @@ function faith_chapel_close(int $id, string $why, ?int $now = null): void
     if ($c === null) {
         return;
     }
-    $db->transaction(function () use ($db, $id, $c, $why, $now): void {
+    $db->transaction(function () use ($db, $id, $c, $why, $now, $old): void {
         $c['plate'] > 0 && faith_plate_poor($c, $c['plate'], $now, true);
         if ($db->exec('UPDATE `v4_chapels` SET `ended` = ?, `preacher` = 0, `keeper` = 0, `souls` = 0, `foe` = 0 WHERE `id` = ? AND `ended` = 0 AND `plate` = 0', [$now, $id]) !== 1) {
             throw new RuntimeException("Chapel {$id} did not shut: there is something on the plate");
@@ -199,7 +201,7 @@ function faith_chapel_close(int $id, string $why, ?int $now = null): void
         }
         $db->exec('UPDATE `v4_believers` SET `chapel` = 0 WHERE `chapel` = ?', [$id]);
         $db->exec('UPDATE `v4_faith_players` SET `chapel` = 0 WHERE `chapel` = ?', [$id]);
-        faith_chapel_note($c, 'shuts', 2, isset(['empty' => 1, 'over' => 1, 'sent' => 1][$why]) ? "shut_{$why}" : 'shut_empty', $now);
+        faith_chapel_note($c, 'shuts', 2, isset(['empty' => 1, 'over' => 1, 'sent' => 1, 'home' => 1][$why]) ? "shut_{$why}" : 'shut_empty', $now, ['old' => $old]);
         faith_chapels(true);
     });
 }
@@ -566,6 +568,44 @@ function faith_chapel_split(array $c, ?array $p, int $n, int $now): int
     return $new;
 }
 
+/**
+ * When there is no room for anybody else to walk out, those who did it longest ago and have least to show for it go home: the smallest chapel of a faith that split off, in this city, or anywhere when it is faiths there
+ * are too many of. They hold again with what they came from. Which chapel, or 0. Never one with a player holding the keys.
+ */
+function faith_chapel_home(array $c, int $now): int
+{
+    global $db;
+    $all = faith_chapels(true);
+    $faiths = faiths(true);
+    $full = count($faiths) >= MCC_FAITH_MOST;
+    $has = array_count_values(array_column($all, 'faith'));
+    if (!$full && count(array_filter($all, fn (array $x): bool => $x['city'] === $c['city'])) < MCC_CHAPEL_CITY) {
+        return 0;
+    }
+    $best = null;
+    foreach ($all as $x) {
+        $f = $faiths[$x['faith']] ?? null;
+        if ($f !== null && $x['id'] !== $c['id'] && $f['id'] > MCC_FAITH_FIRST && isset($faiths[$f['parent']]) && $x['began'] < $now - MCC_CHAPEL_HOME && $x['keeper'] === 0 && ($full ? $has[$f['id']] === 1 : $x['city'] === $c['city']) && ($best === null || $x['souls'] < $best['souls'])) {
+            $best = $x;
+        }
+    }
+    if ($best === null) {
+        return 0;
+    }
+    [$from, $to] = [$best['faith'], $faiths[$faiths[$best['faith']]['parent']]];
+    $db->transaction(function () use ($db, $best, $from, $to, $all, $has, $now): void {
+        $last = $has[$from] === 1;                                        // nobody else has a chapel of it: then that was the faith
+        $whose = $last ? '`faith` = ?' : '`chapel` = ?';
+        $pew = array_values(array_filter($all, fn (array $x): bool => $x['city'] === $best['city'] && $x['faith'] === $to['id']))[0]['id'] ?? 0;
+        $db->exec("UPDATE `v4_believers` SET `faith` = ?, `chapel` = IF(`chapel` = ?, ?, 0), `lean` = 10, `since` = ? WHERE {$whose}", [$to['id'], $best['id'], $pew, $now, $last ? $from : $best['id']]);
+        faith_chapel_close($best['id'], 'home', $now, $to['name']);
+        $last && $db->exec('UPDATE `v4_faiths` SET `ended` = ?, `prophet` = 0, `souls` = 0 WHERE `id` = ?', [$now, $from]);
+    });
+    faiths(true);
+    faith_chapels(true);
+    return $best['id'];
+}
+
 /* ---- feuds ---- */
 
 /** When a feud of these two is over. $at: when it began. */
@@ -683,19 +723,21 @@ function faith_hall_wants(array $p): bool
 }
 
 /**
- * A preacher puts up a poster for next week, by the rules of anybody's (hall_stand()): for their party if it has nobody in the city yet, or else alone. Only where no player is Don and none has a poster up. The deposit
+ * A preacher puts up a poster for next week, by the rules of anybody's (hall_stand()): for their party if it has nobody in the city yet, or else alone. Only where no player is Don or has a poster up, for either election, and nobody
+ * whom a player stands behind. The deposit
  * is out of their own pocket; a chapel that has saved for it makes up what is missing. Whether they did.
  */
 function faith_hall_stand(array $c, array $p, int $n, int $now): bool
 {
     global $db;
-    $week = hall_next_week($now);
-    if ($n < MCC_CHAPEL_HALL || $p['level'] < MCC_HALL_STAND_LEVEL || !faith_hall_wants($p) || ($c['goes'] !== 'hall' && faith_pick("stands/{$p['userid']}/{$week}", 100) >= 25) || !hall_posters_open($now) || !hall_has_residents($week)) {
+    $week = hall_ahead($c['city'], $now);                                 // today's, where one has been called
+    if ($n < MCC_CHAPEL_HALL || $p['level'] < MCC_HALL_STAND_LEVEL || !faith_hall_wants($p) || ($c['goes'] !== 'hall' && faith_pick("stands/{$p['userid']}/{$week}", 100) >= 25) || !hall_posters_open($now, $c['city']) || !hall_has_residents($week)) {
         return false;
     }
     $don = hall_state()[$c['city']]['don'] ?? 0;
     $up = $db->all('SELECT `c`.`userid`, `c`.`party`, `r`.`userid` AS `ours` FROM `v4_hall_candidates` AS `c` LEFT JOIN `v4_residents` AS `r` ON `r`.`userid` = `c`.`userid` WHERE `c`.`week` = ? AND `c`.`city` = ?', [$week, $c['city']]);
-    if (($don > 0 && !resident_is($don)) || array_filter($up, fn (array $x): bool => $x['ours'] === null) || in_array($p['userid'], array_map('intval', array_column($up, 'userid')), true)) {
+    if (($don > 0 && !resident_is($don)) || string_backed([$don, ...array_column($up, 'userid')]) || (int)$db->value('SELECT 1 FROM `v4_hall_candidates` AS `c` LEFT JOIN `v4_residents` AS `r` ON `r`.`userid` = `c`.`userid` WHERE `c`.`week` IN (' . faith_ballots($now) . ') AND `c`.`city` = ? AND `r`.`userid` IS NULL LIMIT 1', [$c['city']], 0) === 1
+        || array_filter($up, fn (array $x): bool => $x['ours'] === null) || in_array($p['userid'], array_map('intval', array_column($up, 'userid')), true)) {
         return false;
     }
     $has = array_column($up, 'party');
@@ -710,6 +752,9 @@ function faith_hall_stand(array $c, array $p, int $n, int $now): bool
     $policy = resident_policy($p['userid'], $p['trade'], $p['temper'], $party);
     try {
         return $db->transaction(function () use ($db, $c, $p, $party, $policy, $creed, $week, $now): bool {
+            if (!hall_held($week)) {                                      // the ballot first, as hall_stand() has it
+                return false;
+            }
             $u = $db->row('SELECT * FROM `users` WHERE `userid` = ? AND `location` = ? AND `hospital` = 0 AND `jail` = 0 AND `user_level` = 0 FOR UPDATE', [$p['userid'], $c['city']]);
             $short = $u === null ? 0 : max(0, MCC_HALL_DEPOSIT - (int)$u['money']);
             if ($u === null || (int)$u['signedup'] > $now - MCC_HALL_STAND_DAYS * 86400 || ($short > 0 && ($c['goes'] !== 'hall' || $c['plate'] < $short))) {
@@ -766,7 +811,8 @@ function faith_chapel_morning(array $c, ?array $p, int $n, int $now): array
     $c['plate'] += $came;
     if (($went = faith_plate_spend($c, $p, $now)) !== '') {
         $did[] = "plate:{$went}";
-        faith_chapel_note($c, 'plate', 1, "plate_{$went}", $now);
+        // it is news once in a while. Their page says every day where it goes
+        $db->value("SELECT 1 FROM `v4_faith_log` WHERE `chapel` = ? AND `kind` = 'plate' AND `at` > ? LIMIT 1", [$c['id'], $now - 5 * 86400]) === null && faith_chapel_note($c, 'plate', 1, "plate_{$went}", $now);
     }
     if ($p === null) {
         return $did;
@@ -794,6 +840,9 @@ function faith_chapel_rest(array $c, ?array $p, int $n, int $now): array
         return [...$did, 'feast'];
     }
     if ($c['strain'] >= MCC_CHAPEL_BREAKS) {
+        if (faith_chapel_home($c, $now) > 0) {                            // there is room now. It is what they do with it at the next turn
+            return [...$did, 'home'];
+        }
         return [...$did, faith_chapel_split($c, $p, $n, $now) > 0 ? 'splits' : 'falls:strain'];
     }
     if ($p === null) {
@@ -803,7 +852,7 @@ function faith_chapel_rest(array $c, ?array $p, int $n, int $now): array
         faith_chapel_falls($c, $p, 'shame', $now);
         return [...$did, 'falls:shame'];
     }
-    if ($c['fervour'] < 16 && $c['pulpit_at'] < $now - 4 * 86400) {
+    if ($c['fervour'] < MCC_CHAPEL_DEAF[0] && $c['pulpit_at'] < $now - MCC_CHAPEL_DEAF[1]) {
         faith_chapel_falls($c, $p, 'deaf', $now);
         return [...$did, 'falls:deaf'];
     }
@@ -814,7 +863,7 @@ function faith_chapel_rest(array $c, ?array $p, int $n, int $now): array
 }
 
 /**
- * The turn of one chapel. Returns what it did, in words with spaces between them, for tests and tools: shuts, rises, plate:poor (or wherever it went), sermon:rent, feast, splits, falls:shame, feud, feud:scores, feud:ends, stands.
+ * The turn of one chapel. Returns what it did, in words with spaces between them, for tests and tools: shuts, rises, plate:poor (or wherever it went), sermon:rent, feast, splits, home (others did, to make room), falls:shame, feud, feud:scores, feud:ends, stands.
  * Outside a transaction, under the residents' lock. When the next one is, is written down first, so that a turn which goes wrong is not tried every minute.
  */
 function faith_chapel_turn(int $id, int $now): string

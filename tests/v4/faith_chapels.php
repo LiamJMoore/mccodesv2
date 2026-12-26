@@ -457,6 +457,33 @@ faith_chapel_close($W, 'over', $now);
 check($W > 0 && $chapel($W)['plate'] === 0 && harrow(true)['vault'] === $was + 700 && $books() === [], 'in a city without a soul in it there is still a landlord', $books());
 $db->exec('DELETE FROM `v4_faith_players`');
 
+echo "\n# a city with no more rooms\n";
+$wipe();
+$pews = [];
+foreach ([1, 2, 3] as $i => $f) {
+    $hold(array_slice($ids, 100 * $i, 100), $f);
+    $pews[$f] = faith_chapel_open($f, 1, $ids[100 * $i], '', $now);
+}
+$sect = faith_new('The Late Kettle', 'waits', 'It boils when it boils.', '#c96f4a', 3, 0);
+$hold(array_slice($ids, 300, 20), $sect);
+$late = faith_chapel_open($sect, 1, $ids[300], '', $now);
+$db->exec('INSERT INTO `v4_faith_players` (`userid`, `faith`, `chapel`, `standing`) VALUES (2, ?, ?, 9)', [$sect, $late]);
+faith_chapels(true);
+check($late > 0 && faith_chapel_home(faith_chapel_get($pews[1]), $now) === 0 && $chapel($late)['ended'] === 0, 'somebody who walked out this month is not going back');
+$has($late, ['began' => $now - 30 * 86400, 'keeper' => 2]);
+faith_chapels(true);
+check(faith_chapel_home(faith_chapel_get($pews[1]), $now) === 0, 'nor while a player has the keys');
+$has($late, ['keeper' => 0]);
+faith_chapels(true);
+check(faith_chapel_home(faith_chapel_get($pews[1]), $now) === $late && $one('SELECT COUNT(*) FROM `v4_believers` WHERE `faith` = 3 AND `chapel` = ?', [$pews[3]]) === 120 && $one('SELECT COUNT(*) FROM `v4_believers` WHERE `faith` = ?', [$sect]) === 0
+    && $one('SELECT `ended` FROM `v4_faiths` WHERE `id` = ?', [$sect]) === $now && !isset(faiths()[$sect]) && $books() === [], 'an old one goes home, every one of them, and there is a room to let', $db->all('SELECT `faith`, `chapel`, COUNT(*) AS `n` FROM `v4_believers` GROUP BY `faith`, `chapel`'));
+check($db->row('SELECT `chapel`, `standing` FROM `v4_faith_players` WHERE `userid` = 2') == ['chapel' => 0, 'standing' => 9] && faith_chapel_home(faith_chapel_get($pews[1]), $now) === 0, 'a player keeps their standing, and nobody else is sent home while there is room');
+$has($pews[2], ['goes' => 'purse']);
+$db->exec('UPDATE `v4_faith_players` SET `faith` = 2, `chapel` = ?, `standing` = ?, `lit` = ? WHERE `userid` = 2', [$pews[2], MCC_PEW_KEEPER, living_day($now)]);
+$why = pew_keep(2, $now);
+check($why === null && $chapel($pews[2])['keeper'] === 2 && $chapel($pews[2])['goes'] === 'poor', 'whoever takes the keys does not take over where the preacher was sending the plate', [$why, $chapel($pews[2])]);
+$db->exec('DELETE FROM `v4_faith_players`');
+
 echo "\n# City Hall\n";
 $wipe();
 $wed = strtotime('wednesday 12:00', strtotime('next monday'));
@@ -489,6 +516,30 @@ check(!$stand() && $up($who) === null, 'nobody preaches their way into an office
 $don(0);
 $poster(3);
 check(!$stand() && $up($who) === null, 'or stands against a player');
+$db->exec('DELETE FROM `v4_hall_candidates`');
+$db->exec("INSERT INTO `v4_king_patrons` (`userid`, `climber`, `since`) VALUES (2, ?, ?)", [$ids[398], $wed]);
+$poster($ids[398]);
+check(!$stand() && $up($who) === null, 'or against somebody a player stands behind');
+$db->exec('DELETE FROM `v4_hall_candidates`');
+$don($ids[398]);
+check(!$stand() && $up($who) === null, 'who may be Don already');
+$db->exec('DELETE FROM `v4_king_patrons`');
+$don(0);
+// an election called for today: the poster is for that one, by its own hours, and a player on either ballot is a player
+$db->exec("INSERT INTO `v4_strings` (`id`, `kind`, `phase`, `began`, `next`, `ends`) VALUES (77, 'snap', 'polls', ?, ?, ?)", [$wed - 60, $wed, $wed + 3600]);
+$set['engine_hall_snap'] = '77:' . ($wed - 60) . ':' . ($wed + 1800) . ':' . ($wed + 3600) . ':1,2';
+$poster(3);
+check(!$stand(), 'nor today, with a player up for next week');
+$db->exec('DELETE FROM `v4_hall_candidates`');
+$db->exec("INSERT INTO `v4_hall_candidates` (`week`, `userid`, `city`, `pledge`, `policy`, `deposit`, `at`, `party`) VALUES ('S0000077', 3, 1, 'A pledge.', 'steady', 0, ?, '')", [$wed]);
+check(!$stand(), 'nor against one who is up today');
+$db->exec('DELETE FROM `v4_hall_candidates`');
+check(!$stand(100, $wed + 1801), 'nor when the posters for today are all up');
+check($stand() && $db->value('SELECT `week` FROM `v4_hall_candidates` WHERE `userid` = ?', [$who]) === 'S0000077', 'otherwise it is today that they stand', $db->all('SELECT * FROM `v4_hall_candidates`'));
+$set['engine_hall_snap'] = '';
+$db->exec('DELETE FROM `v4_strings` WHERE `id` = 77');
+$db->exec("DELETE FROM `v4_faith_log` WHERE `kind` = 'stands'");
+$db->exec('UPDATE `users` SET `money` = 40000 WHERE `userid` = ?', [$who]);
 $db->exec('DELETE FROM `v4_hall_candidates`');
 check(!$stand(100, strtotime('sunday 12:00', $wed)), 'or puts one up when they are all up');
 $db->exec('UPDATE `users` SET `level` = 4 WHERE `userid` = ?', [$who]);
@@ -632,7 +683,7 @@ $same('after a month');
 
 echo "\n# the words\n";
 $words = require 'engine/faith/pulpit.php';
-$need = ['street', 'opens', 'opens_none', 'shut_empty', 'shut_over', 'shut_sent', 'rises', 'fall_deaf', 'fall_strain', 'fall_shame', 'fall_left', 'life_rises', 'life_shame', 'life_falls', 'life_splits', 'feasts', 'splits', 'sect', 'feud', 'feud_ends', 'feud_ends_none', 'feud_off', 'stands'];
+$need = ['street', 'opens', 'opens_none', 'shut_empty', 'shut_over', 'shut_sent', 'shut_home', 'rises', 'fall_deaf', 'fall_strain', 'fall_shame', 'fall_left', 'life_rises', 'life_shame', 'life_falls', 'life_splits', 'feasts', 'splits', 'sect', 'feud', 'feud_ends', 'feud_ends_none', 'feud_off', 'stands'];
 foreach (array_keys(faith_creeds()) as $k) {
     array_push($need, "name_{$k}", "feast_{$k}", "sect_{$k}", "twist_{$k}", "pledge_{$k}");
 }
@@ -642,7 +693,7 @@ foreach (array_keys(MCC_CHAPEL_WHYS) as $k) {
 }
 check(array_values(array_diff($need, array_keys($words))) === [] && array_values(array_diff(array_keys($words), $need)) === [], 'there is a line for everything a chapel can do, and none that is never said', [array_diff($need, array_keys($words)), array_diff(array_keys($words), $need)]);
 $long = $odd = [];
-$fill = ['{chapel}' => str_repeat('c', 34), '{foe}' => str_repeat('f', 34), '{who}' => str_repeat('w', 22), '{city}' => str_repeat('t', 14), '{faith}' => str_repeat('h', 22), '{new}' => str_repeat('n', 22), '{feast}' => str_repeat('x', 28), '{why}' => str_repeat('y', 80), '{n}' => '400', '{street}' => 'Lower Nettle Street'];
+$fill = ['{chapel}' => str_repeat('c', 34), '{foe}' => str_repeat('f', 34), '{who}' => str_repeat('w', 22), '{city}' => str_repeat('t', 14), '{faith}' => str_repeat('h', 22), '{new}' => str_repeat('n', 22), '{feast}' => str_repeat('x', 28), '{why}' => str_repeat('y', 80), '{n}' => '400', '{street}' => 'Lower Nettle Street', '{old}' => str_repeat('o', 22)];
 foreach ($words as $k => $lines) {
     foreach ($lines as $l) {
         $full = strtr($l, $fill);

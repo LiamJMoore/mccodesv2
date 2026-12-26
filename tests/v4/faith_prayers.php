@@ -264,6 +264,27 @@ check(!$out['ok'] && str_contains($out['why'], 'player'), 'and nobody is made a 
 $out = faith_prayer_sign($p, 'bell', 1);
 check($out['ok'] && $one('SELECT `clout` FROM `v4_resident_sway` WHERE `userid` = ?', [$a]) === MCC_PRAYER_HALL, 'a sign gives no votes', $out);
 $db->exec('DELETE FROM `v4_hall_candidates`');
+$db->exec('DELETE FROM `v4_prayers`');
+[$a, $b] = [$me(111), $me(112)];
+$sway = fn (int $id): int => $one('SELECT `clout` FROM `v4_resident_sway` WHERE `userid` = ?', [$id]);
+$stand($a);
+$stand($b);
+$db->exec('INSERT INTO `v4_king_patrons` (`userid`, `climber`, `since`) VALUES (2, ?, ?)', [$b, $now]);
+$p = $pray($a, 'hall');
+$out = faith_prayer_answer($p, 1);
+check($p > 0 && !$out['ok'] && str_contains($out['why'], 'stands behind') && $sway($a) === 0 && !faith_prophet(1 + 111 % 3, $a, 1)['ok'], 'nor against somebody a player stands behind', $out);
+$db->exec('DELETE FROM `v4_king_patrons`');
+$db->exec('DELETE FROM `v4_hall_candidates`');
+$db->exec('DELETE FROM `v4_prayers`');
+$set['engine_hall_snap'] = '77:' . ($now - 60) . ':' . ($now + 1800) . ':' . ($now + 3600) . ':1,2';       // one called for today
+foreach ([$a, 1] as $id) {
+    $db->insert('v4_hall_candidates', ['week' => 'S0000077', 'userid' => $id, 'city' => 1, 'pledge' => '', 'policy' => '', 'deposit' => 0, 'at' => $now]);
+}
+$p = $pray($a, 'hall');
+check($p > 0 && !faith_prayer_answer($p, 1)['ok'] && $sway($a) === 0 && !faith_prophet(1 + 111 % 3, $a, 1)['ok'], 'and an election called for today is an election');
+$set['engine_hall_snap'] = '';
+$db->exec('DELETE FROM `v4_hall_candidates`');
+$db->exec('DELETE FROM `v4_prayers`');
 
 echo "# home\n";
 [$a, $b] = [$me(112), $me(113)];
@@ -377,6 +398,47 @@ $db->exec('UPDATE `v4_prayers` SET `ends` = ? WHERE `id` = ?', [$now - MCC_FAITH
 $m['prayers']['look'] = 0;
 faith_prayers_step($m, $now);
 check($row($q) === [] && $row($p) !== [], 'after two months nobody remembers one');
+// what ended, and not well
+$db->exec('DELETE FROM `v4_prayers`');
+$sad = [];
+foreach (['love' => 206, 'home' => 207, 'hall' => 208, 'sick' => 209, 'debt' => 205] as $kind => $i) {
+    $db->exec('UPDATE `v4_believers` SET `faith` = 1, `belief` = 60 WHERE `userid` = ?', [$me($i)]);
+    $sad[$kind] = (int)$db->insert('v4_prayers', ['userid' => $me($i), 'faith' => 1, 'chapel' => $pew[1], 'city' => 1, 'kind' => $kind, 'ref' => $kind === 'sick' ? 99999999 : ($kind === 'love' || $kind === 'home' ? $me(240) : 0), 'sum' => 0, 'line' => 'Please.', 'at' => $now, 'ends' => $now + 86400]);
+}
+$db->exec('DELETE FROM `v4_harrow_payers` WHERE `id` = ?', [$me(205)]);
+$lines = $one("SELECT COUNT(*) FROM `v4_faith_log` WHERE `kind` = 'mended'");
+$over = faith_prayers_over($db->all('SELECT * FROM `v4_prayers`'), $now);
+check($over === 5 && $one('SELECT COUNT(*) FROM `v4_prayers` WHERE `state` = 5') === 5 && $one("SELECT COUNT(*) FROM `v4_faith_log` WHERE `kind` = 'mended'") === $lines + 1 && $row($sad['debt'])['said'] !== ''
+    && array_map(fn (string $k): string => $row($sad[$k])['said'], ['love', 'home', 'hall', 'sick']) === ['', '', '', ''] && $belief($me(206)) === 60 && $belief($me(205)) === 64, 'a wedding that will never be, a widow, a count and a funeral are nobody\'s good news', $db->all('SELECT * FROM `v4_prayers`'));
+$q = (int)$db->insert('v4_prayers', ['userid' => $me(204), 'faith' => 1, 'chapel' => $pew[1], 'city' => 1, 'kind' => 'thanks', 'ref' => 0, 'sum' => 0, 'line' => 'Thank you.', 'at' => $now, 'ends' => $now + 86400]);
+$out = faith_prayer_refuse($q, 1);
+check(!$out['ok'] && str_contains($out['why'], 'nothing in it') && (int)$row($q)['state'] === 0, 'nobody can be refused a thank you', $out);
+// from a bed
+foreach (['refuse', 'sign'] as $do) {
+    $db->exec('DELETE FROM `v4_prayers`');
+    $db->exec("UPDATE `users` SET `hospital` = 60 WHERE `userid` = ?", [$me(203)]);
+    $db->exec('UPDATE `v4_believers` SET `faith` = 1, `belief` = 80 WHERE `userid` = ?', [$me(203)]);
+    $p = $pray($me(203), 'sick');
+    $out = $do === 'refuse' ? faith_prayer_refuse($p, 1) : faith_prayer_sign($p, 'cat', 1);
+    check($out['ok'] && preg_match('/pillow|ward|breakfast|bed|hospital|cat that nobody/', $out['said']) === 1 && !str_contains($out['said'], '{'), "somebody in a hospital bed is still in it: {$out['said']}", $out);
+}
+$db->exec('UPDATE `users` SET `hospital` = 0 WHERE `userid` = ?', [$me(203)]);
+// a full pew of the same three wishes
+$db->exec('DELETE FROM `v4_prayers`');
+for ($i = 0; $i < 45; $i++) {
+    $db->insert('v4_prayers', ['userid' => $me(250 + $i), 'faith' => 1, 'chapel' => $pew[1], 'city' => 3 + $i % 6, 'kind' => 'job', 'ref' => 0, 'sum' => 0, 'line' => "Work {$i}", 'at' => $now - 7200, 'ends' => $now + 86400]);
+}
+$owe($me(200));
+$db->exec('UPDATE `v4_believers` SET `faith` = 1, `belief` = 60 WHERE `userid` = ?', [$me(200)]);
+$db->exec('DELETE FROM `v4_prayers` WHERE `userid` = ?', [$me(200)]);
+check(faith_pray(['userid' => $me(200)], ['userid' => $me(200)], $now) === 0, 'the pews leave a little room in the tray');
+for ($m = ['prayers' => ['look' => $now + 86400 * 9]], $i = 0; $i < 8 && $one("SELECT COUNT(*) FROM `v4_prayers` WHERE `kind` = 'debt'") === 0; $i++) {
+    check(faith_prayers_due($m, $now + 1800 * $i), 'somebody goes and listens');
+    faith_prayers_step($m, $now + 1800 * $i);
+    check(!faith_prayers_due($m, $now + 1800 * $i + 60), 'and not again at once');
+}
+check($one("SELECT COUNT(*) FROM `v4_prayers` WHERE `kind` = 'debt'") === 1, 'for what the others do not ask about', $m);
+$db->exec('DELETE FROM `v4_harrow_payers`');
 $db->exec('DELETE FROM `v4_prayers`');
 for ($i = 40; $i < 70; $i++) {
     $owe($me($i));
@@ -397,7 +459,7 @@ for (; $steps < 160 && $one('SELECT COUNT(*) FROM `v4_prayers` WHERE `state` = 0
     faith_prayers_step($m, $now + 300 * $steps);
 }
 $n = $one('SELECT COUNT(*) FROM `v4_prayers` WHERE `state` = 0');
-check($n >= 12 && $n <= 14 && !faith_prayers_due(['prayers' => ['look' => $now]], $now), 'and with two there are always a dozen, and then nobody goes looking', [$n, $steps]);
+check($n >= 12 && $n <= 14 && !faith_prayers_due(['prayers' => ['look' => $now, 'heard' => $now]], $now), 'and with two there are always a dozen, and then nobody goes looking', [$n, $steps]);
 $rows = $db->all('SELECT * FROM `v4_prayers` WHERE `state` = 0');
 $q0 = $db->num_queries;
 $can = faith_prayers_can($rows);
@@ -449,7 +511,7 @@ foreach ([faith_prayer_words(), $words] as $file) {
     foreach ($file as $key => $lines) {
         foreach ($lines as $line) {
             preg_match_all('/\{(\w+)\}/', $line, $in);
-            if (preg_match('/[^\x20-\x7e]/', $line) || faith_real(str_replace('devil', '', $line)) || preg_match('/\b(staff|administrator|admin|bot|npc|player)s?\b/i', $line) || array_diff($in[1], ['name', 'who', 'he', 'him', 'his', 'kin', 'sum', 'firm', 'city', 'there', 'trade', 'did', 'last', 'day', 'about', 'faith', 'others', 'other', 'chapel', 'sign', 'n', 'was'])) {
+            if (preg_match('/[^\x20-\x7e]/', $line) || faith_real(str_replace('devil', '', $line)) || preg_match('/\b(staff|administrator|admin|bot|npc|player)s?\b/i', $line) || array_diff($in[1], ['name', 'who', 'he', 'him', 'his', 'kin', 'sum', 'firm', 'city', 'there', 'trade', 'did', 'last', 'day', 'about', 'faith', 'others', 'other', 'chapel', 'sign', 'seen', 'n', 'was'])) {
                 $bad[] = [$key, $line];
             }
         }

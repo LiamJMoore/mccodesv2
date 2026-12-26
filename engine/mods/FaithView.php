@@ -77,7 +77,7 @@ function faith_house_svg(string $creed, string $colour, int $percent, int $wide,
 function faith_moved(int $souls, int $was): string
 {
     $by = $souls - $was;
-    return $was === 0 || $by === 0 ? '<i>as many as yesterday</i>' : "<i class='" . ($by > 0 ? 'up' : 'down') . "'>" . number_format(abs($by)) . ($by > 0 ? ' more' : ' fewer') . ' than yesterday</i>';
+    return $was === 0 && $souls > 0 ? '<i>new since yesterday</i>' : ($by === 0 ? '<i>as many as yesterday</i>' : "<i class='" . ($by > 0 ? 'up' : 'down') . "'>" . number_format(abs($by)) . ($by > 0 ? ' more' : ' fewer') . ' than yesterday</i>');
 }
 
 /** Everybody in one picture: a house to a faith, and a dark one for those who hold with nothing. $none: how many they are. */

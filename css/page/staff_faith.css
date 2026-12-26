@@ -155,3 +155,4 @@
   .fr-lines li{grid-template-columns:minmax(0,1fr);gap:0}.fr-acts>li{gap:0 12px}
   .page .fr-form .sf-grid{grid-template-columns:minmax(0,1fr)}.fr-faith .fr-form .sf-go{flex:1 1 100%}.fr-form .sf-go button{width:100%}
 }
+.fr>.staff-pages b{color:var(--on-gold)}

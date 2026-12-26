@@ -203,7 +203,7 @@ function faith_room_slip(array $p, array $can, string $url, string $signs, strin
     $why = $can['why'] ?? null;
     $cost = (int)($can['cost'] ?? 0);
     $o .= $why === null ? '<div><dt>If you answer</dt><dd>' . e((string)($can['answer'] ?? '')) . ($cost > 0 ? ' <b>' . money_formatter($cost) . ' from the old man\'s vault.</b>' : ' Nothing comes out of the vault.') . '</dd></div></dl>' : "<div class='fr-not'><dt>Out of your hands</dt><dd>" . e((string)$why) . '</dd></div></dl>';
-    return $o . play_form($url, 'staff_faith', "<div class='fr-do'>" . ($why === null ? "<button name='do' value='answer'>Answer it</button>" : '') . "<button name='do' value='refuse' class='fr-line'>Refuse</button><details><summary>Send a sign</summary><div><label for='fr-s{$id}'>Which</label><select id='fr-s{$id}' name='sign'>{$signs}</select><button name='do' value='sign' class='fr-line'>Send it</button></div></details></div>", ['id' => $id], '', $token)
+    return $o . play_form($url, 'staff_faith', "<div class='fr-do'>" . ($why === null ? "<button name='do' value='answer'>Answer it</button>" : '') . "" . ($p['kind'] === 'thanks' ? '' : "<button name='do' value='refuse' class='fr-line'>Refuse</button>") . "<details><summary>Send a sign</summary><div><label for='fr-s{$id}'>Which</label><select id='fr-s{$id}' name='sign'>{$signs}</select><button name='do' value='sign' class='fr-line'>Send it</button></div></details></div>", ['id' => $id], '', $token)
         . "<footer><span>" . faith_room_left($left) . '</span><span>' . ($n === 0 ? 'No candles lit for it' : ($n === 1 ? 'One player has lit a candle for it' : number_format($n) . ' players have lit a candle for it')) . '</span></footer></article></li>';
 }
 
@@ -424,7 +424,7 @@ function faith_room_acts(int $st): array
     foreach ($out['acts'] as &$a) {
         $after = [];
         foreach ($log as $l) {
-            $own = isset($l['of']) ? in_array($a['kind'], ['found', 'prophet'], true) && $l['of'] === (int)$a['ref'] : (int)$a['chapel'] > 0 && ((int)$l['who'] === (int)$a['who'] || (int)$l['other'] === (int)$a['who'] || (int)$l['chapel'] === (int)$a['chapel'] && (int)$l['who'] === 0);
+            $own = isset($l['of']) ? in_array($a['kind'], ['found', 'prophet'], true) && $l['of'] === (int)$a['ref'] : (int)$a['chapel'] > 0 && ((int)$l['who'] === (int)$a['who'] || (int)$l['other'] === (int)$a['who'] || $a['kind'] === 'sign' && (int)$l['chapel'] === (int)$a['chapel'] && (int)$l['who'] === 0 && (int)$l['at'] <= (int)$a['at'] + 1);
             if ($own && (int)$l['at'] >= (int)$a['at']) {
                 $after[] = [(int)$l['at'], (string)$l['line']];
             }

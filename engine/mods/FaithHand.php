@@ -154,8 +154,8 @@ function faith_found(string $name, string $creed, string $line, int $city, int $
         if ($db->value('SELECT 1 FROM `v4_faiths` WHERE `name` = ? LIMIT 1', [$name]) !== null) {
             string_no('There is one of that name, or there was.');
         }
-        if (count(array_filter(faith_chapels(true), fn (array $c): bool => $c['city'] === $city)) >= MCC_CHAPEL_CITY) {
-            string_no(city_name($city) . ' has ' . MCC_CHAPEL_CITY . ' chapels and no more rooms to let. Begin it somewhere else.');
+        if (count(array_filter(faith_chapels(true), fn (array $c): bool => $c['city'] === $city)) > MCC_CHAPEL_CITY) {                     // one more than they would find room for themselves
+            string_no(city_name($city) . ' has ' . (MCC_CHAPEL_CITY + 1) . ' chapels and no more rooms to let. Begin it somewhere else.');
         }
         $all = faith_listeners($city, $creed);
         $head = null;
@@ -176,12 +176,12 @@ function faith_found(string $name, string $creed, string $line, int $city, int $
         if (count($all) < MCC_FAITH_FOUND_LEAST) {
             string_no('Everybody in ' . city_name($city) . ' is sure of something already. There is nobody there to begin it with.');
         }
-        // the preacher: somebody it suits who also cannot stop talking
-        $best = null;
-        foreach ($all as $r) {
-            $best = $best === null || $r['fits'] * 2 + $r['drive'] > $best['fits'] * 2 + $best['drive'] ? $r : $best;
-        }
-        $preacher = $prophet > 0 ? $prophet : $best['userid'];
+        // the preacher: somebody it suits who also cannot stop talking, and who is not on a ballot with a player
+        $talks = $prophet > 0 ? [] : $all;
+        usort($talks, fn (array $a, array $b): int => $b['fits'] * 2 + $b['drive'] <=> $a['fits'] * 2 + $a['drive'] ?: $a['userid'] <=> $b['userid']);
+        $talks = array_column(array_slice($talks, 0, 40), 'userid');
+        $barred = $talks ? array_map('intval', array_column($db->all('SELECT `u`.`userid` FROM `users` AS `u` WHERE `u`.`userid` IN (' . implode(', ', $talks) . ') AND ' . faith_against_sql('`u`.`userid`', $now)), 'userid')) : [];
+        $preacher = $prophet > 0 ? $prophet : (array_values(array_diff($talks, $barred))[0] ?? string_no('Everybody who could preach it there is standing for Don. Wait until it is counted.'));
         $n = MCC_FAITH_FOUND[0] + crc32("found/{$name}") % (MCC_FAITH_FOUND[1] - MCC_FAITH_FOUND[0] + 1);
         $flock = array_unique([$preacher, ...array_column(array_slice($all, 0, $n - 1), 'userid')]);
         sort($flock);
@@ -189,7 +189,7 @@ function faith_found(string $name, string $creed, string $line, int $city, int $
         if ($id === 0) {
             string_no('There is no room for another, or there is one of that name.');
         }
-        $chapel = faith_chapel_open($id, $city, $preacher);
+        $chapel = faith_chapel_open($id, $city, $preacher, '', $now, 1);
         if ($chapel === 0) {
             string_no('There is no room to be had for it in ' . city_name($city) . '.');
         }
@@ -211,14 +211,13 @@ function faith_found(string $name, string $creed, string $line, int $city, int $
 
 /* ---- a prophet ---- */
 
-/** Whether a resident and a player are both standing in the same city for the week to come: then nobody gives the resident clout, for it is worth votes. $say: stop at once and say so. */
+/** Whether a resident is on a ballot with a player, or with somebody a player stands behind, next week's or today's: then nobody gives the resident clout, for it is worth votes. $say: stop at once and say so. */
 function faith_poster_bar(int $who, bool $say = false): bool
 {
     global $db;
-    $met = $db->value('SELECT 1 FROM `v4_hall_candidates` AS `c` INNER JOIN `v4_hall_candidates` AS `o` ON `o`.`week` = `c`.`week` AND `o`.`city` = `c`.`city` AND `o`.`userid` <> `c`.`userid` LEFT JOIN `v4_residents` AS `r` ON `r`.`userid` = `o`.`userid`
-        WHERE `c`.`week` = ? AND `c`.`userid` = ? AND `r`.`userid` IS NULL LIMIT 1', [hall_next_week(), $who]) !== null;
+    $met = (int)$db->value('SELECT ' . faith_against_sql((string)$who, time()), [], 0) === 1;
     if ($met && $say) {
-        string_no('They are standing for Don against a player this week, and clout is worth votes. Wait until it is counted.');
+        string_no('They are standing for Don against a player, or against somebody a player stands behind, and clout is worth votes. Wait until it is counted.');
     }
     return $met;
 }

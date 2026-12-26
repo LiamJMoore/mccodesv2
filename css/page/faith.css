@@ -101,3 +101,4 @@
   .fw-glow{animation:fw-glow 5s ease-in-out infinite alternate}.fw-flame{animation:fw-flame 1.700s ease-in-out infinite alternate}
   @keyframes fw-glow{50%{filter:brightness(.8)}}@keyframes fw-flame{to{transform:scaleY(.86)}}
 }
+@media (max-width:640px){.fw-name{display:inline-flex;align-items:center;min-height:40px}.fw-badge{min-height:40px}}

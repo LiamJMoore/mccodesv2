@@ -21,6 +21,7 @@ return [
     'opens_none' => ['{faith} have a room in {city} now: {chapel}. So far they are taking turns to say nothing.', '{chapel} has opened in {city}, for {faith}. There is a pulpit, and everybody is being very polite about it.'],
     'shut_empty' => ['{chapel} in {city} has shut. The last of the flock put the chairs up and turned to see who would thank them.', '{chapel} in {city} is closed. There were more hooks than coats.'],
     'shut_over' => ['{chapel} in {city} has shut, there being nobody left to say what it was for.', 'They have taken the sign down at {chapel} in {city}. It is a carpet shop again.'],
+    'shut_home' => ['{chapel} in {city} has shut, and the flock has gone back to {old}. Nobody can quite remember what it was about.', '{chapel} in {city} is closed. They walked back in to {old} on the same day, and sat down as if they had been to the shops.'],
     'shut_sent' => ['{chapel} in {city} has shut its doors. There is a note on them, and rain on the note.'],
 
     /* the pulpit */

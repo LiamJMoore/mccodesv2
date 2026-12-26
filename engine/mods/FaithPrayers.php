@@ -28,6 +28,8 @@ const MCC_FAITH_SIGNS = ['bird' => 'A bird that says nothing', 'lamp' => 'A lamp
 const MCC_PRAYER_LASTS = 3 * 86400;        // how long one waits
 const MCC_PRAYER_AGAIN = 5 * 86400;        // and how long before the same resident has another
 const MCC_PRAYER_MOST = [60, 8];           // that wait at once: everywhere, and in one city
+const MCC_PRAYER_PEWS = [40, 3600];        // whoever sits in the pews adds none to so many, nor within so many seconds of the last. The rest of the room is for what comes up less often
+const MCC_PRAYER_OFTEN = ['rival', 'job', 'love'];         // what always comes up
 const MCC_PRAYER_LEAST = 12;               // fewer than this, and faith_prayers_step() goes and listens for some
 const MCC_PRAYER_BELIEF = 30;              // whoever believes less than this does not bother anybody with it
 const MCC_PRAYER_ODDS = 4;                 // of so many turns in the pews, one is about something
@@ -55,17 +57,16 @@ function faith_prayer_people(array $ids, int $now): array
     if ($in === '') {
         return [];
     }
-    $week = hall_next_week($now);
     $out = [];
     foreach ($db->all("SELECT `u`.`userid`, `u`.`username`, `u`.`gender`, `u`.`level`, `u`.`hospital`, `u`.`jail`, `u`.`gang`, `u`.`location`, `r`.`home`, `r`.`trade`, `r`.`temper`, `r`.`rival`, `l`.`last`, `l`.`sweet`, `l`.`spouse`, `l`.`warmth`, `l`.`parent`, `l`.`heir`, `l`.`house`, `l`.`gone`,
         `p`.`due`, `p`.`state` AS `pays`, `s`.`clout`, `h`.`firm` AS `hand`, `fs`.`firm` AS `staff`, `b`.`faith`, `b`.`chapel`, `b`.`belief`, `t`.`cityminlevel` AS `from`,
         (SELECT `o`.`id` FROM `v4_firms` AS `o` WHERE `o`.`owner` = `u`.`userid` LIMIT 1) AS `owns`, (SELECT 1 FROM `gangs` AS `g` WHERE `g`.`gangID` = `u`.`gang` AND `g`.`gangPRESIDENT` = `u`.`userid`) AS `boss`,
         EXISTS (SELECT 1 FROM `v4_hall_terms` AS `ht` WHERE `ht`.`userid` = `u`.`userid` AND `ht`.`closed` = 0) AS `don`, EXISTS (SELECT 1 FROM `v4_king_patrons` AS `k` WHERE `k`.`climber` = `u`.`userid`) AS `backed`,
         (EXISTS (SELECT 1 FROM `v3_travel` AS `tr` WHERE `tr`.`userid` = `u`.`userid`) OR EXISTS (SELECT 1 FROM `v4_fights` AS `fi` WHERE `fi`.`defender` = `u`.`userid` AND `fi`.`ended` = 0 AND `fi`.`state` IN ('on', 'won') AND `fi`.`acted` > ?)) AS `busy`,
-        (" . MCC_STRING_FREE . ") AS `free`, `c`.`city` AS `stands`, `c`.`userid` IS NOT NULL AND EXISTS (SELECT 1 FROM `v4_hall_candidates` AS `o` LEFT JOIN `v4_residents` AS `x` ON `x`.`userid` = `o`.`userid` WHERE `o`.`week` = `c`.`week` AND `o`.`city` = `c`.`city` AND `x`.`userid` IS NULL) AS `against`
+        (" . MCC_STRING_FREE . ") AS `free`, (SELECT `c`.`city` FROM `v4_hall_candidates` AS `c` WHERE `c`.`userid` = `u`.`userid` AND `c`.`week` IN (" . faith_ballots($now) . ") ORDER BY `c`.`week` DESC LIMIT 1) AS `stands`, " . faith_against_sql('`u`.`userid`', $now) . " AS `against`
         FROM `users` AS `u` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `u`.`userid` AND `r`.`state` = 1 LEFT JOIN `v4_lives` AS `l` ON `l`.`userid` = `u`.`userid` LEFT JOIN `v4_harrow_payers` AS `p` ON `p`.`kind` = 'man' AND `p`.`id` = `u`.`userid`
         LEFT JOIN `v4_resident_sway` AS `s` ON `s`.`userid` = `u`.`userid` LEFT JOIN `v4_resident_hands` AS `h` ON `h`.`userid` = `u`.`userid` LEFT JOIN `v4_firm_staff` AS `fs` ON `fs`.`userid` = `u`.`userid` LEFT JOIN `v4_believers` AS `b` ON `b`.`userid` = `u`.`userid`
-        LEFT JOIN `cities` AS `t` ON `t`.`cityid` = `r`.`home` LEFT JOIN `v4_hall_candidates` AS `c` ON `c`.`week` = ? AND `c`.`userid` = `u`.`userid` WHERE `u`.`userid` IN ({$in}) AND `u`.`user_level` = 0", [$now - MCC_FIGHT_IDLE, $week]) as $u) {
+        LEFT JOIN `cities` AS `t` ON `t`.`cityid` = `r`.`home` WHERE `u`.`userid` IN ({$in}) AND `u`.`user_level` = 0", [$now - MCC_FIGHT_IDLE]) as $u) {
         foreach ($u as $k => $v) {
             $u[$k] = in_array($k, ['username', 'gender', 'trade', 'temper', 'last', 'pays'], true) ? (string)$v : (int)$v;
         }
@@ -277,7 +278,7 @@ function faith_prayers_can(array $prayers, ?int $now = null): array
         }
         [$name, $who, $city] = [$me['name'], $them['name'] ?? 'somebody', city_name($me['home'])];
         if (!$c['true']) {
-            $out[(int)$p['id']] = ['why' => 'It has seen to itself since. They will find out, and thank somebody.', 'facts' => match ((string)$p['kind']) {
+            $out[(int)$p['id']] = ['why' => 'It is not so any more, one way or the other. They will find out by themselves.', 'facts' => match ((string)$p['kind']) {
                 'debt' => "{$name} owes the old man nothing.", 'rival' => "{$name} has no quarrel with them any more.", 'sick' => ($them === $me ? $name : ucfirst($who)) . ' is not in a hospital bed.', 'jail' => ucfirst($who) . ' is not in a cell.', 'job' => "{$name} is not out of work.",
                 'love' => "{$name} is not courting them any more.", 'firm' => 'That company is not short of money, or it is no longer one that can be helped.', 'hall' => "{$name} has no poster up.", default => 'Nothing is the matter there now.' }] + $c;
             continue;
@@ -292,7 +293,7 @@ function faith_prayers_can(array $prayers, ?int $now = null): array
             'love' => life_could($me, $them) ? ['how' => 'love', 'facts' => "{$name} and {$who} are walking out together, and neither has said it.", 'answer' => "{$who} says yes, and they are married the same day."] + $c
                 : ['how' => 'love_warm', 'facts' => "{$name} and {$who} are walking out together. One of them is not the marrying kind, or is as good as family.", 'answer' => "There will be no wedding. {$who} will think a good deal more of {$name}."] + $c,
             'firm' => faith_can_firm($firms[(int)$p['ref']], $me, $room, $lately, $spared) + $c,
-            'hall' => ['how' => 'hall', 'facts' => "{$name} is standing for Don in " . city_name($me['stands']) . ', and has ' . number_format($me['clout']) . ' clout.', 'why' => $me['against'] ? 'A player is standing in the same city, and votes are not yours to give.' : null,
+            'hall' => ['how' => 'hall', 'facts' => "{$name} is standing for Don in " . city_name($me['stands']) . ', and has ' . number_format($me['clout']) . ' clout.', 'why' => $me['against'] ? 'A player is on the same ballot, or stands behind somebody who is, and votes are not yours to give.' : null,
                 'answer' => "A crowd turns up. {$name} has " . MCC_PRAYER_HALL . ' more clout when the votes are counted, if that is soon.'] + $c,
             'home' => $them === null || (int)$p['ref'] === 0 ? ['how' => 'home_flood', 'facts' => "There is water in {$city}, and {$name} lives there.", 'answer' => "The water stops on {$name}'s stairs. The flood goes on, and they will tell everybody."] + $c
                 : (($bar = faith_home_bar($them, $me)) === null ? ['how' => 'home', 'facts' => "{$name} lives in {$city}, and {$who}, whom they married, in " . city_name($them['home']) . '.', 'answer' => "{$who} gives notice, gets on a train and lives in {$city} from now on."] + $c
@@ -427,7 +428,7 @@ function faith_prayer_line(string $kind, string $creed, array $me, ?array $them,
     $begin = faith_say($words["open_{$creed}"] ?? $words['open_waits'], "open/{$seed}", $heard);
     $end = faith_say($words["end_{$temper}"], "end/{$seed}", $heard);
     $say = fn (string ...$parts): string => (string)preg_replace('/\b([Aa]) (?=[aeiou])/', '$1n ', faith_fill(implode(' ', $parts), $with));
-    foreach (str_starts_with($kind, 'thanks') ? [[$begin, $body], [$body]] : [[$begin, $body, $end], [$body, $end], [$body]] as $parts) {
+    foreach (str_starts_with($kind, 'thanks') || $kind === 'sick_self' ? [[$begin, $body], [$body]] : [[$begin, $body, $end], [$body, $end], [$body]] as $parts) {
         if (strlen($line = $say(...$parts)) <= 255) {
             return $line;
         }
@@ -475,7 +476,11 @@ function faith_pray(array $r, array $u, ?int $now = null, string $only = ''): in
     if ($db->value('SELECT 1 FROM `v4_prayers` WHERE `userid` = ? AND `at` > ? LIMIT 1', [$id, $now - MCC_PRAYER_AGAIN]) !== null) {
         return 0;
     }
-    $waits = $db->all('SELECT `city`, `kind`, `line` FROM `v4_prayers` WHERE `state` = 0 LIMIT ' . (MCC_PRAYER_MOST[0] + 1));
+    $waits = $db->all('SELECT `city`, `kind`, `line`, `at` FROM `v4_prayers` WHERE `state` = 0 LIMIT ' . (MCC_PRAYER_MOST[0] + 1));
+    // the pews may not fill the whole tray: they are full of the lovelorn and the out of work, and there is more to life than that
+    if ($only === '' && ($waiting = count($waits)) >= MCC_PRAYER_LEAST && ($waiting >= MCC_PRAYER_PEWS[0] || max(array_map('intval', array_column($waits, 'at'))) > $now - MCC_PRAYER_PEWS[1])) {
+        return 0;
+    }
     $me = count($waits) < MCC_PRAYER_MOST[0] ? faith_prayer_people([$id], $now)[$id] ?? null : null;
     if ($me === null || $me['belief'] < MCC_PRAYER_BELIEF || !isset(faiths()[$me['faith']]) || count(array_filter($waits, fn (array $w): bool => (int)$w['city'] === $me['home'])) >= MCC_PRAYER_MOST[1]) {
         return 0;
@@ -756,14 +761,15 @@ function faith_prayer_refuse(int $id, int $staff, ?int $now = null): array
         global $db;
         [$p, $me, $them, $with] = faith_prayer_take($id, $now);
         $p = faith_prayer_hold($id, (int)$p['chapel'], $now);
+        $p['kind'] === 'thanks' && string_no('There is nothing in it to refuse.');
         $by = (MCC_PRAYER_REFUSED[$me['temper']] ?? 0) + ((faiths()[$me['faith']]['creed'] ?? '') === 'owed' ? 3 : 0);     // whoever holds that everything is owed was not expecting much
         faith_move($me['userid'], $by);
         faith_happened("prayer/{$id}", 'refused', $me['home'], (int)$p['faith'], (int)$p['chapel'], 40, $now);
         (int)$p['chapel'] > 0 && faith_chapel_stir((int)$p['chapel'], -3);
         $held = in_array($me['userid'], [...array_column(faith_chapels(), 'preacher'), ...array_column(faiths(), 'prophet')], true);
         $act = "{$me['name']} asked {$with['about']}, and was told no.";
-        if ($by >= 0 || $held || $me['belief'] + $by >= MCC_PRAYER_LEAVES || faith_pick("leaves/{$id}", 2) !== 0) {
-            $line = faith_prayer_done($p, 2, 'refused', 1, faith_street('no_' . (isset(MCC_PRAYER_REFUSED[$me['temper']]) ? $me['temper'] : 'cold'), "no/{$id}", $with), $now, '', $them['userid'] ?? 0);
+        if ($by >= 0 || $held || $me['hospital'] > 0 || $me['belief'] + $by >= MCC_PRAYER_LEAVES || faith_pick("leaves/{$id}", 2) !== 0) {
+            $line = faith_prayer_done($p, 2, 'refused', 1, faith_street('no_' . ($me['hospital'] > 0 ? 'bed' : (isset(MCC_PRAYER_REFUSED[$me['temper']]) ? $me['temper'] : 'cold')), "no/{$id}", $with), $now, '', $them['userid'] ?? 0);
             faith_act('refuse', $id, (int)$p['city'], $staff, $act . ($by > 0 ? ' It has only made them surer.' : ' They have not taken it well.'));
             return $line;
         }
@@ -790,7 +796,10 @@ function faith_prayer_sign(int $id, string $sign, int $staff, ?int $now = null):
         $chapel = (int)$p['chapel'];
         [$deed, $gave] = faith_sign_deed($me, $foe, $chapel, $now);
         $p = faith_prayer_hold($id, $chapel, $now);
+        // told by itself, and again for a line that has said their name already. Whoever is in a hospital bed sees it from there
         $with['sign'] = faith_line('prayers', "sign_{$sign}", "sign/{$id}", ['name' => $me['name']]);
+        $with['seen'] = faith_line('prayers', ($me['hospital'] > 0 ? 'ward_' : 'seen_') . $sign, "sign/{$id}", $with);
+        $deed = $me['hospital'] > 0 ? 'deed_bed' : $deed;
         $with['who'] = $foe['name'] ?? $with['who'];
         faith_move($me['userid'], 20 + ($me['temper'] === 'nervy' ? 10 : 0));
         faith_happened("prayer/{$id}", 'sign', $me['home'], (int)$p['faith'], $chapel, 80, $now);
@@ -848,7 +857,21 @@ function faith_prayers_due(array $m, ?int $now = null): bool
     global $db;
     $now ??= time();
     $t = $db->row('SELECT COUNT(*) AS `n`, COALESCE(MIN(`ends`), 0) AS `next` FROM `v4_prayers` WHERE `state` = 0');
-    return (int)$t['n'] < MCC_PRAYER_LEAST || (int)$t['next'] <= $now || (int)($m['prayers']['look'] ?? 0) <= $now - 1800;
+    return (int)$t['n'] < MCC_PRAYER_LEAST || (int)$t['next'] <= $now || (int)($m['prayers']['look'] ?? 0) <= $now - 1800 || ((int)$t['n'] < MCC_PRAYER_MOST[0] && (int)($m['prayers']['heard'] ?? 0) <= $now - 1800);
+}
+
+/** Whether what somebody prayed about came to nothing, and did not come right: whoever it was has gone or is with somebody else, the company is shut, or the votes are counted. */
+function faith_prayer_lost(array $p, array $me, ?array $them, array $firms): bool
+{
+    $ref = (int)$p['ref'];
+    return match ((string)$p['kind']) {
+        'sick', 'jail', 'rival' => $them === null,
+        'love' => $me['spouse'] !== $ref,
+        'home' => $ref > 0 && ($them === null || $me['spouse'] !== $ref),
+        'firm' => ($firms[$ref]['state'] ?? '') !== 'open' || $firms[$ref]['owner'] !== $me['userid'],
+        'hall' => true,
+        default => false,
+    };
 }
 
 /** Those that ran out, or came right by themselves, are written off: how many. $rows: them. */
@@ -875,6 +898,10 @@ function faith_prayers_over(array $rows, int $now): int
             $them = in_array($p['kind'], ['rival', 'sick', 'jail', 'love', 'home'], true) ? $all[(int)$p['ref']] ?? null : null;
             $with = faith_prayer_with($p, $me, $them, $p['kind'] === 'firm' ? resident_plain((string)($firms[(int)$p['ref']]['name'] ?? '')) : '', $now);
             $mended = !$still;
+            if ($mended && faith_prayer_lost($p, $me, $them, $firms)) {  // it is over, and not well: nobody is told, and nobody makes a remark
+                $n += $db->exec('UPDATE `v4_prayers` SET `state` = 5, `done_at` = ? WHERE `id` = ?', [$now, $id]);
+                continue;
+            }
             // a thank you wants no answer, and is none the worse for having had none
             $by = $mended ? 4 : ($p['kind'] === 'thanks' ? 0 : ($me['temper'] === 'kind' || $me['temper'] === 'cold' ? -3 : -6));
             $by !== 0 && faith_move($me['userid'], $by);
@@ -905,9 +932,9 @@ function faith_prayers_listen(string $kind, int $at, int $now): array
         'job' => $few('LEFT JOIN `v4_resident_hands` AS `h` ON `h`.`userid` = `r`.`userid` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid`', '`h`.`userid` IS NULL AND `u`.`gang` = 0'),
         'love' => $few('INNER JOIN `v4_lives` AS `l` ON `l`.`userid` = `r`.`userid`', '`l`.`sweet` > 0 AND `l`.`spouse` = 0'),
         'firm' => "SELECT `owner` AS `userid` FROM (SELECT `owner` FROM `v4_firms` WHERE `npc` = 1 AND `state` = 'open' ORDER BY `till` LIMIT 40) AS `x`",
-        'hall' => 'SELECT `userid` FROM `v4_hall_candidates` WHERE `week` = ' . "'" . hall_next_week($now) . "'",
+        'hall' => 'SELECT `userid` FROM `v4_hall_candidates` WHERE `week` IN (' . faith_ballots($now) . ')',
         'home' => $few('INNER JOIN `v4_lives` AS `l` ON `l`.`userid` = `r`.`userid` INNER JOIN `v4_residents` AS `x` ON `x`.`userid` = `l`.`spouse`', '`x`.`home` <> `r`.`home`'),
-        'thanks' => 'SELECT `userid` FROM (SELECT `userid`, `kind` FROM `v4_life_lines` ORDER BY `id` DESC LIMIT 200) AS `x` WHERE `kind` IN (\'wed\', \'firm\', \'gang\')',
+        'thanks' => 'SELECT `userid` FROM (SELECT `userid`, `kind` FROM `v4_life_lines` ORDER BY `id` DESC LIMIT 800) AS `x` WHERE `kind` IN (\'wed\', \'firm\', \'gang\')',
     };
     $ids = array_unique(array_map('intval', array_column($db->all($sql), 'userid')));
     if ($kind === 'home' && !$ids) {                                     // or the river has come to them
@@ -931,16 +958,19 @@ function faith_prayers_step(array &$m, ?int $now = null): array
     $m['prayers'] = is_array($m['prayers'] ?? null) ? $m['prayers'] : [];
     $over = faith_prayers_over($db->all('SELECT * FROM `v4_prayers` WHERE `state` = 0 AND `ends` <= ? ORDER BY `ends` LIMIT 4', [$now]), $now);
     if ($over === 0 && (int)($m['prayers']['look'] ?? 0) <= $now - 1800) {
-        $rows = $db->all('SELECT * FROM `v4_prayers` WHERE `state` = 0 AND `id` > ? ORDER BY `id` LIMIT 12', [(int)($m['prayers']['at'] ?? 0)]);
-        $m['prayers']['at'] = count($rows) === 12 ? (int)end($rows)['id'] : 0;
-        $m['prayers']['look'] = count($rows) === 12 ? (int)($m['prayers']['look'] ?? 0) : $now;
+        $rows = $db->all('SELECT * FROM `v4_prayers` WHERE `state` = 0 AND `id` > ? ORDER BY `id` LIMIT 8', [(int)($m['prayers']['at'] ?? 0)]);
+        $m['prayers']['at'] = count($rows) === 8 ? (int)end($rows)['id'] : 0;
+        $m['prayers']['look'] = count($rows) === 8 ? (int)($m['prayers']['look'] ?? 0) : $now;
         $over = faith_prayers_over($rows, $now);
         $db->exec('DELETE FROM `v4_prayers` WHERE `state` IN (1, 2, 3, 4, 5) AND `ends` < ? LIMIT 200', [$now - MCC_FAITH_KEEP]);
     }
     $new = 0;
-    if ((int)$db->value('SELECT COUNT(*) FROM `v4_prayers` WHERE `state` = 0', [], 0) < MCC_PRAYER_LEAST) {
-        $kinds = array_keys(MCC_PRAYERS);
-        for ($i = 0; $i < 2; $i++) {
+    $waiting = (int)$db->value('SELECT COUNT(*) FROM `v4_prayers` WHERE `state` = 0', [], 0);
+    if ($waiting < MCC_PRAYER_LEAST || ($waiting < MCC_PRAYER_MOST[0] && (int)($m['prayers']['heard'] ?? 0) <= $now - 1800)) {
+        // with enough of them waiting, it is what the pews seldom ask for that somebody goes and listens for
+        $kinds = $waiting < MCC_PRAYER_LEAST ? array_keys(MCC_PRAYERS) : array_values(array_diff(array_keys(MCC_PRAYERS), MCC_PRAYER_OFTEN));
+        $m['prayers']['heard'] = $now;
+        for ($i = $waiting < MCC_PRAYER_LEAST ? 2 : 1; $i > 0; $i--) {
             $turn = (int)($m['prayers']['turn'] ?? 0);
             $m['prayers']['turn'] = ($turn + 1) % 1000000;
             $kind = $kinds[$turn % count($kinds)];

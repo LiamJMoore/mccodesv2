@@ -25,6 +25,7 @@ const MCC_FAITH_FEEL = 5 * 86400;          // how long something that has happen
 const MCC_FAITH_KEEP = 60 * 86400;         // how long small things are remembered. The great ones stay
 const MCC_FAITH_FIRST = 3;                 // the faiths numbered up to this are always there, with or without anybody in them
 const MCC_FAITH_MOST = 9;                  // and there are never more than this many at once
+const MCC_FAITH_MOOD = [21, 10];           // days that somebody is in one frame of mind about a faith, and what that is worth to it at the most, either way
 const MCC_FAITH_TURN = 9;                  // how much better another faith has to look before anybody changes
 const MCC_FAITH_DOUBT = [30, 1.2, 22];      // with fewer than so many in a hundred who believe nothing, doubt is interesting again, and with more it is ordinary: points for each in a hundred, and the most of it. Without it a city that has once been frightened into believing would never get over it
 const MCC_FAITH_HEARSAY = 3;               // what has happened counts for this many times less with whoever holds with something else
@@ -125,6 +126,22 @@ function faith_new(string $name, string $creed, string $line, string $colour, in
     return (int)$id;
 }
 
+/* ---- ballots ---- */
+
+/** The elections that somebody may be standing in now: next week's, and the one called for today if there is one. As SQL, for IN (). */
+function faith_ballots(int $now): string
+{
+    $snap = hall_snap(0, $now)['key'] ?? null;
+    return "'" . hall_next_week($now) . "'" . ($snap !== null ? ", '{$snap}'" : '');
+}
+
+/** SQL for whether somebody is on a ballot with a player, or with a resident whom a player stands behind (Kingmaker.php). Clout is worth votes, so nothing here gives them any. $who: the column with their number. */
+function faith_against_sql(string $who, int $now): string
+{
+    return 'EXISTS (SELECT 1 FROM `v4_hall_candidates` AS `bm` INNER JOIN `v4_hall_candidates` AS `bo` ON `bo`.`week` = `bm`.`week` AND `bo`.`city` = `bm`.`city` AND `bo`.`userid` <> `bm`.`userid` LEFT JOIN `v4_residents` AS `br` ON `br`.`userid` = `bo`.`userid`
+        WHERE `bm`.`userid` = ' . $who . ' AND `bm`.`week` IN (' . faith_ballots($now) . ') AND (`br`.`userid` IS NULL OR EXISTS (SELECT 1 FROM `v4_king_patrons` AS `bk` WHERE `bk`.`climber` = `bo`.`userid`)))';
+}
+
 /* ---- what happens ---- */
 
 /** Something they will all make something of. $mark: what it is the only one of. $city, $faith, $chapel: whom it is felt by, 0 for everybody. $size: percent. Whether it is new. */
@@ -141,7 +158,8 @@ function faith_happened(string $mark, string $kind, int $city = 0, int $faith = 
 function faith_lately(int $now): array
 {
     global $db;
-    return array_map(faith_ints(...), $db->all('SELECT * FROM `v4_faith_events` WHERE `at` > ? ORDER BY `at`, `id` LIMIT 400', [$now - MCC_FAITH_FEEL]));
+    // the newest of them, when somebody has been busy at the tray: a flood must not wait behind last week's debts
+    return array_reverse(array_map(faith_ints(...), $db->all('SELECT * FROM `v4_faith_events` WHERE `at` > ? ORDER BY `at` DESC, `id` DESC LIMIT 400', [$now - MCC_FAITH_FEEL])));
 }
 
 /** What the world has been doing since somebody last asked: the water, a sickness, the taxes, and the old man's cut. */
@@ -191,14 +209,17 @@ function faith_suits(string $creed, string $trade, string $temper): int
 
 /**
  * What somebody makes of every faith: [faith => points], and 0 => what nothing has going for it. $r: userid, trade, temper, faith, lean, and with, brought (the faith of whom they married, and of who brought them up).
- * $pull: [faith => what has happened lately is worth to it, here]. $warm: [faith => how full of itself its chapel here is]. No query.
+ * $pull: [faith => what has happened lately is worth to it, here]. $warm: [faith => how full of itself its chapel here is]. $day: which day it is, for the mood they are in, which turns
+ * once in MCC_FAITH_MOOD days, and not for everybody on the same one. No query.
  */
-function faith_scores(array $r, array $faiths, array $pull, array $warm, int $doubt = 0): array
+function faith_scores(array $r, array $faiths, array $pull, array $warm, int $doubt = 0, int $day = 0): array
 {
+    [$long, $deep] = MCC_FAITH_MOOD;
+    $mood = intdiv($day + $r['userid'] % $long, $long);
     $out = [0 => $doubt + (MCC_FAITH_NOTHING[$r['temper']] ?? 53) + crc32("nothing/{$r['userid']}") % 25 - 12 + ($r['faith'] === 0 ? -intdiv($r['lean'], 2) : 0)];
     foreach ($faiths as $f) {
         $id = $f['id'];
-        $out[$id] = 40 + faith_suits($f['creed'], $r['trade'], $r['temper']) + crc32("faith/{$id}/{$r['userid']}") % 25 - 12
+        $out[$id] = 40 + faith_suits($f['creed'], $r['trade'], $r['temper']) + crc32("faith/{$id}/{$r['userid']}") % 25 - 12 + ($day > 0 ? crc32("mood/{$id}/{$r['userid']}/{$mood}") % (2 * $deep + 1) - $deep : 0)
             + ($r['with'] === $id ? MCC_FAITH_KIN[0] : 0) + ($r['brought'] === $id ? MCC_FAITH_KIN[1] : 0)
             + ($r['faith'] === $id ? $r['lean'] : intdiv($pull[$id] ?? 0, MCC_FAITH_HEARSAY)) + (isset($warm[$id]) ? intdiv($warm[$id], 10) : ($id > MCC_FAITH_FIRST ? -MCC_FAITH_AWAY : 0));
     }
@@ -267,7 +288,7 @@ function faith_look(array &$m, int $now, int $n = MCC_FAITH_LOOK): int
         $felt = $new ? 0 : ($creed !== '' ? faith_felt($events, $creed, $city, $r['faith'], $r['chapel'], $r['seen']) : intdiv(max(array_map(fn (array $f): int => faith_felt($events, $f['creed'], $city, 0, 0, $r['seen']), $faiths) ?: [0]), 2));
         $r['lean'] = max(-40, min(40, $r['lean'] - (int)round($r['lean'] / 5) + $felt));
         $pulls[$city] ??= array_map(fn (array $f): int => faith_felt($events, $f['creed'], $city, 0, 0), $faiths);
-        [$faith, $belief] = isset($held[$r['userid']]) && isset($faiths[$held[$r['userid']]]) ? [$held[$r['userid']], 95] : faith_choice(faith_scores($r, $faiths, $pulls[$city], $warm[$city] ?? [], $doubt), $r['faith']);
+        [$faith, $belief] = isset($held[$r['userid']]) && isset($faiths[$held[$r['userid']]]) ? [$held[$r['userid']], 95] : faith_choice(faith_scores($r, $faiths, $pulls[$city], $warm[$city] ?? [], $doubt, intdiv($now, 86400)), $r['faith']);
         $turned = $new || $faith !== $r['faith'];
         $chapel = $here[$city][$faith] ?? 0;
         if ($faith > 0 && $chapel === 0 && $found === null && $belief >= MCC_CHAPEL_FOUNDER[0] && resident_drive($r['userid']) >= MCC_CHAPEL_FOUNDER[1]) {

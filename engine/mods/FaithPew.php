@@ -180,7 +180,8 @@ function pew_keep(int $userid, ?int $now = null): ?string
         if ($has !== 0) {
             return $has === $userid ? 'You have the keys. They are in your other coat.' : 'Somebody has the keys, and is standing in front of the hook.';
         }
-        $db->exec('UPDATE `v4_chapels` SET `keeper` = ? WHERE `id` = ?', [$userid, $c['id']]);
+        // and the plate is what the form in front of them says it is
+        $db->exec("UPDATE `v4_chapels` SET `keeper` = ?, `goes` = IF(`goes` IN ('poor', 'roof', 'feast'), `goes`, 'poor') WHERE `id` = ?", [$userid, $c['id']]);
         // nobody is named: they may put the keys back tomorrow, and a record stays
         if ($db->value("SELECT 1 FROM `v4_faith_log` WHERE `chapel` = ? AND `kind` = 'keeper' AND `at` > ? LIMIT 1", [$c['id'], $now - 7 * 86400]) === null) {
             faith_note('keeper', 1, "{$c['name']} has a keeper, off the street and not a resident. The preacher has moved the good biscuits.", ['city' => $c['city'], 'faith' => $c['faith'], 'chapel' => $c['id']]);

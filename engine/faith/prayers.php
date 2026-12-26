@@ -428,6 +428,11 @@ return [
         '{name} got no for an answer, and has gone back in to apologise for the question.',
         '{name} was turned down, and is sure it was the shoes. {he} came to the chapel in {city} today without them.',
     ],
+    'no_bed' => [
+        '{name} asked {about} and was told no. {he} has turned the pillow over and is considering the ceiling.',
+        '{name} asked {about}, and it was no. The sister on the ward says that she could have told {him}.',
+        '{name} asked {about} and got nothing for it but an early breakfast.',
+    ],
     'left' => [
         '{name} asked {about}, was refused, and does not hold with {faith} any more. The seat in {city} was still warm when it went.',
         '{name} has given up {faith}. "I asked for one thing," says {he}, to anybody in {city} who stands still.',
@@ -450,37 +455,64 @@ return [
     'sign_ticket' => ['{name} found a train ticket in a glove, single, with no station on it', 'a ticket came through the door of {name}, and it is good for any day but does not say to where'],
     'sign_spoon' => ['a spoon fell off the table of {name} and pointed at the river', 'a spoon jumped out of the drawer of {name} and lay there pointing uphill'],
     'sign_cat' => ['a cat came up the aisle, sat down in front of {name} and shut its eyes', 'a cat nobody knows sat on the hat of {name} until the end of the hymn'],
+    // the same ones, for a line that has said the name already
+    'seen_bird' => ['a bird sat on the sill for an hour and said nothing', 'a bird walked in at the door, looked at {him} and walked out again'],
+    'seen_lamp' => ['a lamp that has had no oil since the spring came on over {his} head', 'the lamp beside {him} came on by itself and went out when it had been seen'],
+    'seen_coat' => ['a coat that {he} lost two winters ago was on the hook again, brushed', 'somebody returned a coat with the buttons sewn on, and it was the right coat'],
+    'seen_clock' => ['the clock stopped the moment {he} looked at it, at four minutes past', 'every clock in the house stopped at a different time, all of them past'],
+    'seen_umbrella' => ['{he} found an umbrella in the hall, open and dry', 'there was an umbrella on {his} seat, and it rained an hour later'],
+    'seen_bell' => ['the bell rang once while {he} was in the chapel, and nobody was near the rope', '{he} heard one ring of a bell, and so did the dog'],
+    'seen_loaf' => ['there was a loaf on the step, still warm, with one slice gone', '{he} opened the door to a warm loaf and an empty street'],
+    'seen_ticket' => ['{he} found a train ticket in a glove, single, with no station on it', 'a ticket came through the door, and it is good for any day but does not say to where'],
+    'seen_spoon' => ['a spoon fell off the table and pointed at the river', 'a spoon jumped out of the drawer and lay there pointing uphill'],
+    'seen_cat' => ['a cat came up the aisle, sat down in front of {him} and shut its eyes', 'a cat nobody knows sat on {his} hat until the end of the hymn'],
+    // and as they look from a hospital bed
+    'ward_bird' => ['a bird came in at the ward window, looked at {name} and said nothing'],
+    'ward_lamp' => ['the lamp over the bed of {name} came on by itself, and it has no bulb'],
+    'ward_coat' => ['a coat that {name} lost two winters ago was at the foot of the bed, brushed'],
+    'ward_clock' => ['the clock on the ward stopped the moment {name} looked at it'],
+    'ward_umbrella' => ['there was an open umbrella over the bed of {name}, and no rain'],
+    'ward_bell' => ['the night bell rang once beside {name}, and nobody was near it'],
+    'ward_loaf' => ['there was a warm loaf by the bed of {name}, on a ward that does not do bread'],
+    'ward_ticket' => ['a train ticket turned up in the chart of {name}, good for any day'],
+    'ward_spoon' => ['a spoon fell off the tray of {name} and pointed at the door'],
+    'ward_cat' => ['a cat that nobody had admitted slept on the feet of {name} until morning'],
+    'deed_bed' => [
+        'In {city} {seen}. The ward has talked of nothing else.',
+        'In {city} {seen}. The sister has written it down under "other".',
+        'In {city} {seen}. {he} has asked to keep the bed by that wall.',
+    ],
     'deed_hot' => [
         'In {city} {sign}. {he} went out to tell people, and is telling them still.',
-        '{name} asked {about}, and {sign}. {he} has preached about it at two tram stops and been moved on from one.',
+        '{name} asked {about}, and {seen}. {he} has preached about it at two tram stops and been moved on from one.',
     ],
     'deed_cold' => [
         'In {city} {sign}. {he} slept on it, and then put something on the plate.',
-        '{name} asked {about}, and {sign}. {he} has put rather more than a button on the plate, and is waiting for the next one.',
+        '{name} asked {about}, and {seen}. {he} has put rather more than a button on the plate, and is waiting for the next one.',
     ],
     'deed_cold_plain' => [
         'In {city} {sign}. {he} looked at it for some time, nodded, and went back to work.',
-        '{name} asked {about}, and {sign}. {he} has written it down, with the time, and says that one is not many.',
+        '{name} asked {about}, and {seen}. {he} has written it down, with the time, and says that one is not many.',
     ],
     'deed_sly' => [
         'In {city} {sign}. {he} is not saying what it means, but would be prepared to discuss it.',
-        '{name} asked {about}, and {sign}. People now ask {him} for advice, and {he} has begun to pause before giving it.',
+        '{name} asked {about}, and {seen}. People now ask {him} for advice, and {he} has begun to pause before giving it.',
     ],
     'deed_proud' => [
         'In {city} {sign}. {he} says that one does not like to boast, and has had it put on a card.',
-        '{name} asked {about}, and {sign}. {he} was not surprised, and is telling people how little.',
+        '{name} asked {about}, and {seen}. {he} was not surprised, and is telling people how little.',
     ],
     'deed_kind' => [
         'In {city} {sign}. {he} went round that night and made it up with {who}.',
-        '{name} asked {about}, and {sign}. The first thing {he} did was to go and see {who}, and say sorry, and mean it.',
+        '{name} asked {about}, and {seen}. The first thing {he} did was to go and see {who}, and say sorry, and mean it.',
     ],
     'deed_kind_plain' => [
         'In {city} {sign}. {he} has been carrying other people\'s shopping ever since.',
-        '{name} asked {about}, and {sign}. {he} cried a little and then washed up for the whole house.',
+        '{name} asked {about}, and {seen}. {he} cried a little and then washed up for the whole house.',
     ],
     'deed_nervy' => [
         'In {city} {sign}. {he} has slept with the light on since, and has never slept better.',
-        '{name} asked {about}, and {sign}. {he} said "yes, of course" to it, and has been at chapel every day.',
+        '{name} asked {about}, and {seen}. {he} said "yes, of course" to it, and has been at chapel every day.',
     ],
     'argue' => [
         'Half of {chapel} say it means yes. The other half say that it means Thursday.',
@@ -491,7 +523,7 @@ return [
 
     /* ---- nobody said anything, or it saw to itself ---- */
     'silence' => [
-        '{name} asked {about} three days ago. Nobody has said anything. {he} has begun to wonder about the acoustics.',
+        'Three days ago {name} asked {about}. Nobody has said anything. {he} has begun to wonder about the acoustics.',
         '{name} of {city} asked {about}, is still waiting, and has stopped looking up when the door opens.',
         '{name} asked {about}. There was a draught, and that was all there was.',
         'Three candles have burnt down since {name} asked {about}. {he} has taken the hint, if it was one.',
@@ -505,7 +537,7 @@ return [
     /* ---- what it was about, in two words ---- */
     'about_debt' => ['about a debt'],
     'about_rival' => ['about {who}'],
-    'about_sick' => ['about {who}, who is in hospital'],
+    'about_sick' => ['for {who} to be well again'],
     'about_sick_self' => ['to be got out of bed'],
     'about_jail' => ['for {who} to be let out'],
     'about_job' => ['for work'],
