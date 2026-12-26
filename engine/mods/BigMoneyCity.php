@@ -79,6 +79,7 @@ function big_reasons(int $city): array
     big_cracked($city) && $why[] = ['The police are in every doorway, where the customers used to be', -MCC_BIG_POLICE];
     array_push($why, ...string_reasons($city));          // a flood, a sickness, or a season somebody has arranged: Strings.php
     array_push($why, ...act_reasons($city));             // a fire, a hard winter or a good year: Acts.php
+    array_push($why, ...nation_reasons($city));          // what is between this city and the others, and between it and its Don: Nation.php
     $why = array_values(array_filter($why, fn (array $w): bool => $w[1] !== 0));
     usort($why, fn (array $a, array $b): int => abs($b[1]) <=> abs($a[1]));
     return $why;
@@ -135,8 +136,11 @@ function big_pulse_take(int $city): void
     $mood = max(-100, min(100, array_sum(array_column($why, 1))));
     $old = (string)($was['state'] ?? 'even');
     $new = big_times($old, $mood);
-    if ($new !== 'boom' && big_told_police($city) && big_times($old, $mood + MCC_BIG_POLICE) === 'boom') {
-        $new = 'boom';                                   // players are paid more in one: police that somebody asked for do not take that from them
+    if ($new !== 'boom' && big_times($old, $mood + (big_told_police($city) ? MCC_BIG_POLICE : 0) - ($firms ? intdiv(nation_weighs($city) * 10, 7) : 0)) === 'boom') {
+        $new = 'boom';                                   // players are paid more in one: neither police that somebody asked for nor a quarrel between cities takes that from them
+    }
+    if ($new === 'slump' && $why && (($firms && nation_weighs($city) < 0) || ($old === 'slump' && !empty(json_decode((string)$was['why'], true)[0][2])))) {
+        $why[0][2] = 1;                                  // cities did it to each other, and that stays so until the bad times are over: nation_slump()
     }
     $db->exec('UPDATE `v4_big_pulse` SET `mood` = ?, `state` = ?, `since` = IF(? = 1, ?, `since`), `at` = ?, `why` = ? WHERE `city` = ?', [$mood, $new, (int)($new !== $old), $now, $now, (string)json_encode($why), $city]);
     if ($new !== $old && $new !== 'even' && $firms) {

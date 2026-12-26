@@ -42,7 +42,7 @@ const MCC_CAST_PAGES = [
     // looking round
     'achievements.php' => 'do:past', 'announcements.php' => '', 'back.php' => '', 'bars.php' => '', 'battletent.php' => '', 'books.php' => '', 'bounties.php' => '', 'casino.php' => '', 'cinema.php' => '', 'cityhall.php' => '',
     'contests.php' => '', 'dynasties.php' => '', 'edge.php' => '', 'events.php' => '', 'explore.php' => '', 'fame.php' => '', 'follow.php' => '', 'founders.php' => '', 'gamerules.php' => '', 'gangwars.php' => '', 'halloffame.php' => '',
-    'helptutorial.php' => 'only:guide', 'history.php' => '', 'hub.php' => '', 'index.php' => 'only:guide', 'ladders.php' => '', 'ledger.php' => '', 'loggedin.php' => '', 'nature.php' => '', 'newspaper.php' => '', 'power.php' => '', 'world.php' => '', 'record.php' => '',
+    'helptutorial.php' => 'only:guide', 'history.php' => '', 'hub.php' => '', 'index.php' => 'only:guide', 'ladders.php' => '', 'ledger.php' => '', 'loggedin.php' => '', 'nations.php' => '', 'nature.php' => '', 'newspaper.php' => '', 'power.php' => '', 'world.php' => '', 'record.php' => '',
     'search.php' => '', 'searchlocation.php' => '', 'searchname.php' => '', 'stats.php' => '', 'stories.php' => '', 'targets.php' => '', 'thetwelve.php' => '', 'userlist.php' => '', 'usersonline.php' => '', 'viewuser.php' => '', 'welcome.php' => '', 'wire.php' => '',
     // work, school and getting stronger
     'criminal.php' => 'do:press plan choose kit elder after c', 'gym.php' => 'only:stat amnt join at wind all', 'job.php' => 'do:join promote quit start act offer poach fork piece mate', 'education.php' => 'do:attend board copy hush sit peek move begin answer thesis hand course',

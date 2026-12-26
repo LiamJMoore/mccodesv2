@@ -391,7 +391,8 @@ function big_cover_day(int $firm, ?int $dice = null): void
         $db->exec('UPDATE `v4_big_covers` SET `next` = ?, `fear` = GREATEST(0, CAST(`fear` AS SIGNED) - 10) WHERE `firm` = ?', [$next, $firm]);
         return;
     }
-    $sum = big_cover_sum($f, $rate, $pulse['state']);
+    $trade = nation_slump($city) && string_players_in([$gang]) ? 'even' : $pulse['state'];       // a gang with a player in it gets what it would have had, whatever cities do to each other
+    $sum = big_cover_sum($f, $rate, $trade);
     if ($f['till'] - big_floor($f) < $sum) {
         $missed = (int)$c['missed'] + 1;
         if ($missed >= MCC_BIG_MISS) {
@@ -416,7 +417,7 @@ function big_cover_day(int $firm, ?int $dice = null): void
     firm_save($f);
     big_vault_in($g, $sum, 'cover');
     // dearer now and then, most of all in good times. In bad ones, and once it is dear, there is no sense in asking for more than there is
-    $up = random_int(1, 10) === 1 ? ($pulse['state'] === 'slump' || ($pulse['state'] === 'even' && $rate > 6) ? -1 : 1) : 0;
+    $up = random_int(1, 10) === 1 ? ($trade === 'slump' || ($trade === 'even' && $rate > 6) ? -1 : 1) : 0;
     $up = max(MCC_BIG_RATE[0], min(MCC_BIG_RATE[1], $rate + $up)) - $rate;
     $db->exec('UPDATE `v4_big_covers` SET `next` = ?, `missed` = 0, `paid` = `paid` + ?, `rate` = `rate` + ?, `fear` = ? WHERE `firm` = ?', [$next, $sum, $up, (int)round(($fear + MCC_BIG_FEAR + 5 * max(0, $up)) / 2), $firm]);
     big_flow($city, 'cover', ['firm', $firm, $shop], ['gang', $gang, $them], $sum, $fear, "{$shop} paid {$them} " . money_formatter($sum) . ' to go on having windows.' . ($up > 0 ? ' From tomorrow it is dearer.' : ''));

@@ -87,7 +87,7 @@ function dons_seats(bool $fresh = false): array
 {
     $out = [];
     foreach (hall_state($fresh) as $id => $c) {
-        if ($c['don'] > 0) {
+        if ($c['don'] > 0 && !(nation_out($id) && resident_named($c['don_name']))) {       // a city that has left the union has no seat (NationUnrest.php). One with a player in the office always has
             $t = $c['term'];
             $out[$id] = ['city' => $c['name'], 'who' => $c['don'], 'called' => $c['don_name'], 'resident' => resident_named($c['don_name']), 'party' => (string)$t['party'], 'stance' => (string)$t['stance'],
                 'share' => (int)round((int)$t['score'] * 100 / max(1, (int)$t['outof']))];
