@@ -341,7 +341,11 @@ function cast_staff_page(string $see = '', string $said = ''): string
     $out .= '<h4>Each of them</h4>';
     $rows = array_column(cast_rows(), null, 'key');
     $coming = array_column($db->all("SELECT `key`, `due`, `why` FROM `v4_cast` WHERE `userid` = 0"), null, 'key');
-    $soon = !function_exists('cast_may_spend') || cast_may_spend(time(), MCC_CAST_SITTING) ? 'in a moment' : 'when there is money for it: the month\'s limit is spread over its days and hours';
+    $played = function_exists('cast_may_spend');                         // the same test as cast_next(): whoever has sat down goes on, and nobody else sits down until there is money for a whole sitting on top
+    $sits = fn (array $r): bool => $played && $r['state'] === 'here' && (int)$r['sitting'] > 0 && (string)$r['url'] !== '' && (int)$r['last'] >= time() - MCC_CAST_FRESH;
+    $goes = !$played || cast_may_spend(time());
+    $starts = !$played || cast_may_spend(time(), array_sum(array_map(fn (array $r): int => $sits($r) ? (int)$r['sitting'] : 0, $rows)) + MCC_CAST_SITTING);
+    $soon = fn (array $r): string => ($sits($r) ? $goes : $starts) ? 'in a moment' : 'when there is money for it: the month\'s limit is spread over its days and hours';
     $words = ['here' => 'Here', 'paused' => 'Paused', 'away' => 'Sent away'];
     $out .= "<ul class='tw-list'>";
     foreach (array_keys($rows + cast_people()) as $key) {
@@ -354,7 +358,7 @@ function cast_staff_page(string $see = '', string $said = ''): string
         $id = (int)$r['userid'];
         $today = (string)$r['day'] === date('Y-m-d');
         $out .= "<li class='{$r['state']}'>" . art_face_img($id, 52) . "<div class='tw-who'><b><a href='viewuser.php?u={$id}'>" . e((string)$r['username']) . '</a></b><small>' . $words[$r['state']] . ", level {$r['level']}, " . money_formatter((int)$r['money'] + max(0, (int)$r['bankmoney'])) . '. ' . staff_count($today ? (int)$r['moves'] : 0, 'move') . ', ' . staff_count($today ? (int)$r['letters'] : 0, 'letter') . ' and ' . staff_count($today ? (int)$r['fights'] : 0, 'fight') . ' with players today'
-            . ($r['state'] === 'here' && $s['on'] ? '. Next ' . ((int)$r['due'] > time() ? 'in ' . fair_left((int)$r['due'] - time()) : $soon) : '') . '.</small>'
+            . ($r['state'] === 'here' && $s['on'] ? '. Next ' . ((int)$r['due'] > time() ? 'in ' . fair_left((int)$r['due'] - time()) : $soon($r)) : '') . '.</small>'
             . ((int)$r['last'] > 0 ? '<p>' . text_show((string)$r['what']) . ((string)$r['came'] !== '' ? '<br /><small>' . text_show((string)$r['came']) . '</small>' : '') . ' <small>' . talk_ago((int)$r['last']) . '</small></p>' : '') . ((string)$r['why'] !== '' ? "<p class='tw-why'>" . text_show((string)$r['why']) . '</p>' : '') . "</div><div class='tw-do'><a class='btn ghost' href='staff_twelve.php?see={$key}'>Today</a>"
             . ($r['state'] === 'away' ? $button('Bring back', ['do' => 'back', 'who' => $key]) : $button($r['state'] === 'paused' ? 'Go on' : 'Pause', ['do' => $r['state'] === 'paused' ? 'go' : 'pause', 'who' => $key]) . $button('Send away', ['do' => 'away', 'who' => $key])) . '</div></li>';
     }

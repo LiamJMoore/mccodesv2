@@ -26,7 +26,7 @@ const MCC_CAST_TOKENS = 1200;              // for one answer
 const MCC_CAST_SITTING = 8;                // moves before they get up
 const MCC_CAST_FRESH = 600;                // seconds the page in front of them is good for. Then the codes on it have run out
 const MCC_CAST_REST = [15, 360, 50];       // minutes away: least, most, and when they do not say
-const MCC_CAST_LETTERS = [6, 2];           // letters a day each, and to one person
+const MCC_CAST_LETTERS = [6, 2, 2];        // letters a day each, to one person, and to the others of the Twelve: most are kept for answering players
 const MCC_CAST_LETTER_LONG = 600;          // characters
 const MCC_CAST_FIGHTS = 3;                 // attacks on people a day each, and never one that any of the Twelve has hit in the last 24 hours: somebody could ask them all
 const MCC_CAST_SPEND = 15;                 // percent of a day's pay (days_share()) that one may spend on things players sell in a day, and that one player may have from all of them
@@ -48,7 +48,7 @@ const MCC_CAST_PAGES = [
     'criminal.php' => 'do:press plan choose kit elder after c', 'gym.php' => 'only:stat amnt join at wind all', 'job.php' => 'do:join promote quit start act offer poach fork piece mate', 'education.php' => 'do:attend board copy hush sit peek move begin answer thesis hand course',
     'daily.php' => '*', 'missions.php' => '*', 'merits.php' => '*', 'season.php' => 'do:claim', 'skills.php' => 'do:learn be way turn use fetch', 'year.php' => 'do:collect mine act', 'crystalshop.php' => 'do:refill keep',
     // companies: their own, and a post in somebody's. Buying one, selling one, and what goes between two owners is a deal with a person
-    'firms.php' => 'do:ask accept drop leave turn', 'business.php' => 'do:open orders dials rule buy sell mend answer put draw wake build licence hire drop fire sit sign hand matter say',
+    'firms.php' => 'do:ask accept drop leave turn', 'business.php' => 'do:open orders dials rule buy sell mend answer put draw wake build licence hire drop fire sit sign hand matter say survey lease spud drill kick choke clear plug',
     // money
     'bank.php' => 'action:deposit withdraw buy', 'cyberbank.php' => 'action:deposit withdraw buy', 'invest.php' => 'do:open close', 'stocks.php' => 'do:buy sell spend order drop collect', 'crypto.php' => 'do:buy sell all order drop', 'trade.php' => 'do:buy sell',
     // shops and things. The market at the price shown, no dearer than a shop, and not much of it (cast_dear()). They dig in the Tip and throw nothing on it: whoever digs next has it
@@ -364,6 +364,7 @@ function cast_allowed(string $url, array $data, int $userid): ?string
         return match (true) {
             $who < 1 || $who === $userid => 'There is nobody of that name.',
             cast_did($userid, 'letter', $who) >= MCC_CAST_LETTERS[1] => 'You have written to them twice today. Let them answer.',
+            cast_is($who) && array_sum(array_map(fn (int $them): int => cast_did($userid, 'letter', $them), cast_ids())) >= MCC_CAST_LETTERS[2] => 'You have written ' . MCC_CAST_LETTERS[2] . ' letters to the others of the Twelve today. The rest are for players who write to you.',
             (int)$db->value('SELECT `user_level` FROM `users` WHERE `userid` = ?', [$who], 0) === 0 => 'Residents answer no letters.',
             cast_person($who) && $db->value('SELECT 1 FROM `mail` WHERE `mail_to` = ? AND `mail_from` = ? LIMIT 1', [$userid, $who]) === null
                 && $db->value('SELECT 1 FROM `attacklogs` WHERE `attacker` = ? AND `attacked` = ? LIMIT 1', [$who, $userid]) === null => 'You do not write to people who have not written to you or fought you.',
@@ -1150,18 +1151,19 @@ function cast_plan(array $c, array $u): array
     $rows = cast_rows();
     $firms = cast_firms();
     $mine = $firms[$id] ?? [];
-    $worth = fn (array $r): int => (int)$r['money'] + max(0, (int)$r['bankmoney']);
-    $out = [];
+    $worth = cast_worth($rows[$id] ?? $u);
+    $free = (int)$u['jail'] === 0 && (int)$u['hospital'] === 0;
+    $out = $short = [];
     foreach ($mine as $f) {
-        $out[] = 'You own ' . writer_out((string)$f['name']) . " (business.php?f={$f['id']}). Look in once a day: orders, prices, people, repairs.";
+        $out[] = 'You own ' . writer_out((string)$f['name']) . " (business.php?f={$f['id']}). " . ($f['state'] === 'quiet' ? 'Its shutters are down and it earns nothing. Before anything else, put money in its till for what is owed and open it again.' : 'Look in once a day: orders, prices, people, repairs.');
     }
     $aim = cast_aim($key, $mine);
     if ($aim !== null) {
         $name = MCC_FIRMS[$aim['kind']]['name'];
-        $short = array_filter([(int)$u['level'] < $aim['level'] ? 'level ' . $aim['level'] : '', $worth($u) < $aim['price'] ? '$' . number_format($aim['price'] - $worth($u)) . ' more' : '']);
+        $short = array_filter([(int)$u['level'] < $aim['level'] ? 'level ' . $aim['level'] : '', $worth < $aim['price'] ? '$' . number_format($aim['price'] - $worth) . ' more' : '']);
         $out[] = "Your next company: {$name}, \$" . number_format($aim['price']) . '. ' . match (true) {
             $short !== [] => 'You still need ' . implode(' and ', $short) . '. Save for it.',
-            (int)$u['money'] < $aim['price'] => 'You can afford it: take the money out of the bank (bank.php), then go straight to business.php?new&k=' . $aim['kind'] . ' and open it.',
+            (int)$u['money'] < $aim['price'] => 'You can afford it: take the money out of where it is (bank.php' . ((int)($rows[$id]['invested'] ?? 0) > 0 ? ', invest.php' : '') . ((int)$u['cybermoney'] > 0 ? ', cyberbank.php' : '') . '), then go straight to business.php?new&k=' . $aim['kind'] . ' and open it.',
             default => 'You can open it now: business.php?new&k=' . $aim['kind'] . ', and give it a name of your own.',
         };
     }
@@ -1170,21 +1172,21 @@ function cast_plan(array $c, array $u): array
         (int)$u['course'] === 0 ? 'you are on no course (education.php), and what you learn stays' : '',
         (int)$u['energy'] * 2 >= (int)$u['maxenergy'] ? 'you have energy to spend (gym.php, streets.php)' : '',
         (int)$u['brave'] * 2 >= (int)$u['maxbrave'] ? 'you have nerve to spend (criminal.php)' : '',
-        (int)$u['bankmoney'] >= 0 && (int)$u['money'] > 3000 && ($aim === null || $worth($u) < $aim['price']) ? 'there is too much in your pocket (bank.php)' : '',
+        (int)$u['bankmoney'] >= 0 && (int)$u['money'] > 3000 && ($aim === null || $short !== []) ? 'there is too much in your pocket (bank.php)' : '',
     ]);
-    if ($next && (int)$u['jail'] === 0 && (int)$u['hospital'] === 0) {
+    if ($next && $free) {
         $out[] = 'To see to: ' . implode('; ', $next) . '.';
     }
     $pages = array_count_values(array_map(fn (array $l): string => (string)strtok((string)$l['page'], '?'), $db->all("SELECT `page` FROM `v4_cast_log` WHERE `key` = ? AND `page` <> '' ORDER BY `id` DESC LIMIT 12", [$key])));
     arsort($pages);
-    if ($pages && reset($pages) >= 8) {
+    if ($free && $pages && reset($pages) >= 8 && !in_array(key($pages), ['inside.php', 'hospital.php'], true)) {
         $out[] = 'You have spent ' . reset($pages) . ' of your last 12 moves on ' . key($pages) . '. Do something else now.';
     }
     $rival = cast_people()[$key]['rival'];
     foreach ($rows as $them => $r) {
         if ($r['key'] === $rival && $r['state'] !== 'away') {
             $has = $firms[$them] ?? [];
-            $out[] = 'Your rival: ' . cast_full($rival) . ", level {$r['level']}, \$" . number_format($worth($r)) . ($has ? ', owner of ' . writer_out(implode(' and ', array_column($has, 'name'))) : ', no company yet') . ". To write: mailbox.php?with={$them}";
+            $out[] = 'Your rival: ' . cast_full($rival) . ", level {$r['level']}, \$" . number_format((int)$r['money']) . ' in the pocket' . ($has ? ', owner of ' . writer_out(implode(' and ', array_column($has, 'name'))) : ', no company yet') . ". To write: mailbox.php?with={$them}";
         }
     }
     return $out;
@@ -1485,9 +1487,9 @@ function cast_round(?int $now = null): int
             cast_hold(MCC_CAST_HOLD, cast_stuck());
             return 0;
         }
-        // a letter wakes whoever is resting, but not whoever is asleep or has just met something that stopped them: ten minutes after the last thing they did, at the earliest
+        // a letter wakes whoever is resting, unless one of the others wrote it (that can wait until they sit down again), but not whoever is asleep or has just met something that stopped them: ten minutes after the last thing they did, at the earliest
         foreach ($db->all("SELECT `c`.`key`, `c`.`since` FROM `v4_cast` AS `c` INNER JOIN `users` AS `u` ON `u`.`userid` = `c`.`userid` WHERE `c`.`state` = 'here' AND `c`.`fails` = 0 AND `c`.`due` > ? AND `c`.`last` < ? AND `u`.`new_mail` > 0
-            AND EXISTS (SELECT 1 FROM `mail` AS `m` WHERE `m`.`mail_to` = `c`.`userid` AND `m`.`mail_from` > 0 AND `m`.`mail_read` = 0 AND `m`.`mail_time` > `c`.`last`)", [$now, $now - 600]) as $r) {
+            AND EXISTS (SELECT 1 FROM `mail` AS `m` WHERE `m`.`mail_to` = `c`.`userid` AND `m`.`mail_from` > 0 AND `m`.`mail_read` = 0 AND `m`.`mail_time` > `c`.`last`" . cast_not_sql('`m`.`mail_from`') . ')', [$now, $now - 600]) as $r) {
             if (!cast_sleeps((string)$r['key'], $now, (int)$r['since'])[0]) {
                 cast_put((string)$r['key'], ['due' => $now]);
             }

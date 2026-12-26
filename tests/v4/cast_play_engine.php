@@ -236,7 +236,10 @@ if ($part === 'limits') {
     cast_note('mags', 'a letter', '', true, 'mailbox.php', 'letter', 2);
     cast_note('mags', 'a letter', '', true, 'mailbox.php', 'letter', 2);
     check(str_contains((string)$letter('Good evening.'), 'twice'), 'two a day to one person', $letter('Good evening.'));
-    foreach ([$who['rook'], $who['rook'], $who['ivy'], $who['ivy']] as $to) {
+    cast_note('mags', 'a letter', '', true, 'mailbox.php', 'letter', $who['rook']);
+    cast_note('mags', 'a letter', '', true, 'mailbox.php', 'letter', $who['ivy']);
+    check(str_contains((string)$letter('Good evening.', cast_full('walt')), 'for players'), 'two a day among themselves, so that players get their answers', $letter('Good evening.', cast_full('walt')));
+    foreach ([$who['rook'], $who['ivy']] as $to) {
         cast_note('mags', 'a letter', '', true, 'mailbox.php', 'letter', $to);
     }
     check(str_contains((string)$letter('Good evening.', cast_full('walt')), '6 letters'), 'and six altogether', $letter('Good evening.', cast_full('walt')));
@@ -282,9 +285,25 @@ if ($part === 'plans') {
     }
     check(str_contains($plan(), '9 of your last 12 moves on criminal.php'), 'who does nothing but one thing is told so', $plan());
     $db->exec('UPDATE `users` SET `level` = 8, `money` = 5000, `bankmoney` = 150000 WHERE `userid` = ?', [$id]);
-    check(str_contains($plan(), 'take the money out of the bank'), 'with the money in the bank they are told to fetch it', $plan());
+    check(str_contains($plan(), 'take the money out of where it is (bank.php)'), 'with the money in the bank they are told to fetch it', $plan());
     $db->exec('UPDATE `users` SET `money` = 155000, `bankmoney` = 0 WHERE `userid` = ?', [$id]);
     check(str_contains($plan(), 'You can open it now: business.php?new&k=garage'), 'and with it in the pocket, to open the doors', $plan());
+    // the money is there and the level is not: it goes in the bank, wherever the rest of it is
+    $db->exec('UPDATE `users` SET `level` = 6 WHERE `userid` = ?', [$id]);
+    check(str_contains($plan(), 'You still need level 8. Save') && str_contains($plan(), 'too much in your pocket'), 'who has the money and not the level is told to put it away', $plan());
+    $db->exec('UPDATE `users` SET `money` = 55000 WHERE `userid` = ?', [$id]);
+    $db->exec('INSERT INTO `v3_investments` (`userid`, `amount`, `rate`, `started`, `matures`) VALUES (?, 60000, 1, 1, 1)', [$id]);
+    check(str_contains($plan(), 'level 8 and $25,000 more'), 'what is invested counts', $plan());
+    $db->exec('DELETE FROM `v3_investments` WHERE `userid` = ?', [$id]);
+    $db->exec('UPDATE `users` SET `level` = 8, `money` = 155000, `jail` = 9 WHERE `userid` = ?', [$id]);
+    check(!str_contains($plan(), 'last 12') && !str_contains($plan(), 'To see to'), 'nobody in a cell is told to go somewhere else', $plan());
+    $db->exec('UPDATE `users` SET `jail` = 0 WHERE `userid` = ?', [$id]);
+    $db->exec('UPDATE `users` SET `money` = 1234, `bankmoney` = 7654321 WHERE `userid` = ?', [$who['vera']]);
+    check(str_contains($plan(), '$1,234 in the pocket') && !str_contains($plan(), '7,65'), 'what a rival has in the bank stays with the bank', $plan());
+    $db->exec('UPDATE `users` SET `money` = 100, `bankmoney` = 0 WHERE `userid` = ?', [$who['vera']]);
+    // a rig is run from the page too, or nobody should be sent to buy one
+    $shut = array_filter(['open', 'survey', 'lease', 'spud', 'drill', 'kick', 'choke', 'clear', 'plug', 'put', 'wake', 'orders', 'hire'], fn (string $do): bool => cast_form_no('business.php', [], ['do' => $do]) !== null);
+    check($shut === [], 'whatever it takes to run a company, a rig as well, they may do', array_values($shut));
     // and they can: by the page, as they would
     $got = cast_page_run($id, 'GET', 'business.php?new&k=garage', []);
     $r = cast_read($got['body'], $got['url']);
@@ -293,6 +312,9 @@ if ($part === 'plans') {
     $f = cast_firms()[$id]['firm'] ?? null;
     check($did['ok'] && $f !== null && $f['kind'] === 'garage' && $f['name'] === 'Pike Impossible Motors' && str_starts_with($did['what'], 'Run the company on business.php'), 'one of them opens a company of their own', [$did['why'], $did['what'], $f]);
     check(str_contains($plan(), 'You own Pike Impossible Motors (business.php?f=') && str_contains($plan(), 'Your next company: Airline'), 'and wants the giant next', $plan());
+    $db->exec("UPDATE `v4_firms` SET `state` = 'quiet' WHERE `id` = ?", [$f['id'] ?? 0]);
+    check(str_contains($plan(), 'shutters are down') && !str_contains($plan(), 'Look in once a day'), 'one whose shutters are down is told so', $plan());
+    $db->exec("UPDATE `v4_firms` SET `state` = 'open' WHERE `id` = ?", [$f['id'] ?? 0]);
     $got = cast_page_run($id, 'GET', 'business.php?f=' . ($f['id'] ?? 0), []);
     check($got['ok'] && str_contains($got['body'], 'Pike Impossible Motors'), 'the page named in the plan is theirs to run', $got['why']);
     check(str_contains(cast_public_page(), 'Pike Impossible Motors'), 'and the city can see it');
@@ -734,6 +756,10 @@ if ($part === 'diary') {
     check((int)$db->value('SELECT COUNT(*) FROM `v4_cast` WHERE `due` < ?', [$night + 3600]) === 0, 'and they are not asked again before morning', $db->all('SELECT `key`, `due` FROM `v4_cast`'));
     // a letter wakes somebody who rests
     $db->exec('UPDATE `v4_cast` SET `since` = ?, `due` = 2000000000, `last` = ? WHERE 1', [time(), time() - 3600]);
+    mailbox_send((int)$who['vera'], (int)$who['odette'], 'Good evening, Odette. Mine is bigger.');
+    $asked = 0;
+    cast_script([cast_says(['do' => 'rest', 'minutes' => 30] + CAST_LOOK)], $asked);
+    check(cast_round() === 0, 'a letter from one of the others can wait');
     mailbox_send(3, $who['odette'], 'Good evening, Odette.');
     $asked = 0;
     $brief = null;

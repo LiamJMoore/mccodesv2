@@ -167,8 +167,8 @@ function cast_rows(): array
     $out = [];
     foreach ($db->all('SELECT `c`.`key`, `c`.`userid`, `c`.`state`, `c`.`due`, `c`.`since`, `c`.`notes`, `c`.`url`, `c`.`day`, `c`.`moves`, `c`.`letters`, `c`.`fights`, `c`.`sitting`, `c`.`last`, `c`.`what`, `c`.`came`, `c`.`why`, `c`.`fails`, `c`.`marks`,
         `u`.`username`, `u`.`gender`, `u`.`level`, `u`.`exp`, `u`.`money`, `u`.`crystals`, `u`.`bankmoney`, `u`.`energy`, `u`.`maxenergy`, `u`.`brave`, `u`.`maxbrave`, `u`.`will`, `u`.`maxwill`, `u`.`hp`, `u`.`maxhp`,
-        `u`.`jail`, `u`.`hospital`, `u`.`location`, `u`.`gang`, `u`.`job`, `u`.`laston`, `u`.`signedup`, `u`.`new_mail`, `u`.`new_events`, `u`.`door_no`
-        FROM `v4_cast` AS `c` INNER JOIN `users` AS `u` ON `u`.`userid` = `c`.`userid` WHERE `c`.`userid` > 0 ORDER BY `u`.`level` DESC, `u`.`exp` DESC, `u`.`userid`') as $r) {
+        `u`.`jail`, `u`.`hospital`, `u`.`location`, `u`.`gang`, `u`.`job`, `u`.`laston`, `u`.`signedup`, `u`.`new_mail`, `u`.`new_events`, `u`.`door_no`, `u`.`cybermoney`, COALESCE(`i`.`amount`, 0) AS `invested`
+        FROM `v4_cast` AS `c` INNER JOIN `users` AS `u` ON `u`.`userid` = `c`.`userid` LEFT JOIN `v3_investments` AS `i` ON `i`.`userid` = `u`.`userid` WHERE `c`.`userid` > 0 ORDER BY `u`.`level` DESC, `u`.`exp` DESC, `u`.`userid`') as $r) {
         $out[(int)$r['userid']] = $r;
     }
     return $out;
@@ -299,7 +299,13 @@ function cast_aim(string $key, array $owns): ?array
     return null;
 }
 
-/** That, in a line for people to read. $r: a row with level, money and bankmoney. In HTML. */
+/** What one of them could put together: the pocket, both banks, and what is invested. $r: a row of cast_rows(). */
+function cast_worth(array $r): int
+{
+    return (int)$r['money'] + max(0, (int)$r['bankmoney']) + max(0, (int)($r['cybermoney'] ?? 0)) + (int)($r['invested'] ?? 0);
+}
+
+/** That, in a line for people to read. $r: a row of cast_rows(). In HTML. */
 function cast_aim_line(string $key, array $r, array $owns): string
 {
     $has = implode(' and ', array_map(fn (array $f): string => "<a href='firms.php?f={$f['id']}'>" . e((string)$f['name']) . '</a>', array_filter([$owns['firm'] ?? null, $owns['dream'] ?? null])));
@@ -308,6 +314,6 @@ function cast_aim_line(string $key, array $r, array $owns): string
         return "Owns {$has}.";
     }
     $name = strtolower(MCC_FIRMS[$aim['kind']]['name']);
-    $got = min(100, intdiv(100 * ((int)$r['money'] + max(0, (int)$r['bankmoney'])), $aim['price']));
+    $got = min(100, intdiv(100 * cast_worth($r), $aim['price']));
     return ($has !== '' ? "Owns {$has}. " : '') . ($got < 100 ? 'Saving for ' : 'Has the money for ') . (in_array($name[0], ['a', 'o'], true) ? 'an ' : 'a ') . $name . ($got < 100 ? ": {$got}% of the money" : '') . ((int)$r['level'] < $aim['level'] ? ", and level {$aim['level']} to reach" : '') . '.';
 }
