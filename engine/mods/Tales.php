@@ -15,7 +15,11 @@ declare(strict_types=1);
  *
  * In a stored text a person is [[p:12]], a gang [[g:3]] and a company [[f:9]]. Names are put in when it is read (tale_names), so that whoever changes theirs,
  * is not to be named (courier_hush) or has left is shown as they are now.
+ *
+ * What comes over a city that nobody in it did (Acts.php) is told by engine/acts/paper.php, before anything else and beside the number of stories for the day.
  */
+require_once dirname(__DIR__) . '/acts/paper.php';
+
 const MCC_TALE_EVERY = 1800;                 // seconds between two looks into the books
 const MCC_TALE_BACK = 6 * 3600;              // what is older than this is no news any more
 const MCC_TALE_DAY = 14;                     // stories in a day, at most...
@@ -35,6 +39,7 @@ const MCC_TALE_KINDS = [
     'opened' => ['Business', 46, 'firm'], 'broke' => ['Business', 78, 'firm'], 'notice' => ['Business', 60, 'firm'], 'takeover' => ['Business', 84, 'firm'], 'boom' => ['Business', 54, 'firm'], 'sacked' => ['Business', 48, 'firm'],
     'climb' => ['On the way up', 50, 'people'], 'retired' => ['Leaving', 64, 'people'], 'scandal' => ['Scandal', 58, 'people'], 'priced' => ['A price', 52, 'people'], 'any' => ['About town', 42, 'people'],
     'r_hall' => ['City Hall', 56, 'hall'], 'r_gang' => ['Gangland', 58, 'gang'], 'r_firm' => ['Business', 54, 'firm'], 'r_city' => ['The city', 50, 'people'],
+    'act' => ['The city', 100, 'city'], 'act_luck' => ['The city', 100, 'city'], 'act_on' => ['The city', 84, 'city'], 'act_end' => ['The city', 100, 'city'],
     'profile' => ['A profile', 60, 'people'], 'gossip' => ['The Lace Curtain', 40, 'desk'], 'leader' => ['Leading article', 40, 'desk'],
 ];
 /** Words of the record of power that are told as a story of their own kind, when the tables bear them out... */
@@ -53,7 +58,7 @@ const MCC_TALE_DESK = ['profile', 'gossip', 'leader'];
 /** The texts for every kind of story: kind => ['h', 'a', 'b', 'c', 'w']. */
 function tale_words(): array
 {
-    return once('tale_words', fn (): array => array_merge(...array_map(tale_bank(...), ['hall', 'gangs', 'firms', 'people', 'night', 'record'])));
+    return once('tale_words', fn (): array => array_merge(...array_map(tale_bank(...), ['hall', 'gangs', 'firms', 'people', 'night', 'record', 'acts'])));
 }
 
 /** One file of engine/power/. */
@@ -254,7 +259,7 @@ function tale_records(string $where, array $args, string $end): array
 
 /**
  * What the record of power has (ResidentSway.php). Anybody may write there, in a word of their own, so a word is believed only as far as the tables bear it out: a coup is told as one
- * when whoever is said to have made it sits at the head of the gang now. Everything else is told with the record's own line, and nothing added to it. Who was elected and who was
+ * when whoever is said to have made it sits at the head of the gang now. An act of God has its own stories (engine/acts/paper.php), and its lines are not told one by one. Everything else is told with the record's own line, and nothing added to it. Who was elected and who was
  * thrown out is read from the Hall's terms (tale_hall), and not here as well. One query.
  *
  * The words are whole words, MCC_TALE_WORDS and MCC_TALE_HALL. A coup that failed is to be put down as anything else (coup_failed), and is told as it was written.
@@ -264,7 +269,7 @@ function tale_from_power(int $from, int $now, ?array $hush = null): array
 {
     $out = [];
     $said = courier_hushed($hush ?? courier_hush());
-    foreach (tale_records(MCC_TALE_NEWS . " AND `n`.`at` > ? AND `n`.`at` <= ? AND NOT EXISTS (SELECT 1 FROM `v4_tales` AS `s` WHERE `s`.`src` = 'l' AND `s`.`ref` = `n`.`id`)", [$from, $now], 'ORDER BY `n`.`weight` DESC, `n`.`at` DESC LIMIT 100') as $n) {
+    foreach (tale_records(MCC_TALE_NEWS . " AND `n`.`kind` <> 'act' AND `n`.`at` > ? AND `n`.`at` <= ? AND NOT EXISTS (SELECT 1 FROM `v4_tales` AS `s` WHERE `s`.`src` = 'l' AND `s`.`ref` = `n`.`id`)", [$from, $now], 'ORDER BY `n`.`weight` DESC, `n`.`at` DESC LIMIT 100') as $n) {
         [$who, $them, $gang, $firm, $city] = [(int)$n['who'], (int)$n['other'], (int)$n['gang'], (int)$n['firm'], (int)$n['city']];
         $word = strtolower((string)$n['kind']);
         if (($n['field'] === 'hall' && in_array($word, MCC_TALE_HALL, true)) || ($who > 0 && $n['who_name'] === null)) {
@@ -515,7 +520,7 @@ function tale_step(int $now): array
     foreach ($db->all('SELECT `kind`, COUNT(*) AS `n` FROM `v4_tales` WHERE `at` > ? GROUP BY `kind`', [$now - 86400]) as $r) {
         $today[$r['kind']] = (int)$r['n'];
     }
-    $left = MCC_TALE_DAY - array_sum(array_diff_key($today, array_flip(MCC_TALE_DESK)));
+    $left = MCC_TALE_DAY - array_sum(array_diff_key($today, array_flip([...MCC_TALE_DESK, ...MCC_ACT_PAPER_KINDS])));
     $told = [];
     if ($left <= 0) {
         return $told;
@@ -679,7 +684,7 @@ function tale_print(int $from, int $to, array &$people): array
             $people[$id] = $names["p{$id}"] ?? ['', false];
         }
         $out[in_array($s['kind'], MCC_TALE_DESK, true) ? 'columns' : 'news'][] = ['t' => 'city', 'k' => MCC_TALE_KINDS[$s['kind']][0], 'h' => $put((string)$s['head']), 'p' => $p, 'u' => "stories.php?id={$s['id']}", 'd' => 'city', 'w' => (int)$s['weight'],
-            'art' => ['hall' => 'chapel', 'gang' => 'street', 'firm' => 'vault'][MCC_TALE_KINDS[$s['kind']][2]] ?? 'press'];
+            'art' => ['hall' => 'chapel', 'gang' => 'street', 'firm' => 'vault'][MCC_TALE_KINDS[$s['kind']][2]] ?? 'press'] + ($s['src'] === 'e' ? act_paper_mark($s) : []);
     }
     usort($out['news'], fn (array $a, array $b): int => $b['w'] <=> $a['w']);
     return $out;
@@ -707,7 +712,7 @@ resident_house_step('tales', MCC_TALE_EVERY, function (array &$m): void {
         $m['tales_tidy'] = $now;
         tale_tidy($now);
     }
-    if (!tale_desk($now)) {                                                    // one or the other in a round
+    if (!act_paper_step($now) && !tale_desk($now)) {                           // one of the three in a round
         tale_step($now);
     }
 });

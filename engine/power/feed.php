@@ -229,4 +229,51 @@ dot: New one for the directory: {gang}, care of {who}. There was only the one ga
 terry: Big welcome to {gang}, and a big hand for the founder, {who}! First booking gets ten percent off. No refunds if there's a raid, I've been caught like that.
 
 bus9: To {who}, and all at {gang}, which I hear is new. I hope that you'll travel together. It's nicer. Move down inside, please.
+
+# act
+nib: {city} has {line}. I've sent my best reporter. I've sent my only reporter. I've gone myself.
+
+hob: So it's {line}, in {city}. I've got a van and a rope. That's two more things than the Hall has.
+> gaz: ive got a good van
+> hob: Bring it, then.
+
+bea: THERE IS SOUP FOR ANYBODY FROM {city}. IT IS ON THE STOVE. THE DOOR IS OPEN. DO NOT WIPE YOUR FEET. LOVE, BEA
+
+augusta: Regarding {city}, and {line}. I've been asked for the emergency form. It's kept behind the ordinary forms, for which there's a form.
+
+street: So there's {line} in {city}. The kitchen's moving down there tonight. We'll want hands, and somebody who can find their way with a pot.
+
+ottilie: I've written to {city} about {line}. I told them that I'm thinking of them, and that I hope very much not to be needed.
+
+tobit: If anybody in {city} is locked out, or locked in, I can do doors. I'd be glad to. I wouldn't look at anything.
+
+con: It's {line}, in {city}. You'll see now who turns up with a shovel and who turns up with a speech. I'm bringing both.
+
+# act_luck
+nib: {city} has {line}, and I've been asked for a front page with no trouble on it. I don't know how it's done.
+
+con: So it's {line}, over in {city}. And who's going to share it out? I only ask because I've got a list.
+
+hob: {city} has {line}. It won't last. Nice, though.
+
+mags: Everybody's off to {city} for {line}. Fine. Somebody will have to stay here and mind the bar, and they'll all be back by the weekend.
+
+ottilie: I hear that {city} has {line}. Isn't that nice. It's the sort of news I never get to use.
+
+terry: Folks, {city} has {line} and I have folding chairs! Forty of them, nearly all the same colour. Ring early.
+
+dinah: They tell me that {city} has {line}. I've seen a good many lucky streaks from this side of the table. Eat something, and go to bed.
+
+# act_end
+nib: It's over in {city}. I'm looking at the figures for {line}, and for once somebody's done them in ink.
+
+bea: WELL DONE {city}. I WOULD LIKE THE SOUP POT BACK WHEN YOU ARE READY. THERE IS NO HURRY. LOVE, BEA
+
+augusta: {city} has finished with {line}. The closing report comes in three colours. I'm nearly out of two of them.
+
+hob: That's {line} done with, in {city}. Check your roof anyway.
+
+street: They're through it in {city}. The pots are washed. Thank you to everybody who carried one, and to whoever carried off the big ladle: we need it on Thursday.
+
+con: So {line} is over. There'll be an inquiry in {city} now. I've asked to be on it. I've asked who else is on it. I've asked about lunch.
 TXT;

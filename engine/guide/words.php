@@ -107,6 +107,7 @@ return [
     ['clothes|face|photo booth', 'looks', 'Your own person is free to make. None of it matters in a fight.'],
     ['member|membership|donate|refund', 'store', 'Time, room and looks. Stop it whenever you like.'],
     ['forecast|rain|fog', 'weather', 'Small changes, written at the top of the page they touch.'],
+    ['fire|earthquake|disaster|act of god|gold rush', 'acts', 'It is over one city for a few days. Anybody who is there can do something about it.'],
     ['cheater|report|bug|help', 'help', 'Open a ticket. Only you and staff can read it.'],
     ['password|scam', 'help', 'Staff will never ask for your password.'],
     ['ban|appeal|rules', 'staff', 'Every decision about your account is written down, and can be appealed once.'],

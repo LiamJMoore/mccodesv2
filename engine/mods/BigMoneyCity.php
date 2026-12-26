@@ -78,6 +78,7 @@ function big_reasons(int $city): array
     $rate === null && (int)$f['n'] > 0 && $why[] = ['Nobody is paying to keep their windows', 8];
     big_cracked($city) && $why[] = ['The police are in every doorway, where the customers used to be', -MCC_BIG_POLICE];
     array_push($why, ...string_reasons($city));          // a flood, a sickness, or a season somebody has arranged: Strings.php
+    array_push($why, ...act_reasons($city));             // a fire, a hard winter or a good year: Acts.php
     $why = array_values(array_filter($why, fn (array $w): bool => $w[1] !== 0));
     usort($why, fn (array $a, array $b): int => abs($b[1]) <=> abs($a[1]));
     return $why;

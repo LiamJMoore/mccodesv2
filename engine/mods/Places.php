@@ -56,7 +56,7 @@ const MCC_HUBS = [
     ]],
     'people' => ['People', 'chat', 'Who is about, what they are saying, and who is winning.', [
         'Talk' => ['chat.php', 'forums.php', 'feed.php', 'friendslist.php', 'souls.php', 'residents.php', 'thetwelve.php', 'kingmaker.php', 'blacklist.php'],
-        'News' => ['announcements.php', 'stories.php', 'wire.php', 'newspaper.php', 'newspaper.php?see=ads', 'press.php', 'polling.php', 'cityhall.php', 'blackout.php'],
+        'News' => ['announcements.php', 'stories.php', 'wire.php', 'newspaper.php', 'newspaper.php?see=ads', 'press.php', 'polling.php', 'cityhall.php', 'blackout.php', 'disaster.php'],
         'Find somebody' => ['search.php', 'userlist.php', 'usersonline.php', 'welcome.php', 'invite.php', 'stafflist.php'],
         'Who is winning' => ['world.php', 'power.php', 'record.php', 'ladders.php', 'halloffame.php', 'history.php', 'founders.php', 'stats.php'],
     ]],
@@ -73,7 +73,7 @@ const MCC_PLACE_LINES = [
     'breakout.php' => 'Getting out of Blackmoor without asking.', 'job.php?see=record' => 'Every post you have held, and what it taught you.', 'estate.php' => 'Rooms, houses and mortgages. To buy, let or sell.',
     'inventory.php' => 'What you own, and what you are wearing.', 'events.php' => 'What happened to you while you were away.', 'mailbox.php' => 'Letters from other players.', 'phone.php' => 'People who ring you with work.',
     'follow.php' => 'Who pays whom among the residents, and who is about to be robbed.', 'heat.php' => 'How badly the police want you, and how to cool off.', 'dossier.php' => 'What the city\'s powers think of you.', 'firms.php' => 'Every company in the city, and who is hiring.', 'ladders.php' => 'You against people of your own level.',
-    'invite.php' => 'Something for both of you.', 'year.php' => 'What the city keeps, month by month.', 'blackout.php' => 'The night the lights go out.', 'yourgang.php' => 'The vault, the armoury and the plans.',
+    'invite.php' => 'Something for both of you.', 'year.php' => 'What the city keeps, month by month.', 'blackout.php' => 'The night the lights go out.', 'disaster.php' => 'Fires, hard winters and gold: which city has one, and what you can do.', 'yourgang.php' => 'The vault, the armoury and the plans.',
     'yourgang.php?action=table' => 'The room you all meet in.', 'viewuser.php' => 'What everybody else sees.', 'ledger.php' => 'Every dollar in and out.', 'books.php' => 'What you are worth, and where it came from.', 'secrets.php' => 'Things you have noticed.',
     'crypto.php' => 'Coins that never sleep, and a wallet nobody can see into.', 'mastery.php' => 'What there is past the last level.', 'missions.php' => 'A few things to do today, and what they pay.', 'season.php' => 'Points for playing, and a prize at each step.',
     'contests.php' => 'What everybody is competing at this week.', 'achievements.php' => 'What you have done, and what is nearly done.', 'plates.php' => 'What hangs behind your name.', 'merits.php' => 'Small bonuses that stay for good.', 'fame.php' => 'How well known you are, and for what.',
@@ -97,7 +97,7 @@ const MCC_PLACE_STREETS = [
 /** The level a place is first shown at; one that is not here has always been there. */
 const MCC_PLACE_LEVELS = [
     'residents.php' => 2, 'power.php' => 2, 'world.php' => 2, 'casino.php' => 2, 'cardroom.php' => 2, 'taxi.php' => 2, 'landmark.php' => 2, 'under.php' => 2, 'outfit.php' => 2, 'itemmarket.php' => 2, 'museum.php' => 2, 'tip.php' => 2, 'pet.php' => 2,
-    'firms.php' => 2, 'weather.php' => 2, 'mate.php' => 2, 'targets.php' => 2, 'slotsmachine.php' => 2, 'roulette.php' => 2, 'lucky.php' => 2, 'hardbench.php' => 2,
+    'firms.php' => 2, 'weather.php' => 2, 'disaster.php' => 2, 'mate.php' => 2, 'targets.php' => 2, 'slotsmachine.php' => 2, 'roulette.php' => 2, 'lucky.php' => 2, 'hardbench.php' => 2,
     'trade.php' => 3, 'monorail.php' => 3, 'still.php' => 3, 'business.php' => 3, 'turf.php' => 3, 'heist.php' => 3, 'bounties.php' => 3, 'craft.php' => 3, 'works.php' => 3, 'cityhall.php' => 3, 'cases.php' => 3, 'track.php' => 3, 'vaults.php' => 3, 'showroom.php' => 3,
     'insider.php' => 3, 'estate.php' => 3, 'cmarket.php' => 3, 'gangwars.php' => 3, 'loanshark.php' => 3, 'notebook.php' => 3, 'films.php' => 3, 'criminal.php?see=name' => 3, 'kingmaker.php' => 3,
     'vehicles.php' => 4, 'follow.php' => 4, 'motors.php' => 4, 'stocks.php' => 4, 'invest.php' => 4, 'backroom.php' => 4, 'cinema.php' => 4, 'arms.php' => 4, 'prowl.php' => 4, 'stall.php' => 4, 'auction.php' => 4, 'wanted.php' => 4, 'dirt.php' => 4, 'loft.php' => 4, 'dossier.php' => 4, 'edge.php' => 4,
