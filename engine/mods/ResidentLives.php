@@ -31,13 +31,19 @@ const MCC_LIFE_OLD = [70, 45];             // whoever has a chair, a company or 
 
 /* ---- the record ---- */
 
+/** What somebody has done, and what they did, where it is not the same word. */
+const MCC_LIFE_PAST = ['been to see' => 'went to see', 'taken' => 'took', 'done' => 'did', 'shaken' => 'shook', 'become' => 'became', 'fallen' => 'fell', 'broken' => 'broke', 'begun' => 'began', 'chosen' => 'chose', 'driven' => 'drove', 'eaten' => 'ate', 'forgotten' => 'forgot', 'grown' => 'grew', 'no' => 'had no', 'risen' => 'rose', 'seen' => 'saw',
+    'spoken' => 'spoke', 'stolen' => 'stole', 'sworn' => 'swore', 'thrown' => 'threw', 'worn' => 'wore', 'written' => 'wrote'];
+
 /** A story from the residents' book, as a line of somebody's life: "has settled things with Ada" is what they did, not what they have done. */
 function life_past(string $text): string
 {
     $text = preg_replace('/ \(residents?\)/', '', $text);
     $text = preg_replace('/^and (.+?) have a feud on\b.*$/s', 'fell out with $1 for good', $text);
     $text = strtr((string)$text, ['has their name over' => 'got their name over', 'is known for their' => 'came to be known for their', ', and leaving the trade to others' => ', and left the trade to others', ', and is looking for people' => '', '. It stands at ' => '. It stood at ', 'has been to the end of every line and come back' => 'went to the end of every line and came back', 'says the dividends will do' => 'said the dividends would do', 'is somebody to step aside for now: level' => 'became somebody to step aside for, at level']);
-    $text = preg_replace(['/^has beaten /', '/^has put an? /', '/^has gone /', '/^has been /', '/^has given /', '/^has /', '/^is closing /', '/^is (.+?) now, with /', '/^is no longer /', '/^is (.+?) no longer\b.*$/s', '/^is out in /', '/^is still /', '/^says that /', '/^is wanted /', '/^is in a cell /', '/^was /'], ['beat ', 'put an ', 'went ', 'was ', 'gave ', '', 'closed ', 'became $1, with ', 'stopped being ', 'stopped being $1', 'was out in ', 'was still ', 'said that ', 'was wanted ', 'went to a cell ', 'was '], $text);
+    $text = preg_replace('/^and (.+?) are not speaking, and are\b/', 'stopped speaking to $1, and is', $text);
+    $text = preg_replace_callback('/^has (' . implode('|', array_keys(MCC_LIFE_PAST)) . ') /', fn (array $m): string => MCC_LIFE_PAST[$m[1]] . ' ', (string)$text);
+    $text = preg_replace(['/^has beaten /', '/^has put an? /', '/^has gone /', '/^has been /', '/^has come /', '/^has given /', '/^has /', '/^is closing /', '/^is (.+?) now, with /', '/^is no longer /', '/^is (.+?) no longer\b.*$/s', '/^is out in /', '/^is still /', '/^says that /', '/^is wanted /', '/^is in a cell /', '/^was /'], ['beat ', 'put an ', 'went ', 'was ', 'came ', 'gave ', '', 'closed ', 'became $1, with ', 'stopped being ', 'stopped being $1', 'was out in ', 'was still ', 'said that ', 'was wanted ', 'went to a cell ', 'was '], $text);
     return rtrim((string)$text, '. ');
 }
 

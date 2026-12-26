@@ -99,6 +99,12 @@ function resident_live(int $id): void
         if (resident_grudge($r, $u, $marks) || resident_war_turn($u) || resident_duels($id, $u)) {
             return;
         }
+        foreach ($GLOBALS['mcc_resident_leads'] as $lead) {                       // what another module has put in their head
+            if (($did = $lead($r, $u, $marks)) !== '') {
+                resident_did($id, $did);
+                return;
+            }
+        }
         $w = resident_words()['trades'][$r['trade']][2] ?? [];
         $does = ['work' => 1 + ($w['work'] ?? 0), 'train' => 2, 'market' => 2 + ($w['market'] ?? 0), 'auction' => $w['auction'] ?? 0, 'stocks' => $w['stocks'] ?? 0, 'street' => 1 + ($w['street'] ?? 0), 'travel' => $w['travel'] ?? 1];
         foreach ($GLOBALS['mcc_resident_does'] as $what => $more) {              // what other modules have added

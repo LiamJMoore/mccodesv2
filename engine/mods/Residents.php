@@ -477,6 +477,9 @@ const MCC_RESIDENT_FREE_SQL = "NOT EXISTS (SELECT 1 FROM `v3_auctions` AS `a` WH
             AND NOT EXISTS (SELECT 1 FROM `v4_resident_jobs` AS `j` WHERE `j`.`state` = 'open' AND (`j`.`resident` = `r`.`userid` OR (`j`.`kind` = 'settle' AND `j`.`ref` = `r`.`userid`)))
             AND NOT EXISTS (SELECT 1 FROM `v4_fights` AS `f` WHERE `f`.`defender` = `r`.`userid` AND `f`.`state` IN ('on', 'won'))
             AND NOT EXISTS (SELECT 1 FROM `v4_hall_candidates` AS `hc` WHERE `hc`.`userid` = `r`.`userid` AND `hc`.`settled` = 0) AND NOT EXISTS (SELECT 1 FROM `v4_hall_terms` AS `ht` WHERE `ht`.`userid` = `r`.`userid` AND `ht`.`closed` = 0 AND `ht`.`ousted` = 0)";
+/** And nobody is watching them (GodChosen.php): asked of whoever is to leave the city for good, and of nobody else. */
+const MCC_RESIDENT_GO_SQL = MCC_RESIDENT_FREE_SQL . '
+            AND NOT EXISTS (SELECT 1 FROM `v4_god_chosen` AS `gc` WHERE `gc`.`userid` = `r`.`userid` AND `gc`.`ended` = 0)';
 
 /** Send one away, those no player knows first. They take their goods off the market and are not seen again until the city needs them. */
 function resident_depart(int $id = 0): int
@@ -484,14 +487,14 @@ function resident_depart(int $id = 0): int
     global $db;
     if ($id === 0) {
         // nearly always there is somebody no player has met, with nothing to look after: the last of those to come
-        $id = (int)$db->value("SELECT `r`.`userid` FROM `v4_residents` AS `r` WHERE `r`.`state` = 1 AND " . MCC_RESIDENT_FREE_SQL . "
+        $id = (int)$db->value("SELECT `r`.`userid` FROM `v4_residents` AS `r` WHERE `r`.`state` = 1 AND " . MCC_RESIDENT_GO_SQL . "
             AND NOT EXISTS (SELECT 1 FROM `v4_resident_bonds` AS `b` WHERE `b`.`resident` = `r`.`userid`) AND NOT EXISTS (SELECT 1 FROM `gangs` AS `g` WHERE `g`.`gangPRESIDENT` = `r`.`userid`)
             AND NOT EXISTS (SELECT 1 FROM `v4_firms` AS `o` WHERE `o`.`owner` = `r`.`userid`) AND NOT EXISTS (SELECT 1 FROM `v3_bounties` AS `y` WHERE `y`.`target` = `r`.`userid` AND `y`.`status` = 'open') ORDER BY `r`.`came` DESC, `r`.`userid` DESC LIMIT 1", [], 0);
     }
     if ($id === 0) {
         // not while they hold the top bid on a lot, whoever a player has paid a fee to have found last of all, and presidents late, and owners of companies before them: their people have to be seen to
         $id = (int)$db->value("SELECT `r`.`userid` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` LEFT JOIN `gangs` AS `g` ON `g`.`gangPRESIDENT` = `r`.`userid`
-            WHERE `r`.`state` = 1 AND " . MCC_RESIDENT_FREE_SQL . "
+            WHERE `r`.`state` = 1 AND " . MCC_RESIDENT_GO_SQL . "
             ORDER BY EXISTS (SELECT 1 FROM `v3_bounties` AS `y` WHERE `y`.`target` = `r`.`userid` AND `y`.`status` = 'open' AND `y`.`placer` NOT IN (SELECT `userid` FROM `v4_residents`)), `g`.`gangID` IS NOT NULL, EXISTS (SELECT 1 FROM `v4_firms` AS `o` WHERE `o`.`owner` = `r`.`userid`), (SELECT COUNT(*) FROM `v4_resident_bonds` AS `b` WHERE `b`.`resident` = `r`.`userid`), `r`.`came` DESC LIMIT 1", [], 0);
     }
     if ($id === 0) {
