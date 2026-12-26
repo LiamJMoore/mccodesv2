@@ -341,7 +341,7 @@ function uw_leaves(int $gang, int $now, bool $small = false): void
 
 /**
  * Who makes room when every place is taken: the smallest of them, when there are too few of them now or somebody without a place is half as big again; or 0. Not one that is in the middle of something the city is following:
- * a file at the bureau, a chair at the table, a truce, or a city it rules.
+ * a file at the bureau, a chair at the table, a truce, a war, or a city it rules.
  */
 function uw_roster_least(): int
 {
@@ -350,14 +350,14 @@ function uw_roster_least(): int
     if ($most < MCC_UW_LEAST) {
         return 0;
     }
-    $busy = array_flip(array_map('intval', array_column($db->all("SELECT `slot` AS `g` FROM `v4_uw_cases` WHERE `slot` IS NOT NULL UNION SELECT `a` FROM `v4_uw_ties` WHERE `kind` = 'truce' UNION SELECT `b` FROM `v4_uw_ties` WHERE `kind` = 'truce'"), 'g')));
+    $busy = array_flip(array_map('intval', array_column($db->all("SELECT `slot` AS `g` FROM `v4_uw_cases` WHERE `slot` IS NOT NULL UNION SELECT `a` FROM `v4_uw_ties` WHERE `kind` = 'truce' UNION SELECT `b` FROM `v4_uw_ties` WHERE `kind` = 'truce' UNION SELECT `warDECLARER` FROM `gangwars` UNION SELECT `warDECLARED` FROM `gangwars`"), 'g')));
     $busy += uw_table()['st']['in'] ?? [];
     foreach (uw_cities() as $c) {
         ($c['ruled'] ?? 0) > 0 && $busy[(int)$c['g']] = true;
     }
     foreach (array_reverse(uw_gangs(true), true) as $g => $x) {
         if (!isset($busy[$g])) {
-            return $x['members'] < MCC_UW_LEAST || 2 * $most >= 3 * $x['members'] ? $g : 0;
+            return $x['members'] < MCC_UW_LEAST && $most >= $x['members'] + 3 || 2 * $most >= 3 * $x['members'] ? $g : 0;          // by a margin either way, or one person changes it back
         }
     }
     return 0;

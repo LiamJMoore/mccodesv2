@@ -455,14 +455,14 @@ function god_idea_gang(array $x, int $n): array
     return ['club', true, 'gang', ['gang' => god_gang_name((int)$db->value('SELECT `gang` FROM `users` WHERE `userid` = ?', [$id], 0))]];
 }
 
-/** A vote, as any resident may call one (resident_gang_vote()). They count heads first, and it may be that there is no point. */
+/** A vote, as any resident may call one (resident_gang_vote()). They count heads first, and it may be that there is no point. Nobody a player counts on walks out with whoever loses. */
 function god_idea_chair(array $x): array
 {
     global $db;
     $gang = (int)$x['u']['gang'];
     $g = $db->row('SELECT `x`.*, `g`.`gangPRESIDENT`, `g`.`gangRESPECT`, `g`.`gangNAME` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` WHERE `x`.`gang` = ?', [$gang]);
     $with = ['gang' => resident_plain(gang_plain((string)$g['gangNAME'])), 'boss' => resident_plain(resident_user_name((int)$g['gangPRESIDENT']))];
-    if (!resident_gang_vote($x['r'], $x['u'], $g)) {
+    if (!resident_gang_vote($x['r'], $x['u'], $g, uw_house_may_go(...))) {
         return ['club', true, 'chair_short', $with];
     }
     return ['club', true, (int)$db->value('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?', [$gang], 0) === $x['id'] ? 'chair_won' : 'chair_lost', $with];

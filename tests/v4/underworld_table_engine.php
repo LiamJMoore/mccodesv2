@@ -492,13 +492,14 @@ $x = uw_city_goes(1, ['how' => 'rot'] + $C, $now);
 check($one('SELECT `grip` FROM `v4_uw_gangs` WHERE `gang` = ?', [$a]) < 60 && $x['how'] === 'rot' && uw_city_goes(1, $x, $now + 60) === $x, 'left alone with it they fall out among themselves, a little every day');
 
 echo "# what is between secret friends\n";
-$quietly = function (bool $quiet) use ($db, $a, $b, $now, $clean, $temper, &$told, $public, $kitty, $one): array {
+$quietly = function (bool $quiet, bool $booked = true) use ($db, $a, $b, $now, $clean, $temper, &$told, $public, $kitty, $one): array {
     $clean();
     uw_befriend($a, $b, '', $now);
     $db->exec('UPDATE `v4_pacts` SET `hidden` = ?', [(int)$quiet]);
     $db->exec('UPDATE `v4_resident_gangs` SET `kitty` = IF(`gang` = ?, 80000, 0) WHERE `gang` IN (?, ?)', [$a, $a, $b]);
     $n = count($public());
     $lent = uw_loan($a, $b, $now) === null ? count($public()) - $n : -1;
+    $booked || $db->exec('UPDATE `v4_uw_ties` SET `pact` = 0');
     $temper($a, 'kind');
     uw_turn_plan($a, $b, $now);
     $n = count($public());
@@ -509,6 +510,8 @@ $x = $quietly(false);
 check(array_slice($x, 0, 4) === [1, null, 1, true] && $x[4] !== '' && $x[5] === 'foe', 'of friends everybody knows, the city hears of the loan and of the notice, and the bureau writes it down', $x);
 $x = $quietly(true);
 check(array_slice($x, 0, 4) === [0, null, 0, false] && $x[4] !== '' && $x[5] === 'foe' && count($x[6]) === 1, 'of friends nobody knows, neither; and they are friends no more all the same', $x);
+$x = $quietly(true, false);
+check(array_slice($x, 1, 3) === [null, 0, false] && $x[4] !== '' && $x[5] === 'foe', 'nor of a treaty signed so lately that it is not in the books yet', $x);
 
 echo "# a grudge is between the two of them\n";
 $clean();

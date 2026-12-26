@@ -406,7 +406,7 @@ function uw_turn_now(int $gang, int $friend, int $now): ?string
     $mild = in_array($g['temper'] ?? '', ['kind', 'nervy'], true) || pact_manner($gang) === 'widow';
     $paper = false;
     $quiet = uw_tie($gang, $friend)['quiet'];
-    $no = uw_locked(array_filter([$gang, $friend, $st['by']]), function (array $rows) use ($db, $gang, $friend, $now, $st, $mild, &$paper): void {
+    $no = uw_locked(array_filter([$gang, $friend, $st['by']]), function (array $rows) use ($db, $gang, $friend, $now, $st, $mild, &$paper, &$quiet): void {
         $t = $db->row('SELECT `kind` FROM `v4_uw_ties` WHERE `a` = ? AND `b` = ? FOR UPDATE', [min($gang, $friend), max($gang, $friend)]);
         if (($t['kind'] ?? '') !== 'friend') {
             string_no('They are not friends any more as it is.');
@@ -414,6 +414,7 @@ function uw_turn_now(int $gang, int $friend, int $now): ?string
         $p = pact_between($gang, $friend);
         $boss = (int)$rows[$gang]['gangPRESIDENT'];
         $paper = $p !== null;
+        $quiet = $quiet || (int)($p['hidden'] ?? 0) === 1;           // or signed since, and not on the table's books yet
         if ($p !== null && $mild) {
             pact_give_notice($gang, $boss, (int)$p['id']);          // refused when it is nearly over as it is
         } elseif ($p !== null && !($did = pact_tear($gang, $boss, (int)$p['id']))['ok']) {

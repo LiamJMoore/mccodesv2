@@ -126,6 +126,7 @@ $sized($new, 21);
 $busy = [
     'a file' => ["INSERT INTO `v4_uw_cases` (`slot`, `gang`, `began`, `next`, `st`) VALUES (?, ?, 1, 1, '[]')", [$a, $a], 'DELETE FROM `v4_uw_cases`'],
     'a truce' => ["INSERT INTO `v4_uw_ties` (`a`, `b`, `kind`, `until`) VALUES (?, ?, 'truce', 4000000000)", [$a, $new], 'DELETE FROM `v4_uw_ties`'],
+    'a war' => ['INSERT INTO `gangwars` (`warDECLARER`, `warDECLARED`, `warTIME`) VALUES (?, ?, 1)', [$new, $a], 'DELETE FROM `gangwars`'],
     'a chair at the table' => ["INSERT INTO `v4_uw_tables` (`slot`, `began`, `due`, `st`) VALUES ('on', 1, 1, ?)", [uw_pack(['who' => 'x', 'in' => [$a => ['name' => 'x', 'said' => 'comes', 'why' => '']]])], 'DELETE FROM `v4_uw_tables`'],
     'a city of its own' => ["INSERT INTO `v4_uw_marks` (`key`, `next`, `st`) VALUES ('city', 0, ?)", [uw_pack(['cities' => [1 => ['g' => $a, 'from' => 1, 'ruled' => 1]]])], "DELETE FROM `v4_uw_marks` WHERE `key` = 'city'"],
 ];
@@ -144,7 +145,10 @@ check(uw_gang($a) === null && uw_gang($other) !== null && uw_gang($new) === null
 check($db->value('SELECT 1 FROM `v4_uw_plans` WHERE `slot` = ?', [$a]) === null && $db->value('SELECT 1 FROM `v4_resident_gangs` WHERE `gang` = ?', [$a]) !== null, 'who goes wants nothing any more, and is a gang like any other');
 $sized($a, 6);
 $sized($made[0], 7);
-$sized($new, 8);
+$sized($new, 9);
+uw_roster($now);
+check(uw_gang($made[0]) !== null && uw_gang($new) === null, 'one or two people more are no reason to change places');
+$sized($new, 10);
 uw_roster($now);
 check(uw_gang($made[0]) === null && uw_gang($new) !== null, 'and one with too few people makes room for one that has enough');
 echo $failed ? "\n{$failed} failed\n" : "\nall good\n";
