@@ -535,6 +535,14 @@ tale_step($now);
 $s = tdesk_leader(300000002, $now, []);
 check($s !== null && !in_array($s['told']['head'], tale_bank('leader')['quiet']['h'], true) && !preg_match('/\{|\b0\b/', implode(' ', $s['told']['body'])), 'a week with a story in it is not called quiet', $s['told'] ?? null);
 check(in_array(tdesk_leader(300000003, $now + 30 * 86400, [])['told']['head'] ?? '', tale_bank('leader')['quiet']['h'], true), 'and one without is');
+// an act of God is a story, and none a leader is written about: alone in its week or beside others
+$flood = $now + 60 * 86400;
+$db->insert('v4_tales', ['at' => $flood - 60, 'kind' => 'act', 'src' => 'x', 'ref' => 987654321, 'city' => 1, 'weight' => 100, 'head' => 'Water', 'body' => 'It rose.']);
+check(tdesk_leader(300000004, $flood, []) === null, 'a week with nothing but a flood in it has no leader, and is not called quiet');
+$db->exec("UPDATE `v4_tales` SET `at` = ? WHERE `ref` = 987654321 AND `src` = 'x'", [$now - 60]);
+$s = tdesk_leader(300000005, $now, []);
+check($s !== null && $s['gangn'] !== 'city', 'and beside other news it is left out', $s['gangn'] ?? null);
+$db->exec("DELETE FROM `v4_tales` WHERE `ref` = 987654321 AND `src` = 'x'");
 $used = [];
 $first = (int)$db->value('SELECT `id` FROM `v4_tales` LIMIT 1');
 $s['f']['line'] = "#{$first}";

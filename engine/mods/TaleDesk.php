@@ -190,13 +190,15 @@ function tdesk_leader(int $ref, int $now, array $used): ?array
 {
     global $db;
     $r = tale_dice("leader{$ref}");
+    $loud = false;
     $week = [];
     $best = [];
     $sits = array_column($db->all('SELECT `city`, IF(`ousted` > 0, 0, `userid`) AS `who` FROM `v4_hall_terms` WHERE `week` = ?', [turf_week($now)]), 'who', 'city');      // who is Don now
     $later = [];
     foreach (tale_list("`s`.`at` > ? AND `s`.`src` <> 'd'", [$now - 7 * 86400], 200) as $s) {
         $theme = in_array($s['kind'], ['feud', 'settled'], true) ? 'people' : (MCC_TALE_KINDS[$s['kind']][2] ?? '');
-        if ($theme === '') {
+        if (!isset(tale_bank('leader')[$theme])) {                               // a flood is news, and nothing a leader has words for
+            $loud = $loud || $theme !== '';
             continue;
         }
         $week[$theme] = ($week[$theme] ?? 0) + (int)$s['weight'];
@@ -217,6 +219,9 @@ function tdesk_leader(int $ref, int $now, array $used): ?array
         }
     }
     $last = (string)$db->value("SELECT `gangn` FROM `v4_tales` WHERE `kind` = 'leader' AND `at` > ? ORDER BY `at` DESC LIMIT 1", [$now - 10 * 86400], '');      // a leader keeps its theme where others keep the name of a gang
+    if (!$week && $loud) {
+        return null;                                                         // and a week with nothing else in it was not a quiet one either
+    }
     count($week) > 1 ? $week = array_diff_key($week, [$last => 1]) : null;
     arsort($week);
     $counts = $week ? tdesk_counts($now) : [];
