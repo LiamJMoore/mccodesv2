@@ -187,7 +187,7 @@ $db->insert('v4_firms', ['id' => 999998, 'owner' => $ids[0], 'npc' => 1, 'class'
 [$was, $all, $purse] = [$home(), $theirs(), $pockets()];
 $went = [];
 for ($d = 0; $d < 60; $d++) {
-    $lines($today + $d, [0 => [], $first => $hard, $bad => $hard, $good => $nice]);
+    $lines($today + $d, [0 => [], $first => ['jobs' => 0] + $hard, $bad => $hard, $good => $nice]);        // a hair worse there, so that it is nobody's better place
     econ_keep(['day' => $today, 'on' => 1, 'c' => [], 'save' => 1000, 's' => []]);
     $people($today + $d);
     $r = $db->row('SELECT `folk`, `went` FROM `v4_econ_days` WHERE `day` = ? AND `city` = ?', [$today + $d, $bad]);

@@ -216,6 +216,7 @@ $work = function (array &$m, int $at): int {
 };
 // the count and the sum, watched
 $e = ['done' => 0, 'day' => $today, 'at' => 0, 'part' => 0, 'n' => [], 'p' => [], 'bad' => 0];
+living_on() && market_parts('food', array_key_first(city_names()));       // the day of the market is worked out by whoever asks first; that is not what is looked at here
 $db->seen = [];
 for ($i = 0; $i < 60 && $e['at'] < 2; $i++) {
     econ_piece($e, $today, $now);

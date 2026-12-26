@@ -317,9 +317,9 @@ foreach (['cap' => ['good' => 'bread', 'city' => 1, 'max' => 105, 'days' => 9], 
 }
 
 $reset();
-$x = econ_banks()[5];
-econ_bank_pull('fail', ['bank' => 5], 1);
-check(econ_bank_stop(econ_acts()[0]['id'], 1) === null && econ_banks()[5] === $x && $one("SELECT COUNT(*) FROM `v4_econ_log` WHERE `kind` = 'house'") === 0, 'a house nobody has run to yet is as weak as it was when that is called off, and nobody heard a thing', econ_banks()[5]);
+$x = econ_banks()[3];
+econ_bank_pull('fail', ['bank' => 3], 1);
+check(econ_bank_stop(econ_acts()[0]['id'], 1) === null && econ_banks()[3] === $x && $one("SELECT COUNT(*) FROM `v4_econ_log` WHERE `kind` = 'house'") === 0, 'a house nobody has run to yet is as weak as it was when that is called off, and nobody heard a thing', econ_banks()[3]);
 
 echo "\n# a tax holiday\n";
 $reset();

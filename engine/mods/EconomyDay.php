@@ -335,7 +335,7 @@ function econ_city(int $city, array $c, array $was, array $w): array
     // rent: people and homes
     $homes = (float)($st['h'] ?? ($folk / MCC_ECON_FULL + 2) * (1 + 0.05 * econ_hum("homes/{$city}", 0)));
     $line = array_slice(array_pad($st['b'] ?? array_fill(0, MCC_ECON_BUILD, $homes * MCC_ECON_MEND), MCC_ECON_BUILD, 0.0), 0, MCC_ECON_BUILD);
-    if (!$new && isset($was[0]['folk'], $was[$city]['folk']) && abs($w['folk'] / max(1, (int)$was[0]['folk']) - 1) > 0.03) {
+    if (!$new && isset($was[0]['folk'], $was[$city]['folk']) && abs($w['folk'] / max(1, (int)$was[0]['folk']) - 1) > 0.08) {
         $to = max(1.0, $homes + ($folk - (int)$was[$city]['folk']) / MCC_ECON_FULL);          // many came to the game at once, or left it, and their homes with them. Moving from city to city does not change how many there are
         $line = array_map(fn (float $x): float => $x * $to / max(1.0, $homes), $line);
         $homes = $to;
