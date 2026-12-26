@@ -609,7 +609,7 @@ $db->exec('DELETE FROM `v4_harrow_payers`');
 $digits = '(SELECT 0 AS `n` UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9)';
 $from = "(SELECT 5000000 + `a`.`n` + 10 * `b`.`n` + 100 * `c`.`n` + 1000 * `d`.`n` AS `id` FROM {$digits} AS `a`, {$digits} AS `b`, {$digits} AS `c`, {$digits} AS `d`) AS `k`";
 $copy = function (string $table, string $key, int $like, array $own = []) use ($db, $from): void {
-    $cols = array_column($db->all("SHOW COLUMNS FROM `{$table}`"), 'Field');
+    $cols = array_column(array_filter($db->all("SHOW COLUMNS FROM `{$table}`"), fn (array $c): bool => !str_contains((string)$c['Extra'], 'GENERATED')), 'Field');
     $db->exec("INSERT INTO `{$table}` (`" . implode('`, `', $cols) . '`) SELECT ' . implode(', ', array_map(fn (string $c): string => $c === $key ? '`k`.`id`' : ($own[$c] ?? "`t`.`{$c}`"), $cols)) . " FROM `{$table}` AS `t`, {$from} WHERE `t`.`{$key}` = {$like}");
 };
 $x = $ids[76];
