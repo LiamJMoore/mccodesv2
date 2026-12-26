@@ -309,5 +309,5 @@ function cast_aim_line(string $key, array $r, array $owns): string
     }
     $name = strtolower(MCC_FIRMS[$aim['kind']]['name']);
     $got = min(100, intdiv(100 * ((int)$r['money'] + max(0, (int)$r['bankmoney'])), $aim['price']));
-    return ($has !== '' ? "Owns {$has}. " : '') . 'Saving for ' . (in_array($name[0], ['a', 'o'], true) ? 'an ' : 'a ') . "{$name}: {$got}% of the money" . ((int)$r['level'] < $aim['level'] ? ", and level {$aim['level']} to reach" : '') . '.';
+    return ($has !== '' ? "Owns {$has}. " : '') . ($got < 100 ? 'Saving for ' : 'Has the money for ') . (in_array($name[0], ['a', 'o'], true) ? 'an ' : 'a ') . $name . ($got < 100 ? ": {$got}% of the money" : '') . ((int)$r['level'] < $aim['level'] ? ", and level {$aim['level']} to reach" : '') . '.';
 }
