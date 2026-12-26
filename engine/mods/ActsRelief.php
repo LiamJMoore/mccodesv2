@@ -174,6 +174,7 @@ function act_relief_do(array &$a, callable $do): bool
         foreach (['fund', 'short', 'watch', 'carried', 'found'] as $k) {
             $a[$k] = $row[$k];
         }
+        act_relief_top($a);
         $did = $do($a);
         act_keep($a);
         return $did;
@@ -214,7 +215,15 @@ function act_relief_got(array &$a, int $amount, string $way, string $note, int $
 {
     act_fund($a['id'], $amount, $way, $note, $who, $city);
     $a['fund'] += $amount;
-    $a['st']['r']['top'] = max((int)($a['st']['r']['top'] ?? 0), $a['fund']);
+    act_relief_top($a);
+}
+
+/** The most there has been in the fund, whoever put it there: players and people with a claim do so without asking the step. $a['fund'] is as it is in the row. */
+function act_relief_top(array &$a): void
+{
+    if (isset($a['st']['r'])) {
+        $a['st']['r']['top'] = max((int)($a['st']['r']['top'] ?? 0), $a['fund']);
+    }
 }
 
 /** Whether there are jobs of this sort in the stage it is in. */
@@ -807,6 +816,10 @@ function act_relief_town(array &$a, int $city, int $now): bool
     $was = (string)$g['answer'];
     if ($c === null) {
         $set['answer'] = 'none';
+    } elseif ($player && act_trouble($city)) {           // the clerks have their own to look after. What a player has said themselves stands, and nobody is sent there for as long as it lasts
+        if ((int)$g['player'] !== 2 || (int)$g['don'] !== $c['don']) {
+            $set += ['don' => $c['don'], 'player' => 1, 'answer' => 'none', 'score' => -50, 'why' => json_encode([['They have trouble of their own', -50]]), 'said' => '', 'room' => 0];
+        }
     } elseif ($player) {                                 // nobody asks them, and nothing is taken from their Hall. The clerks find beds for a fair share
         if ((int)$g['player'] !== 2 || (int)$g['don'] !== $c['don']) {
             $set += ['don' => $c['don'], 'player' => 1, 'answer' => 'take', 'score' => 0, 'why' => json_encode([['The clerks found some beds without troubling the Don', 0]]), 'said' => '', 'room' => intdiv(act_relief_room($city) + 1, 2)];
@@ -845,11 +858,7 @@ function act_relief_town(array &$a, int $city, int $now): bool
 /** What a city run by a resident or by nobody says: the columns of its row. They change their mind once, and a new Don may again. */
 function act_relief_reply(array &$a, array $g, array $c, int $city): array
 {
-    $busy = isset(acts_known()[$city]) && !MCC_ACTS[acts_known()[$city]['kind']]['good'];
-    foreach (strings_on() as $s) {
-        $busy = $busy || ($s['city'] === $city && in_array($s['kind'], ['flood', 'sick'], true));
-    }
-    if ($busy) {
+    if (act_trouble($city)) {
         return ['answer' => 'none', 'score' => -50, 'why' => (string)json_encode([['They have trouble of their own', -50]]), 'room' => 0, 'busy' => 1];
     }
     [$score, $why, $temper, $price] = act_relief_score($a, $city);

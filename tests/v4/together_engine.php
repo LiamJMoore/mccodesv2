@@ -22,7 +22,7 @@ $db->insert('v4_nation_war_people', ['war' => 9001, 'userid' => $fled, 'kind' =>
 check(god_counted_on([$kept]) !== null && god_counted_on([$any]) === null, 'The Hand does no harm to somebody a player is in the middle of something with');
 check(string_free([$kept, $any]) === [$any => 0] || array_keys(string_free([$kept, $any])) === [$any], 'and talks them into no gang in another city', string_free([$kept, $any]));
 check(act_town_may($free, true) === [$moved, $any], 'an act moves neither them nor whom a war has moved, and may still send home whom it moved itself', act_town_may($free, true));
-$can = array_map('intval', array_column($db->all('SELECT `r`.`userid` FROM `v4_residents` AS `r` WHERE `r`.`userid` IN (' . implode(', ', $free) . ') AND ' . MCC_ACT_FREE_SQL . ' AND ' . nation_war_free() . ' ORDER BY `r`.`userid`'), 'userid'));
+$can = array_map('intval', array_column($db->all('SELECT `r`.`userid` FROM `v4_residents` AS `r` WHERE `r`.`userid` IN (' . implode(', ', $free) . ') AND ' . act_unmoved_sql() . ' AND ' . nation_war_free() . ' ORDER BY `r`.`userid`'), 'userid'));
 check($can === [$kept, $any], 'a war moves nobody an act or another war has moved', $can);
 
 // who takes people in

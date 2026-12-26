@@ -81,7 +81,7 @@ function act_gold_who(array $a, int $n): array
     foreach ([[$first, 2147483647], [0, $first - 1]] as [$from, $to]) {
         $some = array_column($db->all('SELECT STRAIGHT_JOIN `r`.`userid`, `r`.`home` FROM `v4_residents` AS `r` FORCE INDEX (PRIMARY) INNER JOIN `users` AS `u` FORCE INDEX (PRIMARY) ON `u`.`userid` = `r`.`userid`
             WHERE `r`.`userid` BETWEEN ? AND ? AND `r`.`state` = 1 AND `r`.`home` <> ? AND `u`.`location` = `r`.`home` AND `u`.`user_level` = 0 AND `u`.`level` >= ? AND `u`.`gang` = 0 AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND `u`.`money` >= ?
-            AND NOT EXISTS (SELECT 1 FROM `v4_act_folk` AS `gf` WHERE `gf`.`userid` = `r`.`userid` AND (`gf`.`act` = ? OR `gf`.`state` IN (1, 2, 6))) AND NOT EXISTS (SELECT 1 FROM `v4_string_people` AS `gp` WHERE `gp`.`userid` = `r`.`userid` AND `gp`.`state` < 5)
+            AND NOT EXISTS (SELECT 1 FROM `v4_act_folk` AS `gf` WHERE `gf`.`userid` = `r`.`userid` AND `gf`.`act` = ?) AND ' . act_unmoved_sql() . '
             ORDER BY `r`.`userid` LIMIT ' . 4 * $n, [$from, $to, $a['city'], hall_state()[$a['city']]['min_level'] ?? 1, MCC_ACT_GOLD_LEAST, $a['id']]), null, 'userid');
         $got += array_intersect_key($some, array_flip(act_town_may(array_keys($some), true)));
         if (count($got) >= $n) {
@@ -137,6 +137,7 @@ function act_gold_come(array &$a, ?array $shovels, int $now): void
     }
     act_count($a['id'], 'short', 1);
     $a['fund'] += $fees;
+    act_relief_top($a);                                  // half of what is paid for claims is kept for those who dig
     $was = $a['st']['own']['n'];
     $a['st']['own']['n'] += $came;
     $was < 25 && $was + $came >= 25 && act_own_say($a, 'gold_come', ['n' => $was + $came]);
@@ -176,7 +177,8 @@ function act_gold_back(array &$a, array $ids, int $now, bool $last = false): arr
     foreach ($db->all("SELECT `p`.`userid`, `p`.`from_city`, `r`.`home` FROM `v4_act_folk` AS `p` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `p`.`userid` WHERE `p`.`act` = ? AND `p`.`userid` IN ({$in}) AND `p`.`state` = 6 ORDER BY `p`.`userid`", [$a['id']]) as $p) {
         $id = (int)$p['userid'];
         $u = $users[$id] ?? null;
-        $laid = $u === null || isset($busy[$id]) || (int)$u['hospital'] > 0 || (int)$u['jail'] > 0;
+        $wet = act_trouble((int)$p['from_city'], $a['id']);      // nobody goes home into a flood, a fire or a sickness: they wait, and in the end they stay
+        $laid = $wet || $u === null || isset($busy[$id]) || (int)$u['hospital'] > 0 || (int)$u['jail'] > 0;
         if ($laid && !$last) {
             $later[] = $id;
         } elseif ($laid || (int)$p['home'] !== $a['city'] || (int)$u['gang'] > 0 || !isset($may[$id]) || crc32("{$a['id']}/stay/{$id}") % 100 < MCC_ACT_GOLD_STAY) {

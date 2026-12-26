@@ -464,7 +464,7 @@ function nation_war_muster(array $w, string $side, int $now): void
     $want = min(MCC_NWAR_SIDE, max(3, intdiv((int)$w['st']['homes'][$side], 8))) - $has;
     $ids = $want > 0 ? nation_war_some($city, "muster/{$w['id']}/{$side}/{$now}", 150) : [];
     $who = $ids ? $db->all('SELECT `r`.`userid`, `u`.`gang` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`userid` IN (' . implode(', ', $ids) . ") AND `r`.`temper` <> 'kind' AND `u`.`user_level` = 0 AND `u`.`location` = ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0
-        AND NOT EXISTS (SELECT 1 FROM `v4_nation_war_people` AS `was` WHERE `was`.`war` = ? AND `was`.`userid` = `r`.`userid`) AND " . nation_war_free() . ' AND ' . MCC_ACT_FREE_SQL . ' AND ' . nation_war_ok_sql() . ' ORDER BY ' . hall_case_sql('`r`.`temper`', ['hot' => 0, 'proud' => 0, 'cold' => 1, 'sly' => 2, 'nervy' => 3]) . ", CRC32(CONCAT(`r`.`userid`, '/{$w['id']}')) LIMIT {$want}", [$city, $w['id']]) : [];
+        AND NOT EXISTS (SELECT 1 FROM `v4_nation_war_people` AS `was` WHERE `was`.`war` = ? AND `was`.`userid` = `r`.`userid`) AND " . nation_war_free() . ' AND ' . act_unmoved_sql() . ' AND ' . nation_war_ok_sql() . ' ORDER BY ' . hall_case_sql('`r`.`temper`', ['hot' => 0, 'proud' => 0, 'cold' => 1, 'sly' => 2, 'nervy' => 3]) . ", CRC32(CONCAT(`r`.`userid`, '/{$w['id']}')) LIMIT {$want}", [$city, $w['id']]) : [];
     $db->transaction(function () use ($db, $w, $side, $city, $who, $has, $now): void {
         foreach ($who as $r) {
             $db->insert('v4_nation_war_people', ['war' => $w['id'], 'userid' => (int)$r['userid'], 'kind' => 'v', 'side' => $side, 'from_city' => $city, 'gang' => (int)$r['gang'], 'at' => $now]);
@@ -664,8 +664,8 @@ function nation_war_hosts(array $w, int $city): array
     $out = [];
     $folk = string_homes();
     foreach (hall_state() as $c => $x) {
-        if ($c === $w['a'] || $c === $w['b'] || nation_player($c) || !(MCC_ACTS[acts_known()[$c]['kind'] ?? '']['good'] ?? true)) {
-            continue;                                                    // the last one: a city that is on fire itself takes nobody in
+        if ($c === $w['a'] || $c === $w['b'] || nation_player($c) || act_trouble($c)) {
+            continue;                                                    // the last one: one with a fire, a flood or a sickness of its own takes nobody in
         }
         $gates = !empty($w['st']['gates'][$c]);
         $border = function_exists('nation_border') ? nation_border($city, $c) : 'open';
@@ -718,7 +718,7 @@ function nation_war_flee(array $w, int $now): void
     }
     $some = nation_war_some($city, "leaves/{$w['id']}/{$now}", 80);
     $ids = $some ? array_map(intval(...), array_column($db->all('SELECT `r`.`userid` FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`userid` IN (' . implode(', ', $some) . ") AND `u`.`user_level` = 0 AND `u`.`location` = ? AND `u`.`hospital` = 0 AND `u`.`jail` = 0 AND NOT EXISTS (SELECT 1 FROM `v3_travel` AS `tr` WHERE `tr`.`userid` = `r`.`userid`)
-        AND NOT EXISTS (SELECT 1 FROM `v4_nation_war_people` AS `was` WHERE `was`.`war` = ? AND `was`.`userid` = `r`.`userid`) AND " . nation_war_free() . ' AND ' . MCC_ACT_FREE_SQL . ' AND ' . nation_war_ok_sql() . ' AND ' . nation_war_rooted_sql() . '
+        AND NOT EXISTS (SELECT 1 FROM `v4_nation_war_people` AS `was` WHERE `was`.`war` = ? AND `was`.`userid` = `r`.`userid`) AND " . nation_war_free() . ' AND ' . act_unmoved_sql() . ' AND ' . nation_war_ok_sql() . ' AND ' . nation_war_rooted_sql() . '
         ORDER BY ' . hall_case_sql('`r`.`temper`', ['nervy' => 0, 'kind' => 1, 'sly' => 1, 'cold' => 2, 'hot' => 3, 'proud' => 4]) . ", CRC32(CONCAT(`r`.`userid`, '/leaves')) LIMIT {$n}", [$city, $w['id']]), 'userid')) : [];
     if (!$ids) {
         return;

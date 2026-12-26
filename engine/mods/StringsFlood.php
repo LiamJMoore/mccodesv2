@@ -112,7 +112,7 @@ function string_flood_go(int $id, array $args, int $now): array
     $goes = hall_case_sql('`r`.`temper`', ['nervy' => 20, 'kind' => 8, 'sly' => 4, 'hot' => -8, 'proud' => -14]);
     $n = $db->exec("INSERT INTO `v4_string_people` (`string`, `userid`, `from_city`, `gang`, `next`) SELECT {$id}, `r`.`userid`, {$city}, `u`.`gang`, {$now} + 1200 + {$first} * 1800 + {$roll} % 36000 + CRC32(CONCAT(`r`.`userid`, '/{$id}')) % 7200
         FROM `v4_residents` AS `r` INNER JOIN `users` AS `u` ON `u`.`userid` = `r`.`userid` WHERE `r`.`state` = 1 AND `r`.`home` = {$city} AND `u`.`location` = {$city} AND `u`.`user_level` = 0 AND `u`.`hospital` = 0 AND `u`.`jail` = 0
-        AND CRC32(CONCAT('goes/{$id}/', `r`.`userid`)) % 100 < " . MCC_FLOOD_GO[0] . " + {$goes} AND NOT EXISTS (SELECT 1 FROM `v3_travel` AS `tr` WHERE `tr`.`userid` = `r`.`userid`) AND " . string_flood_free_sql() . ' AND ' . nation_war_free() . ' ORDER BY CRC32(CONCAT(`r`.`userid`, \'/goes\')) LIMIT ' . MCC_FLOOD_GO[1]);
+        AND CRC32(CONCAT('goes/{$id}/', `r`.`userid`)) % 100 < " . MCC_FLOOD_GO[0] . " + {$goes} AND NOT EXISTS (SELECT 1 FROM `v3_travel` AS `tr` WHERE `tr`.`userid` = `r`.`userid`) AND " . string_flood_free_sql() . ' AND ' . nation_war_free() . ' AND ' . act_unmoved_sql() . ' ORDER BY CRC32(CONCAT(`r`.`userid`, \'/goes\')) LIMIT ' . MCC_FLOOD_GO[1]);
     if ($n < 1) {
         string_no('Everybody who lives there is out of town or has a reason to stay.');
     }

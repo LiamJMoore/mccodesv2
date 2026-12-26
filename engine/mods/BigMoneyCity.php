@@ -136,11 +136,21 @@ function big_pulse_take(int $city): void
     $mood = max(-100, min(100, array_sum(array_column($why, 1))));
     $old = (string)($was['state'] ?? 'even');
     $new = big_times($old, $mood);
-    if ($new !== 'boom' && big_times($old, $mood + (big_told_police($city) ? MCC_BIG_POLICE : 0) - ($firms ? intdiv(nation_weighs($city) * 10, 7) : 0)) === 'boom') {
+    $kept = (array)firm_unpack_st((string)($was['why'] ?? ''));          // [words, points, 2 => cities did it, 3 => what acts took]
+    $asked = (big_told_police($city) ? MCC_BIG_POLICE : 0) - ($firms ? intdiv(nation_weighs($city) * 10, 7) : 0);
+    if ($new !== 'boom' && big_times($old, $mood + $asked) === 'boom') {
         $new = 'boom';                                   // players are paid more in one: neither police that somebody asked for nor a quarrel between cities takes that from them
     }
-    if ($new === 'slump' && $why && (($firms && nation_weighs($city) < 0) || ($old === 'slump' && !empty(firm_unpack_st((string)($was['why'] ?? ''))[0][2])))) {
+    // the same for what came over a city, where a boom was on already: what an act took from trade this time, and what is remembered of what it took before
+    $took = -array_sum(array_map(fn (array $w): int => min(0, (int)$w[1]), $firms ? act_reasons($city) : [])) + (int)round(0.3 * (int)(array_column($kept, 3)[0] ?? 0));
+    if ($new !== 'boom' && $old === 'boom' && $took > 0 && $firms && big_times($old, $mood + $took + $asked) === 'boom') {
+        $new = 'boom';
+    }
+    if ($new === 'slump' && $why && (($firms && nation_weighs($city) < 0) || ($old === 'slump' && !empty($kept[0][2])))) {
         $why[0][2] = 1;                                  // cities did it to each other, and that stays so until the bad times are over: nation_slump()
+    }
+    if ($took > 0 && $why) {
+        $why[array_key_last($why)][3] = $took;           // for the next time
     }
     $db->exec('UPDATE `v4_big_pulse` SET `mood` = ?, `state` = ?, `since` = IF(? = 1, ?, `since`), `at` = ?, `why` = ? WHERE `city` = ?', [$mood, $new, (int)($new !== $old), $now, $now, firm_pack($why), $city]);
     if ($new !== $old && $new !== 'even' && $firms) {
