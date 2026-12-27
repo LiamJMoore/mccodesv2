@@ -12,7 +12,7 @@ $me = (int)$ir['userid'];
 $said = '';
 if (staff_sent('staff_harrow', $said)) {
     [$title, $why, $done] = ['It is seen to', 'Nothing was asked for.', ''];
-    $do = in_choice('do', ['rate', 'order', 'after', 'spend', 'deal', 'plan', 'planoff', 'name'], '', $_POST);
+    $do = in_choice('do', ['rate', 'order', 'after', 'spend', 'deal', 'plan', 'planoff', 'hcci', 'name'], '', $_POST);
     if ($do === 'rate') {
         $asks = in_str('rate', 4, '', $_POST);
         $rate = ctype_digit($asks) ? (int)$asks : -1;
@@ -37,6 +37,9 @@ if (staff_sent('staff_harrow', $said)) {
         } elseif ($do === 'planoff') {
             $r = harrow_plan_stop(in_int('plan', 0, $_POST));
             $title = 'He has turned round';
+        } elseif ($do === 'hcci') {
+            $r = hcci_grow(in_int('grade', 0, $_POST), $me);
+            $title = 'They have the keys';
         } elseif ($do === 'deal') {
             $r = harrow_plot_deal(in_int('plot', 0, $_POST), in_str('what', 10, '', $_POST), in_int('seat', -1, $_POST), $me);
         } else {

@@ -447,6 +447,42 @@ echo "\n# to end with\n";
 $log = trim((string)file_get_contents($errors));
 unlink($errors);
 check($log === '', 'nothing went wrong on the way that only the log knows of', $log);
+echo "\n# the HCCI\n";
+$him(200000000, 25, 700, 10);
+$db->exec('DELETE FROM `v4_harrow_plots`');
+$db->exec('UPDATE `v4_harrow_hcci` SET `grade` = 0, `day` = 0, `jobs` = 0, `named` = 0, `held` = 0, `lost` = 0');
+$db->exec("UPDATE `users` SET `jail` = 0, `hospital` = 0 WHERE `user_level` = 0 AND {$theirs}");
+harrow_plot(true);
+harrow_plot_hour(time());
+$p = harrow_plot(true);
+$seats = $p === null ? [] : array_keys(harrow_plot_in($p));
+$hidden = array_values(array_filter($seats, fn (int $s): bool => $p['st']['in'][$s]['known'] > time()));
+check(count($hidden) >= 2 && !harrow_plot_deal($p['id'], 'name', $hidden[0], 1)['ok'] && !hcci_grow(2, 1)['ok'] && !hcci_grow(4, 1)['ok'] && !hcci_grow(0, 1)['ok'] && harrow(true)['spent'] === 0, 'without one there is nobody to send, and it is not built from the roof down');
+check(hcci_grow(1, 1)['ok'] && !hcci_grow(1, 1)['ok'] && hcci_grow(2, 1)['ok'] && hcci_grow(3, 1)['ok'] && !hcci_grow(4, 1)['ok'] && harrow(true)['spent'] === 26000000 && $adds() && hcci()['left'] === 10, 'it grows a step at a time, out of the vault', hcci());
+$r = harrow_plot_deal($p['id'], 'arrest', $hidden[0], 1);
+check(!$r['ok'] && hcci()['left'] === 10, 'nobody is arrested without a name', $r);
+$r = harrow_plot_deal($p['id'], 'name', $hidden[0], 1);
+$m = harrow_plot(true)['st']['in'][$hidden[0]];
+check($r['ok'] && $m['known'] <= time() && str_contains($r['line'], $m['name']) && hcci()['left'] === 9 && hcci()['named'] === 1 && harrow(true)['spent'] === 26100000 && !harrow_plot_deal($p['id'], 'name', $hidden[0], 1)['ok'] && hcci()['left'] === 9, 'now there is one, once', [$r, hcci()]);
+$who = $m['k'] === 'gang' ? $one('SELECT `gangPRESIDENT` FROM `gangs` WHERE `gangID` = ?', [$m['id']]) : $m['id'];
+for ($i = 0; $i < 9 && harrow_plot(true)['st']['in'][$hidden[0]]['out'] === ''; $i++) {
+    $r = harrow_plot_deal($p['id'], 'arrest', $hidden[0], 1);
+}
+$c = hcci();
+check($r['ok'] && harrow_plot(true)['st']['in'][$hidden[0]]['out'] === 'held' && $one('SELECT `jail` FROM `users` WHERE `userid` = ?', [$who]) === 36 * 60 && $c['held'] === 1 && $c['lost'] === $i - 1 && $c['left'] === 9 - $i && $adds() && harrow()['spent'] === 26100000 + 250000 * $i && $one("SELECT COUNT(*) FROM `v4_power_log` WHERE `kind` = 'held'") === 1, 'and then they are in a cell, and the street has seen a car', [$r, $c, $i]);
+check(!harrow_plot_deal($p['id'], 'arrest', $hidden[0], 1)['ok'], 'nobody is arrested twice');
+$db->exec('UPDATE `v4_harrow_hcci` SET `jobs` = 10');
+check(!harrow_plot_deal($p['id'], 'name', $hidden[1], 1)['ok'] && !harrow_plot_deal($p['id'], 'arrest', array_values(array_diff($seats, $hidden))[0], 1)['ok'], 'ten in a day, and no more');
+$n = 0;
+while (($p2 = harrow_plot(true)) !== null && $n++ < 60) {
+    $db->exec('UPDATE `v4_harrow_hcci` SET `jobs` = 0');
+    $seat = array_key_first(harrow_plot_in($p2));
+    $r = harrow_plot_deal($p2['id'], $p2['st']['in'][$seat]['known'] > time() ? 'name' : 'arrest', $seat, 1);
+    if (!$r['ok']) {
+        break;
+    }
+}
+check($p2 === null && $one("SELECT COUNT(*) FROM `v4_harrow_plots` WHERE `how` = 'nothing' AND `took` = 0") === 1 && harrow(true)['cap_until'] <= time() && $adds(), 'when enough of them are inside, it is over, and he has promised nothing', [$r, $n]);
 $same('after all of it');
 check($one('SELECT COUNT(*) FROM `v4_resident_means` WHERE `saved` < 0 OR `worth` < 0') === 0 && $one('SELECT COUNT(*) FROM `v4_resident_gangs` WHERE `kitty` < 0') === 0 && $one('SELECT COUNT(*) FROM `v4_firms` WHERE `till` < 0') === 0, 'and nothing is below nothing');
 echo "\n" . ($failed === 0 ? 'all good' : "{$failed} failed") . "\n";

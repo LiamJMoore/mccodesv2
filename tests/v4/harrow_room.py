@@ -16,7 +16,7 @@ from gamelib import Server, Session, sql  # noqa: E402
 
 failed = 0
 PAGE = "/staff_harrow.php"
-CORNERS = ["", "?at=desk", "?at=box", "?at=book", "?at=plans"]
+CORNERS = ["", "?at=desk", "?at=box", "?at=book", "?at=plans", "?at=hcci"]
 
 
 def check(ok, what, detail=""):
@@ -134,7 +134,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 21600))) as srv:
     sql("DELETE FROM v4_harrow_log")
     sql("DELETE FROM v4_hall_terms")
     sql("UPDATE v4_harrow SET vault = 0, taken = 0, rate_at = 0")
-    fire, desk, box, book, _ = looks(a, "with nothing in it")
+    fire, desk, box, book, *_ = looks(a, "with nothing in it")
     check("Nothing has come in today" in fire and "Nobody has been asked yet" in fire and "not called on anybody" in fire and "No city has a Don" in desk and "There is a box" in box and "Have it taken over" not in box and "Nothing yet" in book, "and says so in its own way")
     check("href='staff_harrow.php'" in a.get("/staff_residents.php")[2] and "staff_harrow.php" in a.get("/staff_find.php?q=harrow")[2], "it is in the staff menu, and the search box finds it")
 
@@ -162,7 +162,8 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 21600))) as srv:
     check(before == sql("SELECT rate, vault, shown FROM v4_harrow") and logged() == n and "class='hx" in page, "nothing is done without a good token")
 
     print("# an evening like another")
-    fire, desk, box, book, plans = looks(a, "with a city in it")
+    fire, desk, box, book, plans, hcci = looks(a, "with a city in it")
+    check("Central Intelligence" in hcci and "Open it, $1,000,000" in hcci and "HCCI" not in p.get(PAGE + "?at=hcci")[2], "the HCCI, not open yet, and nobody else hears of it")
     check(all(x in plans for x in ("Every company", "Every gang", "Every resident", "Good</h4>", "Bad</h4>", "Break every window")) and p.get(PAGE + "?at=plans")[2].count("Every company") == 0, "the plans, good and bad, and only for him")
     names = fire + desk + box
     check("&lt;i&gt;Nib&lt;/i&gt; O&#039;Dare" in names and "<i>Nib" not in names and "&lt;b&gt;Ferret&lt;/b&gt; &amp; Sons" in box and "<b>Ferret" not in names, "names are written as they are spelt, and never as markup")
@@ -276,7 +277,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 21600))) as srv:
     check("a Don will say no to nearly everything" in fire, "and at such a rate, that his letters will come to nothing")
     price = looks(a, "with a price on the table", 24) and a.get(PAGE + f"?seat={p1['seats'][0]}")[2]
     n = int((re.search(r'class="foot">(\d+) queries', price) or [0, 999])[1])
-    check(n <= 24 and "Fatal" not in price, "to ask the price of one of them is a page like the others", n)
+    check(n <= 25 and "Fatal" not in price, "to ask the price of one of them is a page like the others", n)
     n = logged()
     kinds, out = together([a, twin], "", {"do": "deal", "what": "word", "plot": p1["id"], "seat": p1["seats"][0]})
     check(kinds == ["info", "win"] and logged() == n + 1, "somebody has a word, once", out)
@@ -290,7 +291,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 21600))) as srv:
     n = logged()
     kinds, out = together([a, twin], "", {"do": "deal", "what": "peace", "plot": p1["id"], "seat": 0})
     check(kinds == ["info", "win"] and logged() == n + 1, "he comes to terms once", out)
-    fire, _, _, book, _ = looks(a, "in a settlement")
+    fire, _, _, book, *_ = looks(a, "in a settlement")
     check("You have given your word" in fire and "You came to terms" in book, "his word is on the wall, and it is in the book")
     cap, rate = num("SELECT cap FROM v4_harrow"), num("SELECT rate FROM v4_harrow")
     options = re.findall(r"<option value='(\d+)'", fire.split("id='hx-rate'")[1].split("</select>")[0])

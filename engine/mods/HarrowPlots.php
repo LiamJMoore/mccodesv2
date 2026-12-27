@@ -8,7 +8,7 @@ declare(strict_types=1);
  *   plots             three to six of them get together: Dons who are residents, gangs of residents, people with a good deal put by (and not so much that they cannot be bought: harrow_rich_from()), the least loyal first. It ripens for two to three days
  *   strike            they stop hiding it. Most pay nothing, for three days at the most or until he comes down
  *
- * HOW IT ENDS. A plot comes to nothing when he comes down to what they ask (and is held to it for some days, whether he said so or not), when the city has calmed down, or when half of them have fallen away: a word in the right ear, money, or simply because they lost their
+ * HOW IT ENDS. A plot comes to nothing when he comes down to what they ask (and is held to it for some days, whether he said so or not), when the city has calmed down, or when half of them have fallen away: a word in the right ear, money, a cell (HarrowHcci.php), or simply because they lost their
  * office, left the city or thought again. Otherwise a part of the vault goes (MCC_HARROW_LOSS): a little of it to them, and the rest is lost. He keeps to what they ask for a week (`cap`, `cap_until`), the heat drops, and everybody
  * pays again. A strike ends the same way when it has run its time. It always mends by itself. No office, gang or company changes hands by any of this.
  *
@@ -254,8 +254,9 @@ function harrow_plot_begin(int $now): void
     $ripe = harrow_plot_ripe($id, $strike);
     $turn = array_keys($in);
     usort($turn, fn (int $a, int $b): int => crc32("harrow/ear/{$id}/{$a}") <=> crc32("harrow/ear/{$id}/{$b}"));
+    $ears = hcci()['grade'];                                          // the HCCI hears of it sooner
     foreach ($turn as $i => $seat) {                                   // his ears have one name at once, and the last of them with an evening to spare
-        $in[$seat]['known'] = $now + (int)($i * $ripe * 0.75 / max(1, count($in) - 1));
+        $in[$seat]['known'] = $now + (int)($i * $ripe * 0.75 / (1 + $ears) / max(1, count($in) - 1));
     }
     $st = ['kind' => $strike ? 'strike' : 'plot', 'asks' => harrow_plot_asks($id, $rate), 'rate' => $rate, 'seen' => $now, 'in' => $in];
     $db->transaction(function () use ($db, $id, $in, $now, $ripe, $st, $strike): void {
@@ -453,7 +454,7 @@ function harrow_plot_shown(?int $price = null): ?array
         [$buy, $why] = $m['out'] !== '' || $strike ? [0, ''] : (isset($rich[$seat]) || ($price !== null && $price !== $seat) ? [0, $rich[$seat] ?? ''] : harrow_plot_price($m));
         $in[$seat] = ['kind' => $m['k'], 'id' => $m['id'], 'name' => $m['name'], 'what' => match ($m['k']) { 'don' => "Don of {$city}", 'gang' => "A gang in {$city}", default => "Has money put by, in {$city}" }, 'city' => $m['city'],
             'mood' => match (true) { $m['out'] !== '' => '', $m['loyal'] >= 35 => 'Not sure about it', $m['loyal'] >= 20 => 'Means it', default => 'Would do it alone' }, 'temper' => $m['out'] === '' ? $m['temper'] : '',
-            'out' => $m['out'] === '' ? '' : ['word' => 'Your man had a word.', 'bought' => 'Bought.', 'thought' => 'Thought again.'][$m['out']] ?? 'Out of it, for reasons of their own.', 'word' => $m['out'] === '' && $m['word'] === 0 && !$strike, 'buy' => $buy, 'why' => $why];
+            'out' => $m['out'] === '' ? '' : ['word' => 'Your man had a word.', 'bought' => 'Bought.', 'thought' => 'Thought again.', 'held' => 'In a cell.'][$m['out']] ?? 'Out of it, for reasons of their own.', 'word' => $m['out'] === '' && $m['word'] === 0 && !$strike, 'buy' => $buy, 'why' => $why];
     }
     $still = harrow_plot_in($p);
     $weight = array_sum(array_map(fn (array $m): int => ['don' => 3, 'gang' => 2, 'man' => 1][$m['k']], $still));
@@ -485,12 +486,12 @@ function harrow_plot_price(array $m): array
 }
 
 /**
- * One act. $id: the plot. $what: 'buy' (money, and they are out of it), 'word' (free, once each: it works on the nervous, and on the proud it does the opposite), 'peace' (he gives them what they ask; $who does not matter).
+ * One act. $id: the plot. $what: 'buy' (money, and they are out of it), 'word' (free, once each: it works on the nervous, and on the proud it does the opposite), 'peace' (he gives them what they ask; $who does not matter), 'name' and 'arrest' (HarrowHcci.php).
  * $who: the seat, as harrow_plot_shown() has it. Returns ['ok' => true, 'line'] or ['ok' => false, 'why'].
  */
 function harrow_plot_deal(int $id, string $what, int $who, int $staff): array
 {
-    if (!in_array($what, ['buy', 'word', 'peace'], true)) {
+    if (!in_array($what, ['buy', 'word', 'peace', 'name', 'arrest'], true)) {
         return ['ok' => false, 'why' => 'There is no such thing to do.'];
     }
     return string_alone(function () use ($id, $what, $who, $staff): array {
@@ -514,13 +515,13 @@ function harrow_plot_deal(int $id, string $what, int $who, int $staff): array
                 string_no('It is not a matter of one or two of them any more. Come down, or sit it out.');
             }
             $m = $p['st']['in'][$who] ?? null;
-            if ($m === null || $m['known'] > time()) {
+            if ($m === null || ($m['known'] > time() && $what !== 'name')) {
                 string_no('You do not know who that is.');
             }
             if ($m['out'] !== '') {
-                string_no("{$m['name']} is out of it already.");
+                string_no(($m['known'] > time() ? 'That one' : $m['name']) . ' is out of it already.');
             }
-            $out = $what === 'buy' ? harrow_plot_buy($id, $who, $m, $staff) : harrow_plot_word($id, $who, $m, $staff);
+            $out = match ($what) { 'buy' => harrow_plot_buy($id, $who, $m, $staff), 'name' => hcci_name($id, $who, $m, $staff), 'arrest' => hcci_arrest($id, $who, $m, $staff), default => harrow_plot_word($id, $who, $m, $staff) };
             if ($out['ok']) {                                         // enough of them may have gone home by now
                 $p = harrow_plot(true);
                 if (count(harrow_plot_in($p)) < harrow_plot_needs($p)) {

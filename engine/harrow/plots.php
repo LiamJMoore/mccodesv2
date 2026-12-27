@@ -12,6 +12,7 @@ return ['lines' => [
         'Somebody has been at Old Man Harrow\'s savings, according to four people who were all at home. He is said to be content with {cap} in the hundred.'],
     'struck' => ['The notes have come down from the shutters. They say Old Man Harrow has settled for {cap} in the hundred, and that he is not a penny the richer for waiting.', 'Residents are paying Old Man Harrow again: {cap} in the hundred, which is what they said in the first place.'],
     'peace' => ['They say Old Man Harrow has thought it over and will take {cap} in the hundred. Nobody knows who told him to, and everybody says it was them.', 'The word on the stairs is {cap} in the hundred for Old Man Harrow, and no hard feelings. The hard feelings have been put somewhere safe.'],
+    'held' => ['Two people in grey coats came for {who} in {city}. They were very polite, and wiped their feet.', '{who} was asked to come along in {city} this evening, by somebody who already had their hat. Nobody saw it, and everybody describes the car the same way.'],
     'down' => ['Residents are paying Old Man Harrow again. He came down, they went back to work, and both sides say they never noticed the other.'],
 ], 'room' => [
     'begins' => ['Somebody is counting heads. There are {n} of them, and they have stopped meeting at the usual place.', 'A back room has been taken by the evening, for {n}, and paid for in advance. They do not play cards.'],
