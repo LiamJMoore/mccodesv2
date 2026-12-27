@@ -22,7 +22,7 @@ const MCC_HARROW_PLANS = [                 // key => [name, what it does, good, 
     'people' => ['Every resident', 'An envelope under every door. It fills their pockets first; what does not fit is put by, or spent that evening.', true, 'door', ['city', 'sum'], 0, -80, 20],
     'poor' => ['Those with nothing', 'The same, but only for residents whose pockets are three quarters empty.', true, 'door', ['city', 'sum'], 0, -60, 20],
     'pot' => ['A sweepstake', 'One resident, picked out of a hat, gets all of it. The whole city hears who.', true, 'now', ['sum'], 0, -10, 20],
-    'wards' => ['Pay the hospital', 'Every resident in a bed goes home today.', true, 'now', ['city'], 500, -30, 20],
+    'wards' => ['Pay the hospital', 'Every resident in a bed goes home today, but for those a player put there.', true, 'now', ['city'], 500, -30, 20],
     'cells' => ['Open the cells', 'Bail for every resident who is inside. Not all of them are sorry.', true, 'now', ['city'], 2000, -10, 20],
     'boom' => ['Good times', 'Two days of good trade in one city.', true, 'string', ['city'], 3, -20, 0],
     'boys' => ['Send the boys round', 'One resident in ten in a city answers the door and wakes up in hospital, for half an hour to an hour and a half.', false, 'now', ['town'], 1000, 60, 20],
@@ -53,6 +53,9 @@ const MCC_HARROW_FIRM_FREE = "`f`.`npc` = 1 AND `f`.`state` = 'open' AND NOT EXI
     AND NOT EXISTS (SELECT 1 FROM `v4_firm_owed` AS `s` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE `s`.`firm` = `f`.`id` AND `u`.`user_level` <> 0) AND NOT EXISTS (SELECT 1 FROM `v4_firm_asks` AS `s` INNER JOIN `users` AS `u` ON `u`.`userid` = `s`.`userid` WHERE `s`.`firm` = `f`.`id` AND `u`.`user_level` <> 0)";
 const MCC_HARROW_GANG_FREE = 'EXISTS (SELECT 1 FROM `gangs` AS `g` INNER JOIN `v4_residents` AS `b` ON `b`.`userid` = `g`.`gangPRESIDENT` AND `b`.`state` = 1 WHERE `g`.`gangID` = `x`.`gang`) AND NOT EXISTS (SELECT 1 FROM `users` AS `u` WHERE `u`.`gang` = `x`.`gang` AND `u`.`user_level` <> 0)';
 
+/** No player put them in that bed: the reason has a link to whoever did (fight_win()). `p` is the one in it. */
+const MCC_HARROW_BED_FREE = "NOT EXISTS (SELECT 1 FROM `users` AS `w` WHERE `w`.`userid` = CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(`p`.`hospreason`, 'viewuser.php?u=', -1), '\\'', 1) AS UNSIGNED) AND `w`.`user_level` <> 0)";
+
 /** Everybody a plan is for: [the table and what they have to be, the number they go by, the city]. */
 function harrow_plan_from(string $kind): array
 {
@@ -61,7 +64,7 @@ function harrow_plan_from(string $kind): array
         'firms', 'wreck' => ['`v4_firms` AS `f` WHERE ' . MCC_HARROW_FIRM_FREE, '`f`.`id`', '`f`.`city`'],
         'gangs', 'shake' => ['`v4_resident_gangs` AS `x` WHERE ' . MCC_HARROW_GANG_FREE, '`x`.`gang`', '`x`.`city`'],
         'poor' => [$people . ' AND `p`.`money` * 4 < 2000 + 60 * `p`.`level` * `p`.`level`', '`r`.`userid`', '`r`.`home`'],       // resident_pocket()
-        'wards' => [$people . ' AND `p`.`hospital` > 0', '`r`.`userid`', '`p`.`location`'],
+        'wards' => [$people . ' AND `p`.`hospital` > 0 AND ' . MCC_HARROW_BED_FREE . ' AND ' . MCC_STRING_FREE, '`r`.`userid`', '`p`.`location`'],
         'cells' => [$people . ' AND `p`.`jail` > 0 AND ' . MCC_STRING_FREE, '`r`.`userid`', '`p`.`location`'],
         'boys' => [$people . ' AND `p`.`hospital` = 0 AND `p`.`jail` = 0 AND ' . MCC_STRING_FREE, '`r`.`userid`', '`p`.`location`'],
         default => [$people, '`r`.`userid`', '`r`.`home`'],
@@ -302,7 +305,7 @@ function harrow_plan_gangs(array $ids, int $each): int
     return $n;
 }
 
-/** Into the pocket until it is full, then to what they have put by. Whoever puts nothing by has a good evening. */
+/** Into the pocket until it is full, then to what they have put by. Whoever puts nothing by has a good evening. What is put by pays for their living like the rest of it, from the day that was last looked at. */
 function harrow_plan_people(array $ids, int $each, int $favour): int
 {
     global $db;
@@ -333,8 +336,9 @@ function harrow_plan_people(array $ids, int $each, int $favour): int
 
 resident_house_step('harrowplans', 60, function (array &$m): void {
     $from = hrtime(true);
-    foreach (harrow_plans_on() as $p) {
-        while ((hrtime(true) - $from) / 1e6 < MCC_HARROW_PLAN_MS && harrow_plan_round($p['id']) > 0);
+    $on = array_column(harrow_plans_on(), 'id');
+    while ($on && (hrtime(true) - $from) / 1e6 < MCC_HARROW_PLAN_MS) {
+        $on = array_filter($on, fn (int $id): bool => harrow_plan_round($id) > 0);      // a street for each in turn: ten thousand doors do not keep the shops waiting
     }
 });
 
