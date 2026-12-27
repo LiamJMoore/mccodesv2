@@ -189,6 +189,9 @@ function harrow_plan_set(string $kind, int $city, int $sum, int $staff): string
     if ($db->value('SELECT 1 FROM `v4_harrow_plans` WHERE `slot` = ?', [$kind]) !== null) {
         string_no('Somebody is still going round with the last one.');
     }
+    if ($sum > harrow()['vault']) {
+        string_no('There is not that much in the vault.');
+    }
     $heads = harrow_plan_heads($kind, $city);
     if ($heads < 1) {
         string_no('There is nobody there to give it to.');
