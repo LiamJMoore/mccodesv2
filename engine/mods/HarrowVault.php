@@ -30,8 +30,8 @@ const MCC_HARROW_TALK = ['gang' => 3, 'firm' => -4, 'rise' => 3];     // the hea
 const MCC_HARROW_SPEND_MENU = 20;
 const MCC_HARROW_SPEND_WHO = ['gang' => 'gang', 'firm' => 'firm', 'rise' => 'who'];     // the column of v4_harrow_log that says who had it
 
-/** Money out of the vault: all of it or none. One statement, so of two at once the second is measured against what the first has left. In the caller's transaction, after everything else it locks. */
-function harrow_out(int $money, int $now): bool
+/** Money out of the vault: all of it or none. One statement, so of two at once the second is measured against what the first has left. In the caller's transaction, after everything else it locks. $part: percent of the vault that may be gone today when this is. */
+function harrow_out(int $money, int $now, int $part = MCC_HARROW_DAY): bool
 {
     global $db;
     if ($money <= 0) {
@@ -40,7 +40,7 @@ function harrow_out(int $money, int $now): bool
     $day = harrow_today($now);
     // `day` is read before it is written: it stands last. What went out today is added back, so that the limit is a part of the vault as it stood
     return $db->exec('UPDATE `v4_harrow` SET `day_spent` = IF(`day` = ?, `day_spent`, 0) + ?, `vault` = `vault` - ?, `spent` = `spent` + ?, `day` = ?
-        WHERE `id` = 1 AND `vault` >= ? AND (IF(`day` = ?, `day_spent`, 0) + ?) * 100 <= (`vault` + IF(`day` = ?, `day_spent`, 0)) * ' . MCC_HARROW_DAY, [$day, $money, $money, $money, $day, $money, $day, $money, $day]) === 1;
+        WHERE `id` = 1 AND `vault` >= ? AND (IF(`day` = ?, `day_spent`, 0) + ?) * 100 <= (`vault` + IF(`day` = ?, `day_spent`, 0)) * ' . $part, [$day, $money, $money, $money, $day, $money, $day, $money, $day]) === 1;
 }
 
 /** What may still go out: ['vault', 'left' => today, 'most' => [kind => in one go]]. */

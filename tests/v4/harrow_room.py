@@ -16,7 +16,7 @@ from gamelib import Server, Session, sql  # noqa: E402
 
 failed = 0
 PAGE = "/staff_harrow.php"
-CORNERS = ["", "?at=desk", "?at=box", "?at=book"]
+CORNERS = ["", "?at=desk", "?at=box", "?at=book", "?at=plans"]
 
 
 def check(ok, what, detail=""):
@@ -134,7 +134,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 21600))) as srv:
     sql("DELETE FROM v4_harrow_log")
     sql("DELETE FROM v4_hall_terms")
     sql("UPDATE v4_harrow SET vault = 0, taken = 0, rate_at = 0")
-    fire, desk, box, book = looks(a, "with nothing in it")
+    fire, desk, box, book, _ = looks(a, "with nothing in it")
     check("Nothing has come in today" in fire and "Nobody has been asked yet" in fire and "not called on anybody" in fire and "No city has a Don" in desk and "There is a box" in box and "Have it taken over" not in box and "Nothing yet" in book, "and says so in its own way")
     check("href='staff_harrow.php'" in a.get("/staff_residents.php")[2] and "staff_harrow.php" in a.get("/staff_find.php?q=harrow")[2], "it is in the staff menu, and the search box finds it")
 
@@ -162,7 +162,8 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 21600))) as srv:
     check(before == sql("SELECT rate, vault, shown FROM v4_harrow") and logged() == n and "class='hx" in page, "nothing is done without a good token")
 
     print("# an evening like another")
-    fire, desk, box, book = looks(a, "with a city in it")
+    fire, desk, box, book, plans = looks(a, "with a city in it")
+    check(all(x in plans for x in ("Every company", "Every gang", "Every resident", "Good</h4>", "Bad</h4>", "Break every window")) and p.get(PAGE + "?at=plans")[2].count("Every company") == 0, "the plans, good and bad, and only for him")
     names = fire + desk + box
     check("&lt;i&gt;Nib&lt;/i&gt; O&#039;Dare" in names and "<i>Nib" not in names and "&lt;b&gt;Ferret&lt;/b&gt; &amp; Sons" in box and "<b>Ferret" not in names, "names are written as they are spelt, and never as markup")
     left = fire.split("Came in")[1].split("Paid most")[0]
@@ -255,7 +256,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 21600))) as srv:
 
     print("# standing still")
     sql("UPDATE settings SET conf_value = '1' WHERE conf_name = 'resident_paused'")
-    fire, desk, box, _ = looks(a, "with the residents paused")
+    fire, desk, box, *_ = looks(a, "with the residents paused")
     check("clock on the mantel has stopped" in fire and "standing still" in desk and "Seal it" not in desk and "Have it taken over" not in box, "and nothing is offered that would come to nothing")
     out = act(a, "?at=box", do="spend", kind="rise", to=ids[41], sum="")
     check(out[0] == "info" and "standing still" in out[2], "or done if it is asked for", out)
@@ -289,7 +290,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 21600))) as srv:
     n = logged()
     kinds, out = together([a, twin], "", {"do": "deal", "what": "peace", "plot": p1["id"], "seat": 0})
     check(kinds == ["info", "win"] and logged() == n + 1, "he comes to terms once", out)
-    fire, _, _, book = looks(a, "in a settlement")
+    fire, _, _, book, _ = looks(a, "in a settlement")
     check("You have given your word" in fire and "You came to terms" in book, "his word is on the wall, and it is in the book")
     cap, rate = num("SELECT cap FROM v4_harrow"), num("SELECT rate FROM v4_harrow")
     options = re.findall(r"<option value='(\d+)'", fire.split("id='hx-rate'")[1].split("</select>")[0])

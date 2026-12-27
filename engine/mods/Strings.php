@@ -277,19 +277,19 @@ function string_plan(string $kind, array $args): array
     return ['why' => $why, 'title' => $why === null ? ("string_{$kind}_title")($args) : '', 'lines' => $why === null ? ("string_{$kind}_plan")($args) : []];
 }
 
-/** Pull it. $staff: who did. Returns ['ok' => true, 'id', 'title'] or ['ok' => false, 'why']. */
-function string_pull(string $kind, array $args, int $staff): array
+/** Pull it. $staff: who did. Returns ['ok' => true, 'id', 'title'] or ['ok' => false, 'why']. $also: something that belongs to it, told the title, last in the same transaction; string_no() in there undoes everything (HarrowPlans.php). */
+function string_pull(string $kind, array $args, int $staff, ?callable $also = null): array
 {
     global $db;
     $args = string_args($args);
     if (($why = string_bar($kind, $args)) !== null) {
         return ['ok' => false, 'why' => $why];
     }
-    return string_alone(function () use ($db, $kind, $args, $staff): array {
+    return string_alone(function () use ($db, $kind, $args, $staff, $also): array {
         hall_state(true);
         $was = string_picture();                         // before the transaction: what it reads is what stands, and holds nothing up
         try {
-            $out = $db->transaction(function () use ($db, $kind, $args, $staff, $was): array {
+            $out = $db->transaction(function () use ($db, $kind, $args, $staff, $was, $also): array {
                 $now = time();
                 if (($why = string_bar($kind, $args, true)) !== null) {
                     string_no($why);
@@ -302,6 +302,7 @@ function string_pull(string $kind, array $args, int $staff): array
                 if (function_exists('staff_log')) {
                     staff_log("Pulled a string: {$title}");
                 }
+                $also !== null && $also($title);
                 return ['ok' => true, 'id' => $id, 'title' => $title];
             });
         } catch (DomainException $no) {

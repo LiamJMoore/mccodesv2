@@ -81,7 +81,7 @@ $db->insert('v4_king_patrons', array_intersect_key(['userid' => 3, 'climber' => 
 $db->run("INSERT INTO `v4_harrow_tax` (`city`, `week`, `own`) VALUES (4, ?, 1)", [$week]);
 hall_state(true);
 $next = hall_next_week();
-check(hall_stand(2, 'For Monday, as usual', 'wage') === null && hall_vote(1, 2) === null, 'a player stands for next week, and has a vote');
+check(hall_stand(2, 'For Monday, as usual', 'wage', time() - (hall_posters_open(time(), 3) ? 0 : 86400)) === null && hall_vote(1, 2) === null, 'a player stands for next week, and has a vote');
 $monday = $db->all('SELECT * FROM `v4_hall_candidates` WHERE `week` = ? UNION ALL SELECT `week`, `voter`, `city`, \'\', \'\', 0, `at`, 0, \'\' FROM `v4_hall_votes` WHERE `week` = ?', [$next, $next]);
 $all = $one('SELECT SUM(`money`) FROM `users`') + $one('SELECT SUM(`balance`) FROM `v4_hall_fund`');
 
