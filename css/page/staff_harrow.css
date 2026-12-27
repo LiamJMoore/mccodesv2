@@ -17,7 +17,7 @@
 .hx-art{display:block;width:100%;height:clamp(230px,34vw,410px)}
 .hx>header::after{content:"";position:absolute;inset:auto 0 0;height:56px;background:linear-gradient(transparent,var(--wall))}
 .page .hx>header h3{position:absolute;z-index:1;left:var(--side);top:16px;margin:0;font-size:42px;color:#fff;text-shadow:0 2px 12px #000,0 0 3px #000}
-.at-desk .hx-art,.at-box .hx-art,.at-plans .hx-art,.at-book .hx-art{height:clamp(170px,22vw,270px)}
+.at-desk .hx-art,.at-box .hx-art,.at-plans .hx-art,.at-hcci .hx-art,.at-book .hx-art{height:clamp(170px,22vw,270px)}
 .hx .btn{min-height:46px}
 @media (prefers-reduced-motion:no-preference){
   html:not(.calm) .hx-fire{transform-origin:50% 100%;transform-box:fill-box;animation:hx-burn 1.7s ease-in-out infinite alternate}
@@ -155,7 +155,7 @@
   .open .hx-after{grid-template-columns:minmax(0,1fr)}
   .hx-page{padding:16px 12px}.page .hx-page :is(th,td){font-size:14px}.page .hx-page td{padding-left:8px}.hx-page+.hx-page{border-top:2px solid #A8977A}
   .page .hx>header h3{font-size:36px}
-  .hx nav{display:grid;grid-template-columns:repeat(5,auto);justify-content:space-between;gap:0}
+  .hx nav{display:grid;grid-template-columns:repeat(3,1fr);justify-content:space-between;gap:0}
   .hx nav a{justify-items:center;padding:6px 2px 8px;text-align:center}.hx nav b{font-size:17px;white-space:nowrap}.hx nav small{display:none}
   .hx-line button,.hx-peace button{width:100%}.hx-peace,.hx-line{align-items:stretch}.hx-line .hx-f{flex-basis:100%}
   .hx-plot{padding:16px 14px 18px}

@@ -13,7 +13,7 @@ declare(strict_types=1);
  * The picture is of the hour and of the heat: the fire is the city (harrow_mood()), whoever plots stands outside the door, and there is a sheet over the mirror until he takes it off.
  * Only an administrator sees any of this. What it knows and his ears do not (who is in a plot) it does not show either: harrow_plot_shown() has the last word on that.
  */
-const MCC_HARROW_CORNERS = ['fire' => ['The fire', 'What comes in'], 'desk' => ['The desk', 'Letters to the Dons'], 'box' => ['The strongbox', 'What goes out'], 'plans' => ['The plans', 'Good and bad'], 'book' => ['The book', 'What you did']];
+const MCC_HARROW_CORNERS = ['fire' => ['The fire', 'What comes in'], 'desk' => ['The desk', 'Letters to the Dons'], 'box' => ['The strongbox', 'What goes out'], 'plans' => ['The plans', 'Good and bad'], 'hcci' => ['The HCCI', 'Who is against you'], 'book' => ['The book', 'What you did']];
 const MCC_HARROW_SHOWN = [10, 6, 12, 60];  // rows: who paid most, names for each sort of payer, answers on the desk, lines of the book
 /** The room by the heat: [how the fire is, what is said of it, what a step up that leads here will do, and a step down]. */
 const MCC_HARROW_AIR = [
@@ -279,16 +279,19 @@ function harrow_room_plot(array $p, string $token): string
         . "<p class='hx-when'><b>" . e($p['when']) . '</b> ' . ($strike ? 'is as long as they can hold out. Then it is settled their way' : 'is when they mean to come, for what is downstairs. If they get in') . ', ' . ($take > 0 ? money_formatter($take) . ' of what is there goes with it' : 'there is nothing there to take')
         . ", and you ask no more than {$p['asks']} for " . intdiv(MCC_HARROW_WORD[0], 86400) . ' days.</p>';
     $in = '';
+    $hcci = $strike ? null : hcci();
     foreach ($p['in'] as $seat => $m) {
         $name = $m['id'] > 0 ? harrow_room_name(['kind' => $m['kind'] === 'gang' ? 'gang' : 'man', 'id' => $m['id'], 'name' => $m['name']]) : e($m['name']);
         $in .= '<li' . ($m['out'] !== '' ? " class='out'" : '') . "><div><b>{$name}</b><span>" . e($m['what']) . '.' . ($m['mood'] !== '' ? ' ' . e($m['mood']) . '.' : '') . ($m['temper'] !== '' && !$strike ? ' ' . e(ucfirst($m['temper'])) . '.' : '') . ($m['out'] !== '' ? ' ' . e($m['out']) : '') . '</span></div>';
         if ($m['out'] === '' && !$strike && $m['id'] > 0) {
             $in .= "<div class='hx-do'>" . ($m['word'] ? harrow_room_form('fire', "<button class='ghost'>Have a word</button>", ['do' => 'deal', 'what' => 'word', 'plot' => $p['id'], 'seat' => $seat], $token) : '<small>Somebody has had a word already.</small>')
-                . ($m['buy'] > 0 ? harrow_room_form('fire', '<button>Buy, for ' . money_formatter($m['buy']) . '</button>', ['do' => 'deal', 'what' => 'buy', 'plot' => $p['id'], 'seat' => $seat], $token) : ($m['why'] !== '' ? '<small>' . e($m['why']) . '</small>' : "<a class='btn ghost' href='staff_harrow.php?seat={$seat}#plot'>Ask their price</a>")) . '</div>';
+                . ($m['buy'] > 0 ? harrow_room_form('fire', '<button>Buy, for ' . money_formatter($m['buy']) . '</button>', ['do' => 'deal', 'what' => 'buy', 'plot' => $p['id'], 'seat' => $seat], $token) : ($m['why'] !== '' ? '<small>' . e($m['why']) . '</small>' : "<a class='btn ghost' href='staff_harrow.php?seat={$seat}#plot'>Ask their price</a>")) . hcci_seat($m, $p['id'], $seat, $hcci, $token) . '</div>';
+        } elseif ($hcci !== null && ($do = hcci_seat($m, $p['id'], $seat, $hcci, $token)) !== '') {
+            $in .= "<div class='hx-do'>{$do}</div>";
         }
         $in .= '</li>';
     }
-    $o .= ($in === '' ? '' : ($strike ? "<details id='hx-began'><summary>Who began it</summary><ul class='hx-heads'>{$in}</ul></details>" : "<ul class='hx-heads'>{$in}</ul><p>A word is free, once for each of them, and it can go wrong. The nervous are glad to be asked. The proud tell the others, and that is one more thing people are talking about.</p>")) . '<h5>' . ($strike ? 'How it ends' : 'What would send them home') . '</h5><ul class="hx-stops"><li>' . implode('</li><li>', array_map(e(...), $p['stops'])) . '</li></ul>' . ($strike ? '' : '<p>The heat stands at ' . number_format(harrow()['heat']) . '. It follows what you ask, within a day or two.</p>')
+    $o .= ($in === '' ? '' : ($strike ? "<details id='hx-began'><summary>Who began it</summary><ul class='hx-heads'>{$in}</ul></details>" : "<ul class='hx-heads'>{$in}</ul><p>A word is free, once for each of them, and it can go wrong. The nervous are glad to be asked. The proud tell the others, and that is one more thing people are talking about.</p>" . hcci_line($hcci))) . '<h5>' . ($strike ? 'How it ends' : 'What would send them home') . '</h5><ul class="hx-stops"><li>' . implode('</li><li>', array_map(e(...), $p['stops'])) . '</li></ul>' . ($strike ? '' : '<p>The heat stands at ' . number_format(harrow()['heat']) . '. It follows what you ask, within a day or two.</p>')
         . harrow_room_form('fire', '<button' . ($strike ? '' : " class='ghost'") . ">Come down to {$p['asks']}, and give your word</button><small>It costs no money. You cannot go above it for " . intdiv(MCC_HARROW_WORD[1], 86400) . ' days.</small>', ['do' => 'deal', 'what' => 'peace', 'plot' => $p['id'], 'seat' => 0], $token, 'hx-peace');
     return $o . '</section>';
 }
@@ -643,12 +646,12 @@ function harrow_room(string $at, string $said, string $me, string $token): strin
     foreach (MCC_HARROW_CORNERS as $k => [$name, $line]) {
         $nav .= "<a href='staff_harrow.php" . ($k === 'fire' ? '' : "?at={$k}") . "'" . ($k === $at ? " class='on' aria-current='page'" : '') . "><b>{$name}</b><small>{$line}</small></a>";
     }
-    $o = "<div class='hx hx-{$mood} at-{$at}'><header>" . harrow_room_art($mood, $strike ? 0 : $in, $strike, $h['shown'] > 0, $at === 'desk' ? count($letters) : 3) . '<h3>' . ['fire' => 'The room upstairs', 'desk' => 'The desk', 'box' => 'The strongbox', 'plans' => 'The plans', 'book' => 'The book'][$at] . "</h3></header><nav aria-label='The room'>{$nav}</nav>{$said}";
+    $o = "<div class='hx hx-{$mood} at-{$at}'><header>" . harrow_room_art($mood, $strike ? 0 : $in, $strike, $h['shown'] > 0, $at === 'desk' ? count($letters) : 3) . '<h3>' . ['fire' => 'The room upstairs', 'desk' => 'The desk', 'box' => 'The strongbox', 'plans' => 'The plans', 'hcci' => 'The HCCI', 'book' => 'The book'][$at] . "</h3></header><nav aria-label='The room'>{$nav}</nav>{$said}";
     if ($at === 'fire') {
         $o .= "<section class='hx-air'><p>{$fire} " . ($still ? 'The clock on the mantel has stopped. The residents are standing still, so nobody is asked for anything, and nobody will be asked for the time they stood there. <a href="staff_residents.php">Set them going</a>.' : $air) . '</p><p class="hx-sum">'
             . ($takes['day'] > 0 ? '<b>' . money_formatter($takes['day']) . '</b> has come in today' : 'Nothing has come in today') . ($h['vault'] > 0 ? ', and there is <b>' . money_formatter($h['vault']) . '</b> downstairs.' : ', and there is nothing downstairs.') . '</p></section>';
     } elseif ($in > 0 || $strike) {
         $o .= "<p class='hx-hear'>" . ($strike ? 'The city has stopped paying you.' : 'There are people at the door.') . " <a href='staff_harrow.php#plot'>Go and look</a></p>";
     }
-    return $o . match ($at) { 'desk' => harrow_room_desk($letters, $token), 'box' => harrow_room_box($h, $token), 'plans' => harrow_room_plans($h, $token), 'book' => harrow_room_book(), default => harrow_room_fire($h, $plot, $takes, $me, $token) } . '</div>';
+    return $o . match ($at) { 'desk' => harrow_room_desk($letters, $token), 'box' => harrow_room_box($h, $token), 'plans' => harrow_room_plans($h, $token), 'hcci' => hcci_room($h, $token), 'book' => harrow_room_book(), default => harrow_room_fire($h, $plot, $takes, $me, $token) } . '</div>';
 }
