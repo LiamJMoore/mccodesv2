@@ -574,7 +574,7 @@ function harrow_room_plans(array $h, string $token): string
                 $f .= "<div class='hx-f'><label for='hp-{$k}-sum'>" . ($k === 'pot' ? 'The prize' : 'How much altogether') . "</label><input type='number' id='hp-{$k}-sum' name='sum' min='1' max='{$vault}' step='1' inputmode='numeric' required /></div>";
             }
             $cost = match (true) {
-                $how === 'door' => number_format($heads[$k]) . ' ' . MCC_HARROW_DOORS[$k][$heads[$k] === 1 ? 3 : 4] . ' everywhere. It is shared out equally, at most ' . money_formatter(MCC_HARROW_DOORS[$k][0]) . ' each' . ($heads[$k] > 0 ? ': ' . money_formatter(intdiv($vault, 10)) . ' would be ' . money_formatter(min(MCC_HARROW_DOORS[$k][0], intdiv(intdiv($vault, 10), $heads[$k]))) . ' each.' : '.'),
+                $how === 'door' => number_format($heads[$k]) . ' ' . MCC_HARROW_DOORS[$k][$heads[$k] === 1 ? 3 : 4] . ' everywhere. It is shared out equally, at most ' . money_formatter(MCC_HARROW_DOORS[$k][0]) . ' each' . ($heads[$k] > 0 ? ': ' . money_formatter($some = min(intdiv($vault, 10), MCC_HARROW_DOORS[$k][0] * $heads[$k])) . ' would be ' . money_formatter(intdiv($some, $heads[$k])) . ' each.' : '.'),
                 $k === 'pot' => 'At most ' . money_formatter(MCC_HARROW_PLAN_POT) . '.',
                 isset($heads[$k]) => money_formatter($price) . ' a head. ' . number_format($heads[$k]) . ($heads[$k] === 1 ? ' is' : ' are') . ' in there now, everywhere.',
                 $how === 'string' => 'It costs ' . money_formatter(harrow_plan_price($k)) . '.',
