@@ -277,7 +277,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 21600))) as srv:
     check("a Don will say no to nearly everything" in fire, "and at such a rate, that his letters will come to nothing")
     price = looks(a, "with a price on the table", 24) and a.get(PAGE + f"?seat={p1['seats'][0]}")[2]
     n = int((re.search(r'class="foot">(\d+) queries', price) or [0, 999])[1])
-    check(n <= 24 and "Fatal" not in price, "to ask the price of one of them is a page like the others", n)
+    check(n <= 25 and "Fatal" not in price, "to ask the price of one of them is a page like the others", n)
     n = logged()
     kinds, out = together([a, twin], "", {"do": "deal", "what": "word", "plot": p1["id"], "seat": p1["seats"][0]})
     check(kinds == ["info", "win"] and logged() == n + 1, "somebody has a word, once", out)

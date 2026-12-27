@@ -71,6 +71,7 @@ function share_stories(array $rows): array
             'pays' => 'Dividend day: ' . ($n >= 100 ? '$' . number_format($n / 100, 2) : "{$n} cents") . ' a share, and the price drops by as much.',
             'split' => 'A share had got too dear for most pockets. Each one is cut into two of half the price.',
             'merge' => 'Shares had got too cheap to take seriously. Every two are made into one, and odd ones are paid for.',
+            'mark' => 'The millionth parcel is delivered, by hand, with a brass band behind it. A share is worth ' . $n . ' times what it was that morning.',
             'bull' => 'They are calling it a bull market: the board is ' . round(($r['now'] / max(1, $r['was']) - 1) * 100) . '% off its lowest.',
             default => 'They are calling it a bear market: the board is ' . round((1 - $r['now'] / max(1, $r['was'])) * 100) . '% off its highest.',
         };
