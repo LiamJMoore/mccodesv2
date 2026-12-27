@@ -12,7 +12,7 @@ $me = (int)$ir['userid'];
 $said = '';
 if (staff_sent('staff_harrow', $said)) {
     [$title, $why, $done] = ['It is seen to', 'Nothing was asked for.', ''];
-    $do = in_choice('do', ['rate', 'order', 'after', 'spend', 'deal', 'name'], '', $_POST);
+    $do = in_choice('do', ['rate', 'order', 'after', 'spend', 'deal', 'plan', 'planoff', 'name'], '', $_POST);
     if ($do === 'rate') {
         $asks = in_str('rate', 4, '', $_POST);
         $rate = ctype_digit($asks) ? (int)$asks : -1;
@@ -32,6 +32,11 @@ if (staff_sent('staff_harrow', $said)) {
             if ($r['ok'] && $what === 'forget') {               // the others are in the staff log by way of the string or the vault
                 staff_log("Old Man Harrow: let a refusal go (order {$id})");
             }
+        } elseif ($do === 'plan') {
+            $r = harrow_plan(in_str('kind', 12, '', $_POST), array_map(fn (string $k): int => in_int($k, 0, $_POST), ['city' => 'city', 'a' => 'a', 'b' => 'b', 'strength' => 'strength', 'sum' => 'sum']), $me);
+        } elseif ($do === 'planoff') {
+            $r = harrow_plan_stop(in_int('plan', 0, $_POST));
+            $title = 'He has turned round';
         } elseif ($do === 'deal') {
             $r = harrow_plot_deal(in_int('plot', 0, $_POST), in_str('what', 10, '', $_POST), in_int('seat', -1, $_POST), $me);
         } else {

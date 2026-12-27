@@ -7,6 +7,7 @@ declare(strict_types=1);
  *
  *   Harrow.php        the row, the cut, who is loyal, the heat, and the step that goes round                    HarrowOrders.php  what he tells the Dons, and what they say
  *   HarrowVault.php   what he may do with the money: a gang, a company, somebody's rise                         HarrowPlots.php   those who have had enough: plots, open refusal, and how it mends
+ *   HarrowPlans.php   what he may do with it to everybody at once, good and bad
  *   HarrowTales.php   what the city hears: rumours on the Wire, in the paper and from residents, and the name    HarrowView.php    what the room shows. It only reads
  *
  * PLAYERS NEVER PAY, and it is kept so by where the money comes from and not by a list of exceptions:
@@ -409,7 +410,7 @@ function harrow_find(array &$m, int $now): int
         $new += $db->exec("INSERT IGNORE INTO `v4_harrow_payers` (`kind`, `id`, `city`, `loyal`, `at`, `next`) SELECT 'gang', `x`.`gang`, `x`.`city`, 45 + CRC32(`x`.`gang`) % 21, 0, ? + CRC32(CONCAT(`x`.`gang`, '/harrow')) % 86400 FROM `v4_resident_gangs` AS `x`", [$now]);
         $m['harrow_found'] = $now;
         $db->exec('DELETE FROM `v4_harrow_takes` WHERE `day` < ?', [harrow_today($now) - MCC_HARROW_KEEP]);
-        $db->exec("DELETE FROM `v4_harrow_log` WHERE `at` < ? AND `kind` NOT IN ('spend', 'rate', 'name') LIMIT 500", [$now - MCC_HARROW_KEEP * 86400]);
+        $db->exec("DELETE FROM `v4_harrow_log` WHERE `at` < ? AND `kind` NOT IN ('spend', 'plan', 'rate', 'name') LIMIT 500", [$now - MCC_HARROW_KEEP * 86400]);
     }
     return $new;
 }

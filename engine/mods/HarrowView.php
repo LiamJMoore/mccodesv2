@@ -13,7 +13,7 @@ declare(strict_types=1);
  * The picture is of the hour and of the heat: the fire is the city (harrow_mood()), whoever plots stands outside the door, and there is a sheet over the mirror until he takes it off.
  * Only an administrator sees any of this. What it knows and his ears do not (who is in a plot) it does not show either: harrow_plot_shown() has the last word on that.
  */
-const MCC_HARROW_CORNERS = ['fire' => ['The fire', 'What comes in'], 'desk' => ['The desk', 'Letters to the Dons'], 'box' => ['The strongbox', 'What goes out'], 'book' => ['The book', 'What you did']];
+const MCC_HARROW_CORNERS = ['fire' => ['The fire', 'What comes in'], 'desk' => ['The desk', 'Letters to the Dons'], 'box' => ['The strongbox', 'What goes out'], 'plans' => ['The plans', 'Good and bad'], 'book' => ['The book', 'What you did']];
 const MCC_HARROW_SHOWN = [10, 6, 12, 60];  // rows: who paid most, names for each sort of payer, answers on the desk, lines of the book
 /** The room by the heat: [how the fire is, what is said of it, what a step up that leads here will do, and a step down]. */
 const MCC_HARROW_AIR = [
@@ -527,8 +527,67 @@ function harrow_room_box(array $h, string $token): string
         $o .= '</div>';
     }
     $o .= '<p>Or let it be. It keeps. You may find that you like knowing it is there.</p></section>';
-    $gone = $db->all("SELECT `at`, `line` FROM `v4_harrow_log` WHERE `kind` = 'spend' ORDER BY `id` DESC LIMIT 8");
+    $gone = $db->all("SELECT `at`, `line` FROM `v4_harrow_log` WHERE `kind` IN ('spend', 'plan') ORDER BY `id` DESC LIMIT 8");
     return $o . "<section class='hx-gone'><h4>What it was for</h4>" . ($gone ? harrow_room_lines($gone) : '<p>Nothing has gone out yet.</p>') . "<p class='hx-gap'>No player ever sees a dollar of it, in or out.</p></section>";
+}
+
+/* ---- the plans ---- */
+
+/** Everybody at once: what is on, then the good ones and the bad ones, each with what it costs. */
+function harrow_room_plans(array $h, string $token): string
+{
+    global $db;
+    $vault = $h['vault'];
+    $o = "<section class='hx-vault' id='vault'><h4>Something for everybody</h4><p class='hx-big'><b>" . money_formatter($vault) . '</b></p><p>All of it is yours to use here, in one night if you like. The rest of the house runs on what is left. Nobody is told who paid, and no player is given anything or has anything taken.</p></section>';
+    foreach (harrow_plans_on() as $p) {
+        $o .= "<section class='hx-on' id='plan-{$p['id']}'><h5>" . MCC_HARROW_PLANS[$p['kind']][0] . ', ' . ($p['city'] > 0 ? city_name($p['city']) : 'everywhere') . '</h5><p>' . money_formatter($p['each']) . ' each. ' . number_format($p['n']) . ' of ' . number_format($p['heads']) . " have had theirs.</p><progress max='{$p['heads']}' value='{$p['n']}' aria-label='Doors done'></progress>"
+            . harrow_room_form('plans', "<button class='ghost'>Call him back</button>", ['do' => 'planoff', 'plan' => $p['id']], $token) . '</section>';
+    }
+    $s = resident_settings();
+    if (!$s['ready'] || $s['paused']) {
+        return $o . '<section><p>The residents are standing still, and nothing would come of it.</p></section>';
+    }
+    $cities = array_map(fn (array $c): string => (string)$c['cityname'], array_column($db->all('SELECT `cityid`, `cityname` FROM `cities` ORDER BY `cityname`'), null, 'cityid'));
+    $gangs = [];
+    foreach ($db->all('SELECT `x`.`gang`, `x`.`city`, `x`.`members`, `g`.`gangNAME` FROM `v4_resident_gangs` AS `x` INNER JOIN `gangs` AS `g` ON `g`.`gangID` = `x`.`gang` WHERE ' . MCC_HARROW_GANG_FREE . ' ORDER BY `x`.`members` DESC, `x`.`gang` LIMIT 30') as $g) {
+        $gangs[(int)$g['gang']] = resident_plain(gang_plain((string)$g['gangNAME'])) . ' (' . ($cities[(int)$g['city']] ?? 'nowhere') . ", {$g['members']} strong)";
+    }
+    $heads = ['firms' => 0, 'gangs' => 0, 'people' => 0, 'poor' => 0, 'wards' => 0, 'cells' => 0];
+    foreach ($heads as $k => $n) {
+        $heads[$k] = harrow_plan_heads($k);
+    }
+    foreach ([true => 'Good', false => 'Bad'] as $good => $title) {
+        $o .= '<section><h4>' . $title . "</h4><div class='hx-ways'>";
+        foreach (MCC_HARROW_PLANS as $k => [$name, $line, $is, $how, $asks, $price]) {
+            if ($is !== (bool)$good) {
+                continue;
+            }
+            $f = '';
+            if (array_intersect(['city', 'town'], $asks)) {
+                $f .= harrow_room_select("hp-{$k}-city", 'Where', 'city', $how === 'string' || in_array('town', $asks, true) ? $cities : [0 => 'Everywhere'] + $cities);
+            }
+            foreach (['a' => 'One gang', 'b' => 'The other'] as $x => $label) {
+                $f .= in_array($x, $asks, true) ? harrow_room_select("hp-{$k}-{$x}", $label, $x, $gangs, $x === 'b' ? (string)(array_keys($gangs)[1] ?? '') : '') : '';
+            }
+            $f .= in_array('strength', $asks, true) ? harrow_room_select("hp-{$k}-strength", 'How bad', 'strength', MCC_STRING_STRENGTHS['sick'], '2') : '';
+            if (in_array('sum', $asks, true)) {
+                $f .= "<div class='hx-f'><label for='hp-{$k}-sum'>" . ($k === 'pot' ? 'The prize' : 'How much altogether') . "</label><input type='number' id='hp-{$k}-sum' name='sum' min='1' max='{$vault}' step='1' inputmode='numeric' required /></div>";
+            }
+            $cost = match (true) {
+                $how === 'door' => number_format($heads[$k]) . ' ' . MCC_HARROW_DOORS[$k][$heads[$k] === 1 ? 3 : 4] . ' everywhere. It is shared out equally, at most ' . money_formatter(MCC_HARROW_DOORS[$k][0]) . ' each' . ($heads[$k] > 0 ? ': ' . money_formatter(intdiv($vault, 10)) . ' would be ' . money_formatter(min(MCC_HARROW_DOORS[$k][0], intdiv(intdiv($vault, 10), $heads[$k]))) . ' each.' : '.'),
+                $k === 'pot' => 'At most ' . money_formatter(MCC_HARROW_PLAN_POT) . '.',
+                isset($heads[$k]) => money_formatter($price) . ' a head. ' . number_format($heads[$k]) . ($heads[$k] === 1 ? ' is' : ' are') . ' in there now, everywhere.',
+                $how === 'string' => 'It costs ' . money_formatter(harrow_plan_price($k)) . '.',
+                $k === 'wreck' => money_formatter($price) . ' a company.',
+                $price > 0 => money_formatter($price) . ' a head.',
+                default => 'It costs nothing, and it brings something in.',
+            };
+            $o .= "<details id='hx-{$k}'><summary>{$name}</summary><p>{$line}</p>" . (in_array('a', $asks, true) && count($gangs) < 2 ? '<p>There are not two gangs to be had.</p>'
+                : harrow_room_form('plans', $f . '<button' . ($good ? '' : " class='danger'") . '>' . ($how === 'door' ? 'Send it round' : 'Have it done') . "</button><small>{$cost}</small>", ['do' => 'plan', 'kind' => $k], $token, 'hx-line')) . '</details>';
+        }
+        $o .= '</div></section>';
+    }
+    return $o;
 }
 
 /* ---- the book ---- */
@@ -584,12 +643,12 @@ function harrow_room(string $at, string $said, string $me, string $token): strin
     foreach (MCC_HARROW_CORNERS as $k => [$name, $line]) {
         $nav .= "<a href='staff_harrow.php" . ($k === 'fire' ? '' : "?at={$k}") . "'" . ($k === $at ? " class='on' aria-current='page'" : '') . "><b>{$name}</b><small>{$line}</small></a>";
     }
-    $o = "<div class='hx hx-{$mood} at-{$at}'><header>" . harrow_room_art($mood, $strike ? 0 : $in, $strike, $h['shown'] > 0, $at === 'desk' ? count($letters) : 3) . '<h3>' . ['fire' => 'The room upstairs', 'desk' => 'The desk', 'box' => 'The strongbox', 'book' => 'The book'][$at] . "</h3></header><nav aria-label='The room'>{$nav}</nav>{$said}";
+    $o = "<div class='hx hx-{$mood} at-{$at}'><header>" . harrow_room_art($mood, $strike ? 0 : $in, $strike, $h['shown'] > 0, $at === 'desk' ? count($letters) : 3) . '<h3>' . ['fire' => 'The room upstairs', 'desk' => 'The desk', 'box' => 'The strongbox', 'plans' => 'The plans', 'book' => 'The book'][$at] . "</h3></header><nav aria-label='The room'>{$nav}</nav>{$said}";
     if ($at === 'fire') {
         $o .= "<section class='hx-air'><p>{$fire} " . ($still ? 'The clock on the mantel has stopped. The residents are standing still, so nobody is asked for anything, and nobody will be asked for the time they stood there. <a href="staff_residents.php">Set them going</a>.' : $air) . '</p><p class="hx-sum">'
             . ($takes['day'] > 0 ? '<b>' . money_formatter($takes['day']) . '</b> has come in today' : 'Nothing has come in today') . ($h['vault'] > 0 ? ', and there is <b>' . money_formatter($h['vault']) . '</b> downstairs.' : ', and there is nothing downstairs.') . '</p></section>';
     } elseif ($in > 0 || $strike) {
         $o .= "<p class='hx-hear'>" . ($strike ? 'The city has stopped paying you.' : 'There are people at the door.') . " <a href='staff_harrow.php#plot'>Go and look</a></p>";
     }
-    return $o . match ($at) { 'desk' => harrow_room_desk($letters, $token), 'box' => harrow_room_box($h, $token), 'book' => harrow_room_book(), default => harrow_room_fire($h, $plot, $takes, $me, $token) } . '</div>';
+    return $o . match ($at) { 'desk' => harrow_room_desk($letters, $token), 'box' => harrow_room_box($h, $token), 'plans' => harrow_room_plans($h, $token), 'book' => harrow_room_book(), default => harrow_room_fire($h, $plot, $takes, $me, $token) } . '</div>';
 }
