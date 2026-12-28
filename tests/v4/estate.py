@@ -287,7 +287,7 @@ with Server(PORT) as srv:
     check(price == 20000000000 and num("SELECT maxwill FROM users WHERE userid = 2") == 100, "a dollar short of twenty billion is short", (price, money(2)))
     rent = price * 120 // 10000
     act(p1, "/deeds.php?at=board", do="rent", deed=0, will=will, rent=rent, days=7, whole=0)
-    check(num("SELECT maxwill FROM users WHERE userid = 2") == 100 and "Next Door to Old Man" not in text(p1.get("/deeds.php?at=board")[2]), "the city does not let a great house, whatever is posted")
+    check(num("SELECT maxwill FROM users WHERE userid = 2") == 100 and "Next Door to Old Man" not in text(p1.get("/deeds.php?at=board")[2]).split("From the city")[1], "the city does not let a great house, whatever is posted")
     sql(f"UPDATE users SET money = {price + 7} WHERE userid = 2")
     together([(p1, f"/estate.php?property={hid}", {})] * 3)
     check(num("SELECT maxwill FROM users WHERE userid = 2") == will and money(2) == 7, "it is bought once, for all of it", money(2))

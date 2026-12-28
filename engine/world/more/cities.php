@@ -57,7 +57,7 @@ return [
         ['Canal Lock House', 2700000, 1000], ['Deconsecrated Chapel', 6600000, 1430], ['Observatory on the Hill', 16500000, 2070], ['Sanatorium East Wing', 38000000, 2900],
         ['Embassy of a Country That Moved', 56000000, 3350], ['Decommissioned Cruiser', 82000000, 3850], ['Quillon Keep', 120000000, 4400], ['Hotel With One Guest', 175000000, 5000],
         // the great houses (MCC_GREAT_HOUSE in engine/mods/Estate.php): the same are in engine/schema/554-great-houses.php for a game that is running
-        ['Skyline Triplex', 300000000, 5400], ['Cliff House Over the Bay', 500000000, 5800], ['Marble Palace', 900000000, 6200],
+        ['Skyline Triplex', 260000000, 5400], ['Cliff House Over the Bay', 500000000, 5800], ['Marble Palace', 900000000, 6200],
         ['Superyacht With a Helicopter', 1500000000, 6600], ['Moated Chateau', 2500000000, 7000], ['Hollow Mountain', 4000000000, 7400],
         ['The Whole Tower', 8000000000, 7900], ['Next Door to Old Man Harrow', 20000000000, 8500],
     ],
