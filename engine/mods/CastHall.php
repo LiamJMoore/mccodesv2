@@ -178,6 +178,7 @@ function cast_hall_plan(array $c, array $u, int $worth, ?int $now = null): array
         $t = $s['term'];
         $can = array_filter(MCC_HALL_WORKS, fn (array $x, string $k): bool => $x['cost'] <= $s['fund'] && !in_array($k, $s['works'], true), ARRAY_FILTER_USE_BOTH);
         $do = array_filter([
+            city_project_ideas((string)$c['key'], $id, $o['don'], (int)$s['fund'], $now),
             $can !== [] && count($s['works']) < MCC_HALL_WORKS_AT_ONCE ? 'the fund holds $' . number_format($s['fund']) . ', and you can sign for ' . strtolower(implode(' or ', array_slice(array_column($can, 'name'), 0, 3))) : '',
             (string)$t['stance'] === '' ? 'tell the other Dons whom you sit with, and whether you want the head of the table' : '',
             (int)$t['tax_at'] === 0 ? 'settle the cut of street crime. High fills the fund and makes enemies' : '',

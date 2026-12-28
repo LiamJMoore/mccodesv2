@@ -36,8 +36,9 @@ const MCC_HARROW_ORDERS = [                // kind => [name, what it is, [what m
     'open' => ['Open the gates', 'Everybody from the city under water, twice as many as there are beds. Only while there is one.', []],
     'policy' => ['Change the policy', 'The Don goes back on the poster, for residents. Players keep the policy they were promised. Once a week, and people remember.', ['blind' => 'Blind Eye', 'curfew' => 'Curfew', 'wage' => 'Fair Wage', 'fights' => 'Prize Fights', 'amnesty' => 'Amnesty', 'port' => 'Free Port', 'school' => 'Night School', 'season' => 'Open Season']],
     'build' => ['Order a public work', 'From the city fund. Everybody in the city has the good of it.', ['lamps' => 'Street lamps', 'legal' => 'Legal aid', 'cranes' => 'New dock cranes', 'gloves' => 'Boxing hall', 'library' => 'Reading room']],
+    'project' => ['Order a city project', 'Millions, from the city fund. What it is good for is on the page of the Hall.', ['estate' => 'Housing estate', 'ward' => 'City hospital', 'police' => 'Police headquarters', 'academy' => 'Academy', 'stadium' => 'Stadium', 'exchange' => 'Trade hall', 'wall' => 'City wall', 'militia' => 'Militia', 'carnival' => 'Carnival', 'bread' => 'Bread for a fortnight', 'grant' => 'Company grants', 'share' => 'A share for everybody']],
 ];
-const MCC_HARROW_LETTERS = ['tax_down', 'open', 'shut', 'build'];          // what a player who is Don may be asked for: none of it takes anything from another player
+const MCC_HARROW_LETTERS = ['tax_down', 'open', 'shut', 'build', 'project'];          // what a player who is Don may be asked for: none of it takes anything from another player
 const MCC_HARROW_ORDER_DUE = [600, 1800];  // seconds until an answer: so many, and up to so many more
 const MCC_HARROW_ORDER_AGAIN = 900;        // when somebody who was not up is tried again
 const MCC_HARROW_ORDER_LATE = 26 * 3600;   // after this it has lapsed. Everybody is up at some time in a day
@@ -46,9 +47,9 @@ const MCC_HARROW_ORDER_GATE = 10;          // hours a gate stays as he had it, u
 const MCC_HARROW_ORDER_AFTER = 3 * 86400;  // how long after a no something can still be done about it
 const MCC_HARROW_LETTER = [3 * 86400, 48 * 3600, 6 * 3600];                 // seconds between two letters to one player, until one is closed, and between two looks at whether they did it
 const MCC_HARROW_ASKS = ['tax_up' => ['It is they who will be shouted at for it', -10], 'tax_down' => ['It will make them popular', 8], 'police' => ['The police have to be asked, and so do their wives', -14], 'shut' => ['Shutting a gate is easily done and hard to live with', -4],
-    'open' => ['Somebody has to stand there and say welcome', -4], 'policy' => ['It means going back on the poster', -12], 'build' => ['Nobody minds signing for a public work', 10]];
+    'open' => ['Somebody has to stand there and say welcome', -4], 'policy' => ['It means going back on the poster', -12], 'build' => ['Nobody minds signing for a public work', 10], 'project' => ['It is a great deal of money, and their name will be on it', 4]];
 /** What it does between the two of them, and to the heat: [favour, heat]. A raise counts for each point. */
-const MCC_HARROW_ORDER_DONE = ['tax_up' => [-3, 5], 'tax_down' => [3, -8], 'police' => [-5, 15], 'shut' => [-3, 5], 'open' => [-2, -5], 'policy' => [-6, 8], 'build' => [3, -5]];
+const MCC_HARROW_ORDER_DONE = ['tax_up' => [-3, 5], 'tax_down' => [3, -8], 'police' => [-5, 15], 'shut' => [-3, 5], 'open' => [-2, -5], 'policy' => [-6, 8], 'build' => [3, -5], 'project' => [4, -8]];
 const MCC_HARROW_HEAT_ASK = 300;           // from here on people notice that others say no
 const MCC_HARROW_ORDER_NO = [-2, 10];      // and a no, of which everybody hears by the evening
 const MCC_HARROW_AFTER = [                 // what may be done about a no => [name, what it is, favour, heat]
@@ -184,6 +185,9 @@ function harrow_order_no(string $kind, int $city, string $arg, array $f): ?strin
             $c['fund'] < MCC_HALL_WORKS[$arg]['cost'] => 'The fund does not hold ' . money_formatter(MCC_HALL_WORKS[$arg]['cost']) . '.', default => null,
         };
     }
+    if ($kind === 'project') {
+        return $c['fund'] < MCC_CITY_PROJECTS[$arg]['cost'] ? 'The fund does not hold ' . money_formatter(MCC_CITY_PROJECTS[$arg]['cost']) . '.' : city_project_bar($city, $arg);
+    }
     return isset($f['sides'][$city]) ? MCC_HARROW_SIDES : ($f['crack'][$city] ?? null);
 }
 
@@ -300,6 +304,9 @@ function harrow_order_score(array $o, array $f): array
             break;
         case 'build':
             in_array($arg, array_slice(hall_party($party)['builds'], 0, 2), true) && $why[] = ['They were going to anyway', 8];
+            break;
+        case 'project':
+            (in_array($arg, MCC_CITY_PARTIES[$party] ?? [], true) || (MCC_CITY_TEMPERS[$temper] ?? '') === $arg) && $why[] = ['They were going to anyway', 8];
             break;
     }
     $why[] = ['How they slept', crc32('mood/' . $o['id']) % 21 - 10];
@@ -453,6 +460,13 @@ function harrow_order_do(array $o, array $u, int $now): ?string
         $tell('built', ['work' => strtolower(MCC_HALL_WORKS[$arg]['name'])], 1, MCC_HALL_WORKS[$arg]['cost']);
         return null;
     }
+    if ($kind === 'project') {
+        if (($why = resident_as($u, fn (): ?string => city_project_sign($don, $city, $arg))) !== null) {
+            return $why;
+        }
+        $tell('built', ['work' => lcfirst(MCC_CITY_PROJECTS[$arg]['name'])], 2, MCC_CITY_PROJECTS[$arg]['cost']);
+        return null;
+    }
     if ($kind === 'police') {
         // the staff log is to have the administrator who asked, and not whoever happens to have a page open while the clock runs
         $ip = $_SERVER['REMOTE_ADDR'] ?? null;
@@ -486,6 +500,7 @@ function harrow_letter_look(int $id, int $now): void
     $did = $sits && match ((string)$o['kind']) {
         'tax_down' => (int)$c['term']['tax_at'] >= $at && $c['tax'] < (int)(firm_unpack_st((string)$o['why'])[0][1] ?? 0),
         'build' => $db->value('SELECT 1 FROM `v4_hall_works` WHERE `city` = ? AND `until` > ? AND `work` = ? AND `userid` = ? AND `at` >= ? LIMIT 1', [$city, $at, $o['arg'], $don, $at]) !== null,
+        'project' => $db->value('SELECT 1 FROM `v4_city_projects` WHERE `city` = ? AND `kind` = ? AND `who` = ? AND `at` >= ? LIMIT 1', [$city, $o['arg'], $don, $at]) !== null,
         default => $gate !== null && (int)$gate['player'] === 2 && (int)$gate['asked'] >= $at && $gate['answer'] === $o['kind'],
     };
     if ($did) {

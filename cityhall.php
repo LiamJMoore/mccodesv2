@@ -16,7 +16,7 @@ if (!isset($cities[$city])) {
 }
 $said = '';
 if (isset($_POST['verf'])) {
-    $do = in_choice('do', ['vote', 'stand', 'give', 'build', 'decree', 'tax', 'recall', 'say', 'gate'], '', $_POST);
+    $do = in_choice('do', ['vote', 'stand', 'give', 'build', 'decree', 'tax', 'recall', 'say', 'gate', 'project', 'bent'], '', $_POST);
     if (!verify_csrf_code('cityhall', in_str('verf', 64, '', $_POST))) {
         $said = play_expired();
     } elseif (in_array($do, ['vote', 'stand'], true) && !in_array(in_str('ballot', 12, '', $_POST), ['', hall_ahead($here)], true)) {       // the page is from before an election was called, or from before it was over
@@ -51,6 +51,14 @@ if (isset($_POST['verf'])) {
     } elseif ($do === 'say') {
         $why = dons_say($userid, $city, in_str('party', 12, '', $_POST), in_str('stance', 12, '', $_POST));
         $said = $why === null ? play_outcome('win', 'The others have been told', 'You can say something else tomorrow.') : play_outcome('info', 'Nothing said', $why);
+    } elseif ($do === 'project') {
+        $kind = in_str('kind', 12, '', $_POST);
+        $why = city_project_sign($userid, $city, $kind);
+        $p = MCC_CITY_PROJECTS[$kind] ?? null;
+        $said = $why === null ? play_outcome('jackpot', e($p['name']) . ': signed and paid for', $p['build'] > 0 ? 'The first carts are there already. It opens in ' . city_span($p['build'] * 3600) . '.' : 'It is going from door to door now.') : play_outcome('info', 'Not signed', $why);
+    } elseif ($do === 'bent') {
+        $why = city_bent_take($userid, $city, in_str('size', 12, '', $_POST));
+        $said = $why === null ? play_outcome('win', 'It fits under a coat', 'It is in your pocket. Nobody has counted it yet.') : play_outcome('info', 'Not today', $why);
     } elseif ($do === 'gate') {
         $says = in_choice('says', ['in', 'half', 'shut'], '', $_POST);
         $why = string_gate_player($userid, $city, $says);
@@ -133,6 +141,9 @@ if ($gate !== null) {
     echo "<section class='desk'><h4>People from {$from} are at the gate</h4><p>There is water in their streets. " . ($n === 0 ? 'None are in yet' : number_format($n) . ($n === 1 ? ' is in' : ' are in')) . ', and there is room for ' . number_format($g['cap']) . '. ' . ($g['player'] === 2 ? 'The gate does what you told it to.' : 'You have said nothing, so the clerks are letting in a fair share.') . '</p>'
         . $form('gate', $does . '</div><small>They are residents, and come to live here for a while. Whatever you say costs you nothing. You can change it once an hour.</small>') . '</section>';
 }
+
+// ---- what the city builds with millions (engine/mods/CityProjects.php)
+echo city_projects_html($c, $city, $is_don, $form, $userid, (int)$ir['user_level'] === 2, $now);
 
 // ---- the government of all the cities
 $say = '';
@@ -237,7 +248,7 @@ foreach ($db->all('SELECT `work`, MAX(`until`) AS `until` FROM `v4_hall_works` W
     $until[$w['work']] = (int)$w['until'];
 }
 $gifts = $db->all('SELECT `g`.`userid`, `g`.`amount`, `u`.`username` FROM `v4_hall_gifts` AS `g` INNER JOIN `users` AS `u` ON `u`.`userid` = `g`.`userid` WHERE `g`.`week` = ? AND `g`.`city` = ? ORDER BY `g`.`amount` DESC, `g`.`userid` LIMIT 5', [turf_week(), $city]);
-echo "<section class='purse'><div class='fund'><h4>The city fund</h4><b class='sum'>" . money_formatter($c['fund']) . "</b><p>It buys public works and nothing else. No Don can take a dollar home.</p>"
+echo "<section class='purse'><div class='fund'><h4>The city fund</h4><b class='sum'>" . money_formatter($c['fund']) . "</b><p>It buys public works and <a href='#projects'>city projects</a>. No player can take a dollar of it home. A resident might try.</p>"
     . $form('give', "<label for='amount'>Pay in</label><span class='row'><input type='number' id='amount' name='amount' min='" . MCC_HALL_GIFT_MIN . "' inputmode='numeric' placeholder='5000' required /><button class='ghost'>Give</button></span>")
     . "<dl><div><dt>From the cut this week</dt><dd>" . money_formatter((int)$t['taxed']) . '</dd></div><div><dt>Gifts</dt><dd>' . money_formatter((int)$t['gifts']) . '</dd></div><div><dt>Spent</dt><dd>' . money_formatter((int)$t['spent']) . '</dd></div></dl>';
 if ($gifts) {

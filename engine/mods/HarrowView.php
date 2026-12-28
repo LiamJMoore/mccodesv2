@@ -451,7 +451,7 @@ function harrow_room_envelope(int $city, array $m, string $token): string
             $ask["{$kind}:"] = $name;
         } else {
             foreach ($m['args'][$kind] as $arg) {
-                $ask["{$kind}:{$arg}"] = "{$name}: " . ($kind === 'policy' || $kind === 'build' ? $may[$arg] : lcfirst($may[$arg]));
+                $ask["{$kind}:{$arg}"] = "{$name}: " . (in_array($kind, ['policy', 'build', 'project'], true) ? $may[$arg] : lcfirst($may[$arg]));
             }
         }
     }

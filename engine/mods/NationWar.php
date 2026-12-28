@@ -499,6 +499,7 @@ function nation_war_push(array $w, array $stand): array
         $of('{x} has more of them on their feet', '{y} has more of them on their feet', $part(12, $stand['a'], $stand['b'])),
         $of('{x} has boots and blankets, and {y} has a kind word', '{y} has boots and blankets, and {x} has a kind word', 8 * ($has('a') - $has('b'))),
         $of('They are angrier at their own Don in {y}', 'They are angrier at their own Don in {x}', max(-10, min(10, intdiv($anger['b'] - $anger['a'], 25)))),
+        $of('{x} has built for this', '{y} has built for this', city_projects_war($w['a']) - city_projects_war($w['b'])),
         $of('Trade is better in {x}', 'Trade is better in {y}', 4 * ($trade($w['a']) - $trade($w['b']))),
         $of('{x} is close to home, and digs', '{y} is close to home, and digs', -intdiv($w['front'], 8)),
     ]);

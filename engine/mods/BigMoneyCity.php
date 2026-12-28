@@ -80,6 +80,7 @@ function big_reasons(int $city): array
     array_push($why, ...string_reasons($city));          // a flood, a sickness, or a season somebody has arranged: Strings.php
     array_push($why, ...econ_reasons($city));            // what a day of work buys, and who has stopped doing any: EconomyPeople.php
     array_push($why, ...act_reasons($city));             // a fire, a hard winter or a good year: Acts.php
+    array_push($why, ...city_projects_trade($city));     // what its Don has built with the city's money: CityProjects.php
     array_push($why, ...nation_reasons($city));          // what is between this city and the others, and between it and its Don: Nation.php
     $why = array_values(array_filter($why, fn (array $w): bool => $w[1] !== 0));
     usort($why, fn (array $a, array $b): int => abs($b[1]) <=> abs($a[1]));
