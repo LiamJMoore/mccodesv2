@@ -167,6 +167,7 @@ function match_players(array $me): array
         $r['no'] = match (true) {
             ($fair['kind'] ?? '') === 'new' => 'New in town. Nobody can start on them',
             $fair !== null => 'Left alone for now',
+            rock_safe((int)$r['userid']) => 'Out of reach',
             (int)$r['hospital'] > 0 => 'In hospital',
             (int)$r['jail'] > 0 || (int)$r['fedjail'] > 0 => 'In jail',
             (int)$me['gang'] > 0 && (int)$r['gang'] === (int)$me['gang'] => 'In your gang',

@@ -384,7 +384,8 @@ function harrow_plot_end(array $p, string $how, int $now, int $staff = 0): void
     $h = harrow(true);                                                // the residents' lock is ours, so the vault can only have grown by the last statement
     $db->transaction(function () use ($db, $h, $p, $how, $now, $staff): void {
         $strike = $p['st']['kind'] === 'strike';
-        $beaten = in_array($how, ['won', 'struck'], true);
+        $rock = in_array($how, ['won', 'struck'], true) && rock_holder() > 0;      // there is nothing they can get at: the vault is under the mountain, and he promises nothing
+        $beaten = in_array($how, ['won', 'struck'], true) && !$rock;
         $took = $beaten ? intdiv($h['vault'] * MCC_HARROW_LOSS, 100) : 0;
         $in = harrow_plot_in($p);
         $took > 0 && harrow_plot_share($in, intdiv($took * MCC_HARROW_LOSS_SHARE, 100));
@@ -396,12 +397,12 @@ function harrow_plot_end(array $p, string $how, int $now, int $staff = 0): void
         $cap = $beaten || $word ? $p['st']['asks'] : null;
         $until = $cap === null ? 0 : $now + MCC_HARROW_WORD[$beaten ? 0 : 1];
         harrow_plot_hold($p['id']);
-        $db->exec('UPDATE `v4_harrow_plots` SET `slot` = NULL, `ended` = ?, `how` = ?, `took` = ?, `st` = ? WHERE `id` = ?', [$now, $how, $took, firm_pack($p['st']), $p['id']]);
+        $db->exec('UPDATE `v4_harrow_plots` SET `slot` = NULL, `ended` = ?, `how` = ?, `took` = ?, `st` = ? WHERE `id` = ?', [$now, $rock ? 'nothing' : $how, $took, firm_pack($p['st']), $p['id']]);
         $with = ['cap' => (int)$cap, 'took' => '$' . number_format($took), 'until' => date('l j F', $until)];
-        $line = harrow_plot_words('room', $how === 'down' && !$word ? 'calm' : $how, (string)$p['id'], $with);
+        $line = harrow_plot_words('room', $rock ? 'rock' : ($how === 'down' && !$word ? 'calm' : $how), (string)$p['id'], $with);
         harrow_note($strike ? 'strike' : 'plot', $line, ['money' => $took, 'staff' => $staff]);
         if ($how !== 'nothing' && ($how !== 'down' || $strike)) {
-            string_tell('refusal', harrow_plot_words('lines', $how, (string)$p['id'], $with), 0);
+            string_tell('refusal', harrow_plot_words('lines', $rock ? 'rock' : $how, (string)$p['id'], $with), 0);
         }
         [$less, $most] = MCC_HARROW_PLOT_AFTER[$how === 'down' && !$word ? 'calm' : $how];
         if ($db->exec('UPDATE `v4_harrow` SET `rate_was` = IF(`rate` > ?, `rate`, `rate_was`), `rate_at` = IF(`rate` > ?, ?, `rate_at`), `rate` = LEAST(`rate`, ?), `cap` = ?, `cap_until` = IF(? > 0, ?, `cap_until`), `strike` = 0, `vault` = `vault` - ?, `lost` = `lost` + ?, `heat` = GREATEST(0, LEAST(`heat` - ?, ?)) WHERE `id` = 1 AND `vault` >= ?',

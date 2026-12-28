@@ -292,6 +292,9 @@ function legend_claim(int $userid, string $legend, string $hand, bool &$got = fa
         if ($t['rest'] > $now) {
             return 'You have had your turn for this week. Let them sleep.';
         }
+        if (rock_safe($holder)) {
+            return rock_no($userid);
+        }
         if ((int)$l['safe'] > $now) {
             return 'They are to be left in peace for now. Those are the rules, and she wrote them.';
         }
@@ -363,7 +366,7 @@ function legend_settle(int $id, int $by = 0): string
         }
         $answer = legend_hand_ok((string)$l['hand']) ? (string)$l['hand'] : legend_hand_drawn();
         $score = array_sum(legend_compare((string)$c['hand'], $answer));
-        $state = $score > 0 ? 'took' : 'held';
+        $state = $score > 0 && !rock_safe($holder) ? 'took' : 'held';
         if ($state === 'took' && legend_hand_over($l, $them, $holder, 'took') !== null) {
             $state = 'held';
         }

@@ -401,6 +401,7 @@ function firm_hit(int $id, int $userid, int $ver, int $target): array|string
         $out = match (true) {
             $ver !== $f['ver'] => MCC_FIRM_STALE,
             $t === null || $t['npc'] || $t['state'] !== 'open' || $t['kind'] !== $f['kind'] || $t['owner'] === $userid => 'They are not a rival of yours.',
+            rock_safe($t['owner']) => rock_no($userid),
             !$f['rough'] || !$t['rough'] => 'Both of you have to be playing rough. One of you is not.',
             (firm_guard($t)['firm'] ?? 0) === $id => 'You are being paid to look after them.',
             (int)$db->value('SELECT COUNT(*) FROM `v4_firm_hits` WHERE `by_firm` = ? AND `at` > ?', [$id, $now - MCC_HIT_DAYS * 86400]) > 0 => 'Your men are still lying low from the last time.',

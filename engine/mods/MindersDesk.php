@@ -305,6 +305,9 @@ function minder_bribe(int $userid, int $target): array|string
     if ($userid === $target) {
         return 'You already pay them.';
     }
+    if (rock_safe($target)) {
+        return rock_no($userid);
+    }
     return $db->transaction(function () use ($db, $userid, $target): array|string {
         $two = [];
         foreach ($db->all('SELECT `userid`, `username`, `level`, `location`, `jail`, `hospital` FROM `users` WHERE `userid` IN (?, ?) ORDER BY `userid` FOR UPDATE', [$userid, $target]) as $u) {

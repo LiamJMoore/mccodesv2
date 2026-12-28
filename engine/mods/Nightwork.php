@@ -268,6 +268,9 @@ function nw_out_of_reach(array $u, int $now): ?string
     global $db;
     $id = (int)$u['userid'];
     $resident = (int)$u['user_level'] === 0;
+    if (rock_safe($id)) {
+        return rock_no();
+    }
     if ($resident && $db->value('SELECT 1 FROM `v4_residents` WHERE `userid` = ? AND `state` = 1', [$id]) === null) {
         return 'Nobody will take that one on.';
     }
@@ -334,7 +337,7 @@ function nw_take(int $userid, int $slot, int $id): ?string
 {
     global $db;
     $job = $id > 0 ? nw_job($db->row("SELECT * FROM `v4_nw_jobs` WHERE `id` = ? AND `state` = 'open'", [$id])) : null;
-    if ($id > 0 && ($job === null || !nw_strangers($userid, $job['client']) || !nw_strangers($userid, $job['target']) || dirt_truce($userid, $job['target']) > 0 || peace_until($userid, $job['target']) > 0)) {
+    if ($id > 0 && ($job === null || rock_safe($job['target']) || !nw_strangers($userid, $job['client']) || !nw_strangers($userid, $job['target']) || dirt_truce($userid, $job['target']) > 0 || peace_until($userid, $job['target']) > 0)) {
         return 'That one is not for you.';
     }
     $truth = $job !== null ? nw_truth_player($job['target']) : null;
@@ -511,6 +514,9 @@ function nw_strike(int $userid, int $job, string $way): ?string
     if ($see === null || $see['id'] !== $job) {
         return 'There is nothing to do.';
     }
+    if (rock_safe($see['target'])) {
+        return rock_no($userid);
+    }
     if ($see['target'] > 0 && travel_of($see['target']) !== null) {
         return 'They are out of town. Wait.';
     }
@@ -641,7 +647,7 @@ function nw_close(array $j, string $state): array
     if ($state === 'lost' && $j['held'] > 0 && $j['client'] > 0) {
         wallet_give($j['client'], 'money', $j['held']);
     }
-    if ($state === 'done' && $j['target'] > 0) {
+    if ($state === 'done' && $j['target'] > 0 && !rock_safe($j['target'])) {
         $db->exec('UPDATE `users` SET `hospital` = GREATEST(`hospital`, ?), `hp` = GREATEST(1, `maxhp` DIV 4), `hospreason` = ? WHERE `userid` = ?', [MCC_NW_STAY, 'Found at the kerb, holding ' . MCC_NW_MARKS[$name['mark']][0], $j['target']]);
         $db->exec('INSERT INTO `v4_nw_players` (`userid`, `hit_at`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `hit_at` = VALUES(`hit_at`)', [$j['target'], $now]);
     }
@@ -933,7 +939,7 @@ function nw_rival_works(int $name_id, int $at, bool $first = false): void
 function nw_rival_strikes(int $id, int $target, int $client, int $now): void
 {
     global $db;
-    if (travel_of($target) !== null) {
+    if (rock_safe($target) || travel_of($target) !== null) {
         return;
     }
     $j = $db->transaction(function () use ($db, $id, $target, $client, $now): ?array {

@@ -170,6 +170,9 @@ function break_start(int $userid, int $owner, int $slot, ?int $now = null): int|
     if (($owner > 0 ? $rest_player : $rest) > 0) {
         return 'Let the street forget your face first. Try again in ' . time_left($owner > 0 ? $rest_player : $rest) . '.';
     }
+    if (rock_safe($owner)) {
+        return rock_no($userid);
+    }
     if ($owner > 0 && (!nw_strangers($userid, $owner) || $db->value('SELECT 1 FROM `v3_spouses` WHERE `userid` = ? AND `spouse` = ?', [$userid, $owner]) !== null)) {
         return 'You two are too close for that. Pick a stranger.';
     }

@@ -10,7 +10,7 @@ declare(strict_types=1);
  */
 
 /** A word in the name => which drawing. The first that fits is it. */
-const MCC_ESTATE_KINDS = ['skyline' => 'skyline', 'cliff' => 'cliff', 'palace' => 'palace', 'yacht' => 'yacht', 'chateau' => 'chateau', 'mountain' => 'mountain', 'whole tower' => 'tower', 'next door' => 'crown',
+const MCC_ESTATE_KINDS = ['blackfin' => 'blackfin', 'skyline' => 'skyline', 'cliff' => 'cliff', 'palace' => 'palace', 'yacht' => 'yacht', 'chateau' => 'chateau', 'mountain' => 'mountain', 'whole tower' => 'tower', 'next door' => 'crown',
     'lantern' => 'lantern', 'shed' => 'shed', 'gasworks' => 'bedsit', 'railway' => 'railway', 'terrace' => 'terrace', 'lifeboat' => 'boat', 'town house' => 'town', 'warehouse' => 'warehouse', 'lock' => 'lock',
     'villa' => 'villa', 'chapel' => 'chapel', 'penthouse' => 'pent', 'observatory' => 'dome', 'estate' => 'manor', 'sanatorium' => 'wing', 'embassy' => 'embassy', 'cruiser' => 'cruiser', 'keep' => 'keep', 'hotel' => 'hotel'];
 
@@ -93,6 +93,12 @@ function estate_picture(string $name, int $rank, array $on = [], string $phase =
         'chateau' => $p('M0 184h400v36H0z', '#24422F') . $p('M0 196h400v24H0z', '#1D3A48') . $p('M84 190v-76h232v76z', '#D9CFBA') . $p('M76 116l22-32h204l22 32z', '#34425A') . $p('M50 194V84h42v110zM308 194V84h42v110z', '#CBBFA6') . $p('M44 86l27-58 27 58zM302 86l27-58 27 58z', '#34425A')
             . $p('M160 190V80h80v110z', '#E3DAC6') . $p('M152 82l48-56 48 56z', '#3D4D68') . $p('M118 190V98h24v92zM258 190V98h24v92z', '#CBBFA6') . $p('M112 100l18-44 18 44zM252 100l18-44 18 44z', '#34425A') . $p('M70 28V14h2v14zM328 28V14h2v14zM199 26V8h2v18z', '#C9A24B') . $p('M201 8h16l-4 5 4 5h-16zM72 14h12l-3 4 3 4H72zM330 14h12l-3 4 3 4h-12z', '#8E2F2A')
             . $win(62, 100, 1, 3, 0, 28, 16, 18) . $win(320, 100, 1, 3, 0, 28, 16, 18) . $win(172, 94, 3, 2, 21, 28, 13, 20) . $win(96, 130, 1, 2, 0, 28, 12, 18) . $win(292, 130, 1, 2, 0, 28, 12, 18) . $p('M184 194v-32a16 16 0 0132 0v32z', '#3A2213') . $p('M178 194h44l16 26h-76z', '#8A6A42') . "<path d='M182 164l-12 40M218 164l12 40' stroke='#17181C' stroke-width='2'/>",
+        'blackfin' => $p('M0 176h400v44H0z', '#12303D') . ($dark ? "<path d='M128 94L-10 34v34zM290 90L410 16v40z' fill='#F7E7B0' opacity='.2'/>" : '')
+            . $p('M44 190l34-34 24-6 26-52 26-16 40-68 30 30 18-8 40 62 26 14 22 40 26 10 22 28z', '#343941') . $p('M194 14l30 30 18-8 14 22-20 4-14-8-18 16-18-10-14 4z', '#DDE3E8') . $p('M194 14l-40 68-26 16-26 52-24 6-34 34h96l22-60z', '#262A31')
+            . $p('M158 190v-34a42 38 0 0184 0v34z', '#8B9098') . $p('M166 190v-33a34 31 0 0168 0v33z', '#3D434C') . "<circle cx='200' cy='160' r='15' fill='#5C636E'/><circle cx='200' cy='160' r='5' fill='#E3B53A'/><path d='M200 145v30M185 160h30' stroke='#22262C' stroke-width='3'/>"
+            . $p('M150 104h100v14H150zM166 74h66v11h-66z', $dark ? '#F2C04A' : '#6F8B97') . $p('M150 118h100v4H150zM166 85h66v3h-66zM174 104h3v14h-3zM199 104h3v14h-3zM224 104h3v14h-3zM198 74h3v11h-3z', '#1B1E24')
+            . implode('', array_map(fn (array $g): string => $p("M{$g[0]} {$g[1]}v-20h16v20z", '#5B6067') . $p('M' . ($g[0] - 3) . ' ' . ($g[1] - 20) . 'h22v-5h-22z', '#23262C') . $p('M' . ($g[0] + 5) . ' ' . ($g[1] - 25) . 'h7v-6h-7z', '#0E0F12') . "<path d='M" . ($g[0] + 8) . ' ' . ($g[1] - 28) . 'l' . 24 * $g[2] . "-8' stroke='#0E0F12' stroke-width='3.500'/>", [[74, 172, -1], [116, 122, -1], [274, 118, 1], [312, 170, 1]]))
+            . $p('M36 190h328l10 8H26z', '#4A4640') . $p('M192 190h16v18h-16z', '#6A5240') . implode('', array_map(fn (array $f): string => $p("M{$f[0]} {$f[1]}c4-2 9-10 " . ($f[2] > 0 ? '18-14' : '6-15') . " 0 6 1 11 8 14z", '#0B0F14') . $p('M' . ($f[0] - 8) . ' ' . ($f[1] + 1) . 'h42v1.500h-42z', '#7FA3AE'), [[34, 188, 1], [92, 208, 1], [318, 206, 1], [352, 186, 1], [206, 213, 1]])),
         'mountain' => $p('M-10 220L70 104l34 26 62-108 40 44 26-22 64 88 34-20 80 108z', '#3A3F48') . $p('M166 22l40 44 26-22 20 28-22 8-18-6-20 14-22-14-24 12z', '#E6EAEE') . $p('M166 22l-62 108 20 90h50z', '#2C3038') . $p('M124 196v-46a76 60 0 01152 0v46z', '#17181C')
             . $p('M134 196v-44a66 52 0 01132 0v44z', $dark ? '#E0A53A' : '#4A565E') . $p('M134 196v-44a66 52 0 0126-42v86zM266 196v-44a66 52 0 00-26-42v86z', '#7A838A') . $p('M144 130h8v60h-8zM248 130h8v60h-8z', '#E3B53A') . $p('M176 176h50l12 8-12 6h-44z', '#26303A') . $p('M168 168h64v3h-64zM198 168h3v9h-3z', '#17181C')
             . $p('M100 196h200l40 24H60z', '#4A4D54') . $p('M196 200h8v5h-8zM194 210h12v6h-12z', '#E3B53A') . $win(282, 142, 3, 2, 17, 18, 9, 9) . $p('M328 118V84h3v34z', '#8C9298') . "<circle cx='329.500' cy='83' r='3.500' fill='#F2555A'/>",
@@ -110,7 +116,7 @@ function estate_picture(string $name, int $rank, array $on = [], string $phase =
                 . $win($x + 14, $top + 10, intdiv($w - 20, 26), $floors, 26, 28, 12, 16) . $door(190);
         })(),
     };
-    if (!in_array($kind, ['pent', 'boat', 'cruiser', 'dome', 'keep', 'skyline', 'cliff', 'yacht', 'chateau', 'mountain', 'palace', 'tower', 'crown'], true)) {
+    if (!in_array($kind, ['pent', 'boat', 'cruiser', 'dome', 'keep', 'skyline', 'cliff', 'yacht', 'chateau', 'mountain', 'palace', 'tower', 'crown', 'blackfin'], true)) {
         $o .= $p('M0 189h400v31H0z', $ground) . $p('M0 189h400v3H0z', '#3B3F45');
     }
     // ---- what the owner has put on it

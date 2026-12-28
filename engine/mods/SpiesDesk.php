@@ -310,7 +310,7 @@ function spy_hearing_settle(int $id, ?int $now = null): string
         }
         $real = (int)$u['user_level'] !== 0;
         $new = $real && ((int)$u['level'] < MCC_SPY_NEW[0] || (int)$u['signedup'] > $now - MCC_SPY_NEW[1]);
-        $sentence = $new || !isset(MCC_SPY_SENTENCES[$h['sentence']]) ? 'door' : $h['sentence'];
+        $sentence = $new || rock_safe($who) || !isset(MCC_SPY_SENTENCES[$h['sentence']]) ? 'door' : $h['sentence'];
         $sum = 0;
         gang_remove($g, $who);
         spy_end($m, 'caught', $now);

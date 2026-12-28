@@ -144,7 +144,7 @@ if ($at === 'bank') {
         echo '<p>That is all of it. When you move up, the house you leave stays yours, and somebody else can pay for it.</p>';
     }
     if (count($deeds) < MCC_DEEDS_MAX) {
-        $buy = array_filter($houses, fn (array $x, int $w): bool => $w > 100 && $x['price'] > 0, ARRAY_FILTER_USE_BOTH);
+        $buy = array_filter($houses, fn (array $x, int $w): bool => $w > 100 && $w !== MCC_ROCK_WILL && $x['price'] > 0, ARRAY_FILTER_USE_BOTH);
         echo '<h4>Buy one to let</h4>' . $form('buy', "<label for='bw'>House</label><select id='bw' name='will'>" . implode('', array_map(fn (int $w, array $x): string => "<option value='{$w}'" . ($x['price'] > (int)$me['money'] ? ' disabled' : '') . '>' . e($x['name']) . ', ' . money_formatter($x['price']) . '</option>', array_keys($buy), $buy)) . '</select><button>Buy it</button>', [], 'dd-buy');
     }
     echo "<section class='hs-terms'><div><h5>What you get</h5><p>The city keeps " . MCC_RENT_TAX . '% of every rent. A house sells for what it cost, whoever has been living in it.</p></div><div><h5>If they do not pay</h5><p>They have two days. Then the lock is changed, and it is back on the board.</p></div><div><h5>If you want it back</h5><p>Three days&rsquo; notice. Nobody is put out in the night, and what they paid ahead goes back to them.</p></div><div class="wide"><h5>Residents</h5><p>If no player has taken a house after ' . intdiv(MCC_LODGE_WAIT, 3600) . ' hours on the board, residents of the city ask about it. They pay less than any player would, and at your level ' . money_formatter(lodger_cap($level)) . ' a day at the most, all your houses together. Sell the house or move in, and they go the same day.</p></div></section>';

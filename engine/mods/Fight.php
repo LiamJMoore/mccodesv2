@@ -338,6 +338,7 @@ function fight_refusal(array $me, array $them): ?string
         fight_away($them)['road'] => "{$name} is travelling and out of reach. Try again when they arrive.",
         fight_away($me)['isle'] => 'You are on your island.',
         fight_away($them)['isle'] => "{$name} is on their island and out of reach.",
+        rock_safe((int)$them['userid']) => rock_no((int)$me['userid']),
         ($fair = fair_refusal($me, $them)) !== null => $fair,
         (int)$me['location'] !== (int)$them['location'] => seek_unseen((int)$them['userid']) ? "{$name} is not in this city, and nobody will say where." : "{$name} is in " . e(city_name((int)$them['location'])) . '. You have to be in the same city.',
         ($peace = peace_holds($me, $them)) > 0 => "There is peace between you and {$name} until " . date('l, g:i a', $peace) . '. Only a gang war, or a price on their head, comes before it.',
@@ -500,7 +501,7 @@ function fight_broken(array $f, array $me, ?array $them): string
         (int)$me['hospital'] > 0 || (int)$me['hp'] <= 1 => 'hurt',
         (int)$me['jail'] > 0 || (int)$me['location'] !== $f['city'] => 'walked',
         $again => '',
-        $them === null || (int)$them['location'] !== $f['city'] || (int)$them['jail'] > 0 || travel_of($f['defender']) !== null || island_there($f['defender']) => 'gone',
+        $them === null || (int)$them['location'] !== $f['city'] || (int)$them['jail'] > 0 || travel_of($f['defender']) !== null || island_there($f['defender']) || rock_safe($f['defender']) => 'gone',
         (int)$them['hospital'] > 0 || (int)$them['hp'] <= 1 || fair_beaten_since($f['defender'], $f['started']) => 'beaten',
         default => '',
     };
@@ -637,7 +638,7 @@ function fight_finish(array $me, int $id, string $how): ?array
     $f = ['state' => 'done', 'ending' => $how] + $f;
     minder_after($f);
     $them = $db->row('SELECT `username`, `hospital` FROM `users` WHERE `userid` = ?', [$f['defender']]);
-    $won = $them === null || (int)$them['hospital'] > 0 || fair_beaten_since($f['defender'], $f['started']) ? null : fight_win($me, $f['defender'], $how, fight_log_html($f, (string)$me['username'], (string)$them['username']), orders_alert($f) . nature_parting($me, $f['defender']));
+    $won = $them === null || (int)$them['hospital'] > 0 || rock_safe($f['defender']) || fair_beaten_since($f['defender'], $f['started']) ? null : fight_win($me, $f['defender'], $how, fight_log_html($f, (string)$me['username'], (string)$them['username']), orders_alert($f) . nature_parting($me, $f['defender']));
     if ($won === null) {
         $db->exec('UPDATE `users` SET `attacking` = 0 WHERE `userid` = ?', [(int)$me['userid']]);
         $db->exec("UPDATE `v4_fights` SET `state` = 'void', `ending` = 'beaten' WHERE `id` = ?", [$id]);

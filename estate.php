@@ -25,7 +25,7 @@ function estate_buy(int $userid, int $house): string
 {
     global $db;
     $np = $db->row('SELECT `hWILL`, `hPRICE`, `hNAME` FROM `houses` WHERE `hID` = ?', [$house]);
-    if ($np === null)
+    if ($np === null || (int) $np['hWILL'] === MCC_ROCK_WILL)
     {
         return play_outcome('info', 'No such address', "That house doesn't exist.");
     }
@@ -82,6 +82,10 @@ function estate_sell(int $userid): string
         return play_outcome('info', 'Not yours to sell yet', $entail);
     }
     $live = (int) $db->value('SELECT `maxwill` FROM `users` WHERE `userid` = ?', [$userid]);
+    if ($live === MCC_ROCK_WILL)
+    {
+        return play_outcome('info', 'Nobody could pay for it', 'It is not for selling. You can give the keys back.');
+    }
     $mp = $live > MCC_SHED_WILL ? $db->row('SELECT `hPRICE`, `hNAME` FROM `houses` WHERE `hWILL` = ? LIMIT 1', [$live]) : null;
     if ($mp === null)
     {
@@ -129,7 +133,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST')
     }
     elseif (!$guest && $lease === null)
     {
-        $said = isset($_GET['sellhouse']) ? estate_sell($userid) : estate_buy($userid, in_int('property', 0, $_GET));
+        $rock = in_choice('rock', ['take', 'leave'], '', $_POST);
+        if ($rock !== '')
+        {
+            $why = $rock === 'leave' ? rock_leave($userid) : (check_access('administrator') ? rock_take($userid) : 'There is nothing like that for sale.');
+            $said = $why !== null ? play_outcome('info', 'Not done', e($why)) : ($rock === 'take' ? play_outcome('win', 'Welcome to ' . MCC_ROCK_NAME, 'The gate has closed behind you. Nobody can touch you here.') : play_outcome('info', 'The keys are back on their hook', 'You are in ' . e(estate_first()) . '.'));
+        }
+        else
+        {
+            $said = isset($_GET['sellhouse']) ? estate_sell($userid) : estate_buy($userid, in_int('property', 0, $_GET));
+        }
     }
 }
 $me = $db->row('SELECT `maxwill`, `money` FROM `users` WHERE `userid` = ?', [$userid]);
@@ -155,12 +168,20 @@ elseif ($lease !== null)
 {
     echo '<p>You rent it. <a href="deeds.php">See the lease</a>, or give notice on it, before buying a house to live in.</p>';
 }
+elseif ((int) $me['maxwill'] === MCC_ROCK_WILL)
+{
+    echo '<p>' . (rock_safe($userid) ? 'Nobody can touch you here.' : 'The keys are not yours. The sharks have not noticed yet.') . '</p>' . play_form('estate.php', 'estate', "<button class='ghost' name='rock' value='leave'>Give the keys back</button>", [], '', $token) . "<p class='quiet'>It cannot be sold. To move, go to one of <a href='deeds.php'>your other houses</a>, or give the keys back and start again in " . e((string) ($houses[0]['hNAME'] ?? 'the room you started in')) . '.</p>';
+}
 elseif ($home !== null && $me['maxwill'] > MCC_SHED_WILL)
 {
     echo play_form('estate.php?sellhouse', 'estate', "<button class='ghost'>Sell it for " . money_formatter($home['hPRICE']) . '</button>', [], '', $token) . "<p class='quiet'>You go back to " . e((string) ($houses[0]['hNAME'] ?? 'the room you started in')) . " and lose the will you have saved.</p>";
 }
 echo "</div></section><p class='es-more'>Not enough for the one you want? <a href='deeds.php?at=board'>Rent a house</a>, or ask <a href='deeds.php?at=bank'>what the bank will lend</a>.</p>";
-$up = array_filter($houses, fn ($r) => $r['hWILL'] > $me['maxwill']);
+if (!$guest && $lease === null)
+{
+    echo rock_card($userid, $token);
+}
+$up = array_filter($houses, fn ($r) => $r['hWILL'] > $me['maxwill'] && (int) $r['hWILL'] !== MCC_ROCK_WILL);
 if ($up)
 {
     echo "<h4>For sale</h4><ol class='ladder'>";
