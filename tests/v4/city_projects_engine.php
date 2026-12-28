@@ -38,7 +38,7 @@ ini_set('error_log', $errors);
 $now = time();
 $week = turf_week();
 $again = function (): void {
-    unset($GLOBALS['mcc_city_last'], $GLOBALS['mcc_city_heads'], $GLOBALS['mcc_nation_kept']);
+    unset($GLOBALS['mcc_city_last'], $GLOBALS['mcc_city_page'], $GLOBALS['mcc_nation_kept']);
     hall_state(true);
 };
 /** Everything a city and those in it have, and what is on its way: what goes out of one goes into another. */
@@ -55,6 +55,14 @@ $fund = function (int $city, int $n) use ($db, $again): void {
 };
 $db->exec('DELETE FROM `v4_hall_gov`');
 $folk = array_map('intval', array_column($db->all('SELECT `r`.`userid` FROM `v4_residents` AS `r` WHERE `r`.`state` = 1 AND `r`.`home` = 2 ORDER BY `r`.`userid` LIMIT 3'), 'userid'));
+// three shops, and savings for everybody, so that every dollar can be followed
+$db->exec('INSERT IGNORE INTO `v4_resident_means` (`userid`, `at`) SELECT `userid`, UNIX_TIMESTAMP() FROM `v4_residents`');
+foreach ($folk as $i => $id) {
+    $db->exec('UPDATE `users` SET `money` = 5000000 WHERE `userid` = ?', [$id]);
+    $f = firm_open($id, 'garage', ['Finch Garage', 'Wren Garage', 'Robin Garage'][$i]);
+    $db->exec("UPDATE `v4_firms` SET `npc` = 1, `city` = 2, `till` = 0, `opened` = ? WHERE `id` = ?", [time() - 20 * 86400, $f['id']]);
+    $db->exec('UPDATE `users` SET `money` = 1000 WHERE `userid` = ?', [$id]);
+}
 $firms = $one("SELECT COUNT(*) FROM `v4_firms` WHERE `npc` = 1 AND `state` = 'open' AND `city` = 2");
 check(count($folk) === 3, 'people live in the second city', $folk);
 

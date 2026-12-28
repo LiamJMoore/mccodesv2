@@ -174,7 +174,8 @@ function city_project_bar(int $city, string $kind, ?int $now = null, bool $lock 
     if ($p === null) {
         return 'That is not on the list.';
     }
-    $all = city_projects_last($lock)[$city] ?? [];
+    $all = $lock ? null : ($GLOBALS['mcc_city_page'][$city] ?? null);      // the page of a city has read its own already (city_projects_rows())
+    $all ??= city_projects_last($lock)[$city] ?? [];
     $last = $all[$kind] ?? null;
     if ($last !== null && $last['opens'] > $now) {
         return 'They are building one now.';
@@ -185,7 +186,7 @@ function city_project_bar(int $city, string $kind, ?int $now = null, bool $lock 
     if ($last !== null && $p['rest'] > 0 && $last['at'] + $p['rest'] * 86400 > $now) {
         return 'It is too soon after the last one. In ' . city_span($last['at'] + $p['rest'] * 86400 - $now) . '.';
     }
-    if (isset($p['doors']) && city_project_heads($city, $kind) === 0) {
+    if ($lock && isset($p['doors']) && city_project_heads($city, $kind) === 0) {
         return $p['doors'] === 'firms' ? 'There is not one company here to give it to.' : 'Nobody lives here to give it to.';
     }
     if ($p['build'] > 0 && count(array_filter($all, fn (array $x): bool => $x['opens'] > $now)) >= MCC_CITY_BUILDING) {
@@ -201,19 +202,10 @@ function city_span(int $s): string
     return (int)$n . ' ' . $w . ((int)$n === 1 ? '' : 's');
 }
 
-/** How many doors there are for one that goes from door to door. One query for all the cities, kept for the request. $fresh: counted again, for this one. */
-function city_project_heads(int $city, string $kind, bool $fresh = false): int
+/** How many doors there are for one that goes from door to door. */
+function city_project_heads(int $city, string $kind): int
 {
-    global $db;
-    $of = MCC_CITY_PROJECTS[$kind]['doors'] ?? 'people';
-    if ($fresh) {
-        return harrow_plan_heads($of, $city);
-    }
-    if (!isset($GLOBALS['mcc_city_heads'][$of])) {
-        [$from, , $in] = harrow_plan_from($of);
-        $GLOBALS['mcc_city_heads'][$of] = array_map(intval(...), array_column($db->all("SELECT {$in} AS `city`, COUNT(*) AS `n` FROM {$from} GROUP BY {$in}"), 'n', 'city'));
-    }
-    return $GLOBALS['mcc_city_heads'][$of][$city] ?? 0;
+    return harrow_plan_heads(MCC_CITY_PROJECTS[$kind]['doors'] ?? 'people', $city);
 }
 
 /** The Don signs for one, out of the fund. Null, or why not. */
@@ -235,7 +227,7 @@ function city_project_sign(int $userid, int $city, string $kind, ?int $now = nul
             $why = $bar;
             return false;
         }
-        $heads = isset($p['doors']) ? city_project_heads($city, $kind, true) : 0;
+        $heads = isset($p['doors']) ? city_project_heads($city, $kind) : 0;
         $each = $heads > 0 ? intdiv($p['cost'], $heads) : 0;
         if (isset($p['doors']) && $each < 1) {
             $why = 'There are too many of them for that.';
@@ -253,7 +245,7 @@ function city_project_sign(int $userid, int $city, string $kind, ?int $now = nul
         city_projects_note($now);
         return true;
     });
-    unset($GLOBALS['mcc_city_last'], $GLOBALS['mcc_city_heads']);
+    unset($GLOBALS['mcc_city_last'], $GLOBALS['mcc_city_page']);
     hall_state(true);
     if ($ok) {
         hall_told($userid, 'signed for ' . money_formatter($p['cost']) . ' of the city\'s money in ' . city_name($city) . ': ' . lcfirst($p['name']), $city, 3);

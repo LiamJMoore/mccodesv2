@@ -102,17 +102,27 @@ function city_projects_picture(array $rows, int $city, string $name): string
     return $o . "<path d='M0 164h{$w}v26H0z' fill='#0E0E11'/></svg>";
 }
 
-/** What is on in a city, for the page: open, going up, or paid out in the last week, the newest first, statues for good. One query. */
+/** What is on in a city, for the page: open, going up, or paid out in the last week, the newest first, statues for good. One query, and city_project_bar() has its answers from it too. */
 function city_projects_rows(int $city, int $now): array
 {
     global $db;
-    $out = [];
-    foreach ($db->all("SELECT `p`.*, `u`.`username` FROM `v4_city_projects` AS `p` LEFT JOIN `users` AS `u` ON `u`.`userid` = `p`.`who` WHERE `p`.`city` = ? AND (`p`.`until` > ? OR (`p`.`until` = 0 AND (`p`.`kind` NOT IN ('grant', 'share') OR `p`.`at` > ?))) ORDER BY `p`.`opens` > ? DESC, `p`.`id` DESC LIMIT 20",
-        [$city, $now, $now - 7 * 86400, $now]) as $p) {
-        if (isset(MCC_CITY_PROJECTS[$p['kind']])) {
-            $out[] = ['kind' => (string)$p['kind'], 'on' => (int)$p['opens'] <= $now, 'name' => (string)($p['username'] ?? 'Somebody'), 'who' => (int)$p['who']] + array_map(intval(...), array_intersect_key($p, array_flip(['cost', 'left', 'each', 'heads', 'homes', 'at', 'opens', 'until'])));
+    $out = $last = [];
+    foreach ($db->all('SELECT `p`.*, `u`.`username` FROM `v4_city_projects` AS `p` LEFT JOIN `users` AS `u` ON `u`.`userid` = `p`.`who` WHERE `p`.`city` = ? AND (`p`.`until` = 0 OR `p`.`until` > ?) ORDER BY `p`.`opens` > ? DESC, `p`.`id` DESC LIMIT 200',
+        [$city, $now - 14 * 86400, $now]) as $p) {
+        $kind = (string)$p['kind'];
+        if (!isset(MCC_CITY_PROJECTS[$kind])) {
+            continue;
+        }
+        $n = array_map(intval(...), array_intersect_key($p, array_flip(['cost', 'left', 'each', 'heads', 'homes', 'at', 'opens', 'until'])));
+        foreach (['at', 'opens', 'until'] as $k) {
+            $last[$kind][$k] = max($last[$kind][$k] ?? 0, $n[$k]);
+        }
+        $over = $n['until'] > 0 ? $n['until'] <= $now : isset(MCC_CITY_PROJECTS[$kind]['doors']) && $n['at'] < $now - 7 * 86400;
+        if (!$over && count($out) < 20) {
+            $out[] = ['kind' => $kind, 'on' => $n['opens'] <= $now, 'name' => (string)($p['username'] ?? 'Somebody'), 'who' => (int)$p['who']] + $n;
         }
     }
+    $GLOBALS['mcc_city_page'][$city] = $last;
     return $out;
 }
 
