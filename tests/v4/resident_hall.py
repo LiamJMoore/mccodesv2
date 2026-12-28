@@ -45,6 +45,10 @@ sql("UPDATE users SET level = 20, location = 3, gang = 0 WHERE userid IN (2, 3)"
 with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     p = Session(srv.base)
     check(p.login("player1", "playerpass1")[0], "logged in")
+    body = p.get("/power.php")[2]
+    head = re.search(r"<p>Leads the government</p>.*?</div>", body, re.S)
+    head = head.group(0) if head else ""
+    check(head.count("The Locked Gate") == 1 and ", with The Back Door" in head, "whoever governs does not govern with themselves", head)
     p.get("/cityhall.php")
     most, size = 0, 0
     for city in (1, 2, 3, 14):
