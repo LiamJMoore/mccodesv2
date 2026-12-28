@@ -238,7 +238,7 @@ $fund(2, 100000);
 $db->exec("UPDATE `v4_city_asks` SET `at` = `at` - 200000, `done` = `done` - 200000");
 $db->exec("UPDATE `v4_cast` SET `key` = 'silas' WHERE `userid` = 3");
 $own = $has();
-check(city_clerk($m) === ['silas' => 'asked'] && $has() === $own && str_contains((string)$db->value('SELECT `line` FROM `v4_city_asks` ORDER BY `id` DESC LIMIT 1'), 'A modest sum for Trade hall in Saltgate'), 'and another writes to the old man first', $db->row('SELECT * FROM `v4_city_asks` ORDER BY `id` DESC LIMIT 1'));
+check(city_clerk($m) === ['silas' => 'asked'] && $has() === $own && str_contains((string)$db->value('SELECT `line` FROM `v4_city_asks` ORDER BY `id` DESC LIMIT 1'), 'A modest sum for a trade hall in Saltgate'), 'and another writes to the old man first', $db->row('SELECT * FROM `v4_city_asks` ORDER BY `id` DESC LIMIT 1'));
 check(city_clerk($m) === ['silas' => ''] && $has() === $own, 'and waits for the answer');
 $db->exec('UPDATE `v4_city_asks` SET `at` = 1 WHERE `state` = 0');
 setting_put('cast_on', '0');

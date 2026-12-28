@@ -20,14 +20,14 @@ const MCC_ASK_OWN = 20;                    // percent of what they have in pocke
 const MCC_ASK_CLERK = [8, 3];              // hours without a signature, and how many Dons the clerk goes to in one round
 const MCC_ASK_RICH = 5000000;              // whoever has less keeps it
 const MCC_ASK_FIRST = ['silas', 'odette', 'jonah', 'mags', 'walt'];       // would sooner spend somebody else's
-/** What each of them writes when the clerk holds the pen. {it}: what they want to build. {city} */
+/** What each of them writes when the clerk holds the pen. {it}: what they want to build, {It} at the beginning of a sentence. {city} */
 const MCC_ASK_LINES = [
     'dutch' => 'I have people here who will build {it} for {city} if they are paid on Friday. I pay on Fridays.', 'nina' => '{city} needs {it}. I have the plans, the costs and a list of who it helps. I can send you the list.',
-    'mags' => 'You and I both know what {it} is worth to {city}. You would be owed for it, and I keep accounts.', 'jonah' => '{it}. Nobody has built one like it in {city}. In a year they will say it was obvious.',
-    'cleo' => '{city} deserves {it}, darling, and an opening night. I will not say who paid unless you want me to.', 'rook' => '{it} for {city}. Budget attached. Every dollar will be accounted for by six in the morning.',
-    'silas' => 'A modest sum for {it} in {city}. There may be a little over. There is usually a little over.', 'vera' => '{it} returns more than it costs {city} inside a season. I would not ask otherwise.',
+    'mags' => 'You and I both know what {it} is worth to {city}. You would be owed for it, and I keep accounts.', 'jonah' => '{It}. Nobody has built one like it in {city}. In a year they will say it was obvious.',
+    'cleo' => '{city} deserves {it}, darling, and an opening night. I will not say who paid unless you want me to.', 'rook' => '{It} for {city}. Budget attached. Every dollar will be accounted for by six in the morning.',
+    'silas' => 'A modest sum for {it} in {city}. There may be a little over. There is usually a little over.', 'vera' => '{It} returns more than it costs {city} inside a season. I would not ask otherwise.',
     'bram' => '{city} wants {it}. I would do it with my own hands but it is a big job.', 'odette' => 'Everybody in {city} is talking about {it}. It would be a shame if they stopped.',
-    'walt' => 'Ten to one {it} makes {city} the talk of the coast. I would put my own on it, but you know how I am with my own.', 'ivy' => '{it}, for {city}. You know why.',
+    'walt' => 'Ten to one {it} makes {city} the talk of the coast. I would put my own on it, but you know how I am with my own.', 'ivy' => '{It}, for {city}. You know why.',
 ];
 
 /** How many are waiting for him. No query. */
@@ -281,8 +281,8 @@ function city_clerk_at(string $key, int $userid, int $city, int $now): string
     $need = max(MCC_ASK_SUM[0], (int)ceil((MCC_CITY_PROJECTS[$short]['cost'] - $fund) / 100000) * 100000);
     $last = city_ask_last($userid);
     $ask = function () use ($key, $userid, $city, $short, $need, $last, $now): bool {
-        $it = ucfirst((string)preg_replace('/^A statue of the Don$/', 'a statue', MCC_CITY_PROJECTS[$short]['name']));
-        return city_ask_bar($last, $now) === null && city_ask($userid, 'city', max(1000000, $need), strtr(MCC_ASK_LINES[$key] ?? '{it}, for {city}.', ['{it}' => $it, '{city}' => city_name($city)]), $now) === null;
+        $it = ['academy' => 'an academy', 'bread' => 'a fortnight of bread', 'grant' => 'a round of company grants', 'share' => 'a share for everybody', 'statue' => 'a statue'][$short] ?? 'a ' . lcfirst(MCC_CITY_PROJECTS[$short]['name']);
+        return city_ask_bar($last, $now) === null && city_ask($userid, 'city', max(1000000, $need), strtr(MCC_ASK_LINES[$key] ?? '{It}, for {city}.', ['{it}' => $it, '{It}' => ucfirst($it), '{city}' => city_name($city)]), $now) === null;
     };
     $put = function () use ($db, $userid, $city, $need, $now): bool {
         $u = $db->row('SELECT `userid`, `money`, `bankmoney` FROM `users` WHERE `userid` = ?', [$userid]);
@@ -354,7 +354,7 @@ function city_asks_desk(array $h, string $token): string
         $o .= '<p>Nobody just now. When one of the Twelve wants money for their city, the letter lies here.</p>';
     } else {
         $o .= '<p>There is ' . money_formatter($h['vault']) . ' downstairs, and they want ' . money_formatter($total) . ' between them.</p>'
-            . (count($all) > 1 && $total <= $h['vault'] ? harrow_room_form('desk', "<button class='ink'>Give all of them what they ask</button>", ['do' => 'askall'], $token) : '') . "<ul class='hx-letters'>";
+            . (count($all) > 1 && $total <= $h['vault'] ? harrow_room_form('desk', "<button>Give all of them what they ask</button>", ['do' => 'askall'], $token) : '') . "<ul class='hx-letters'>";
         foreach ($all as $a) {
             $c = hall_state()[(int)$a['city']] ?? null;
             $o .= "<li class='hx-letter'><small>" . e($c !== null ? $c['name'] : 'Their own business') . ', ' . e(harrow_room_when((int)$a['at'])) . '</small><h5>' . e((string)($a['username'] ?? 'Somebody')) . '</h5><p class="hx-re">Asks for <b>' . money_formatter((int)$a['amount']) . '</b>'
