@@ -22,7 +22,8 @@ $most = max(1, ...array_values($ranks));
 $each = max(1, $n['players']);
 $num = fn (int $v): string => number_format($v);
 echo '<h3>' . text_show((string)$set['game_name']) . " in numbers</h3><div class='st-top'><p><b>" . $num($n['players']) . '</b> ' . ($n['players'] === 1 ? 'player' : 'players') . '<small>' . $num($n['today']) . " seen in the last day</small></p>
-    <p><b>" . money_formatter($n['cash'] + $n['bank']) . '</b> in the city<small>' . money_formatter($n['cash']) . ' in pockets, ' . money_formatter($n['bank']) . " in the bank</small></p></div>
+    <p><b>" . money_formatter($n['cash'] + $n['bank']) . '</b> with players<small>' . money_formatter($n['cash']) . ' in pockets, ' . money_formatter($n['bank']) . " in the bank</small></p>
+    <p><b>" . money_formatter(econ_money()['all']) . "</b> in the whole economy<small>everybody together. <a href='economy.php'>Who has it</a></small></p></div>
 <div class='st-cols'><section><h4>How far people get</h4><ol class='st-ranks'>";
 $levels = array_flip(MCC_RANKS);
 foreach ($ranks as $rank => $count) {

@@ -80,3 +80,5 @@
   .tabs{gap:0;justify-content:space-between}.tabs a{padding:9px 5px;font-size:15px}
 }
 .empty{padding:14px 0 30px}.page .empty h4{margin:8px 0 6px}
+.ec-all{margin:0 0 30px;padding:20px 22px 12px;background:var(--card2);border-radius:var(--r)}.page .ec-all h4{margin:0 0 4px}.page .ec-all .h{margin:0 0 6px;font:900 clamp(34px,8vw,68px)/1.05 var(--disp);font-variant-numeric:tabular-nums}
+.ec-all ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px 32px;margin:16px 0 0;padding:0;list-style:none}.ec-all li{padding:0 0 8px}.ec-all li b{margin-right:6px}.ec-all small{display:block;margin:2px 0 6px;color:var(--mute);font-size:14px}

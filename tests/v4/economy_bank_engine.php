@@ -236,7 +236,7 @@ $a = econ_acts()[0];
 $heard = $one('SELECT COUNT(*) FROM `v4_econ_log`');
 check($x['ok'] && $heard === 0 && $a['amount'] >= 15 && $a['amount'] <= 35 && str_contains($plan['does'][0], $a['amount'] . '%'), 'nobody is told beforehand, and what it will cost is what was said', [$x, $plan]);
 check(!econ_bank_pull('fail', ['bank' => 2], 1)['ok'] && !econ_bank_pull('bailout', ['whom' => 'house', 'bank' => 1], 1)['ok'], 'one at a time, and it is not saved meanwhile');
-[$old, $from, $path] = [$saved(), $sums(), []];
+[$old, $from, $path, $stood] = [$saved(), $sums(), [], econ_banks()[2]['health']];
 for ($d = 0; $d < 5; $d++) {
     $live($today + $d, true);
     $path[] = [econ_banks()[1]['state'], $from['saved'] - $sums()['saved'], econ_banks()[1]['cut']];
@@ -256,7 +256,7 @@ check($wrong === [] && $poorer > 40, "its savers lose {$a['amount']}% and nobody
 check($path[4][1] === econ_bank()['burnt'] && econ_banks()[1]['lost'] === $path[4][1] && $from['worth'] - $sums()['worth'] === $path[4][1], 'the ledger and the house agree about it to the dollar', [econ_bank(), econ_banks()[1]]);
 $c = array_map(fn (int $d): float => econ_effects($today + $d)['credit'], [2, 5, 9, 15, 16]);
 check($c[0] < 0.7 && $c[0] < $c[1] && $c[1] < $c[2] && $c[2] < $c[3], 'nobody lends as they did, and it comes back slowly', $c);
-check(econ_banks()[2]['health'] < 60 && econ_bank()['calm'] < 60, 'the house next door is shaken, and so are people', [econ_banks()[2], econ_bank()]);
+check(econ_banks()[2]['health'] < $stood && econ_bank()['calm'] < 60, 'the house next door is shaken, and so are people', [$stood, econ_banks()[2], econ_bank()]);
 $db->exec('UPDATE `v4_econ_acts` SET `at` = 0');
 check(str_contains((string)econ_bank_stop($a['id'], 1), 'has happened'), 'it cannot be called back now');
 for ($d = 5; $d <= 16; $d++) {

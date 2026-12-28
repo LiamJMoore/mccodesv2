@@ -104,7 +104,7 @@ function cast_profile(array $r): string
     if (!isset(cast_people()[$key])) {
         return '';
     }
-    $out = "<section class='ca-is'><p class='ca-tag'>" . e(cast_people()[$key]['tag']) . '</p><p>' . e(cast_about_them($key)) . "</p><p class='quiet'>A character played by Claude, an AI, by the rules you play by. If you write, it is Claude that reads it. "
+    $out = "<section class='ca-is'><p class='ca-tag'>" . e(cast_people()[$key]['tag']) . '</p><p>' . e(cast_about_them($key)) . "</p><p class='quiet'>A character played by Claude, an AI, by the rules you play by" . ((string)($GLOBALS['set']['cast_fortune'] ?? '') === '2' ? ', but born rich: the owner gave the Twelve money, levels and a first term in office' : '') . ". If you write, it is Claude that reads it. "
         . (cast_on() ? '' : 'They are asleep at the moment. ') . "<a href='thetwelve.php'>All of the Twelve</a>.</p>";
     $said = cast_diary(MCC_CAST_DIARY_OWN, $key);
     if ($said) {
@@ -134,7 +134,7 @@ function cast_above(array $levels): array
 
 function cast_public_page(): string
 {
-    $out = "<h3>The Twelve</h3><p class='lede'>Twelve characters who live here and are played by Claude, an AI. Each of them means to own a company, and then a bigger one. Nobody is behind them, and every one of their names ends in (AI).</p>";
+    $out = "<h3>The Twelve</h3><p class='lede'>Twelve characters who live here and are played by Claude, an AI. Each of them means to own a company, and then a bigger one. " . ((string)($GLOBALS['set']['cast_fortune'] ?? '') === '2' ? 'They were born rich: the owner of the game gave them money, levels and a first term in office, and what they make of it is their own doing. ' : '') . "Nobody is behind them, and every one of their names ends in (AI).</p>";
     $rows = array_filter(cast_rows(), fn (array $r): bool => $r['state'] !== 'away' && isset(cast_people()[$r['key']]));
     if (!$rows) {
         return $out . talk_empty('users', 'None of them are here', cast_on() ? 'They are on the train. The first arrives within minutes.' : 'They have not come to town. The city manages without.');
@@ -219,12 +219,12 @@ function cast_each(): int
     return (int)$r['n'] < 10 ? MCC_CAST_GUESS : max(1, (int)round((float)$r['each']));
 }
 
-/** How many moves a day, all of them together, the rest of the month's money comes to. */
+/** How many moves a day, all of them together, the rest of the month's money comes to. No day gets more than its even part (cast_may_spend()). */
 function cast_afford(?int $now = null): int
 {
     $now ??= time();
     $left = max(1, (int)ceil(((int)strtotime('first day of next month 00:00', $now) - $now) / 86400));
-    return intdiv(intdiv(max(0, cast_cap() - cast_spent()), $left), cast_each());
+    return intdiv(min(intdiv(max(0, cast_cap() - cast_spent()), $left), intdiv(cast_cap(), (int)date('t', $now))), cast_each());
 }
 
 /** Dollars, from millionths. */
@@ -340,7 +340,7 @@ function cast_staff_page(string $see = '', string $said = ''): string
     $spent = min(100, $s['cap'] > 0 ? (int)round($s['spent'] * 100 / $s['cap']) : 100);
     $out .= "<h4>Money</h4><p class='sr-sum'><span><b>" . cast_dollars($s['spent']) . '</b> spent this month</span><span><b>' . cast_dollars($s['cap']) . '</b> is the most</span><span><b>' . number_format(cast_afford()) . '</b> moves a day, all together, from what is left</span></p>'
         . "<p class='tw-bar'><span class='bar' style='--v:{$spent}%'><i></i></span></p>"
-        . staff_form('staff_twelve.php', 'staff_twelve', staff_field('The most they may cost, in US dollars a month', 'cap', intdiv($s['cap'], 1000000), 'number', '0 to ' . MCC_WRITER_MOST_CAP . '. The most a question could cost is counted before it is asked, so this is never passed.'), 'Set the limit', ['do' => 'cap'], '', $token);
+        . staff_form('staff_twelve.php', 'staff_twelve', staff_field('The most they may cost, in US dollars a month', 'cap', intdiv($s['cap'], 1000000), 'number', '0 to ' . MCC_WRITER_MOST_CAP . '. It is shared out evenly: 155 is about 5 dollars a day. The most a question could cost is counted before it is asked, so this is never passed.'), 'Set the limit', ['do' => 'cap'], '', $token);
     $out .= '<h4>Each of them</h4>';
     $rows = array_column(cast_rows(), null, 'key');
     $coming = array_column($db->all("SELECT `key`, `due`, `why` FROM `v4_cast` WHERE `userid` = 0"), null, 'key');

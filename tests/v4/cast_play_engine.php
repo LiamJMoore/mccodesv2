@@ -236,13 +236,14 @@ if ($part === 'limits') {
     cast_note('mags', 'a letter', '', true, 'mailbox.php', 'letter', 2);
     cast_note('mags', 'a letter', '', true, 'mailbox.php', 'letter', 2);
     check(str_contains((string)$letter('Good evening.'), 'twice'), 'two a day to one person', $letter('Good evening.'));
-    cast_note('mags', 'a letter', '', true, 'mailbox.php', 'letter', $who['rook']);
-    cast_note('mags', 'a letter', '', true, 'mailbox.php', 'letter', $who['ivy']);
-    check(str_contains((string)$letter('Good evening.', cast_full('walt')), 'for players'), 'two a day among themselves, so that players get their answers', $letter('Good evening.', cast_full('walt')));
-    foreach ([$who['rook'], $who['ivy']] as $to) {
-        cast_note('mags', 'a letter', '', true, 'mailbox.php', 'letter', $to);
+    foreach (range(1, MCC_CAST_LETTERS[2]) as $i) {
+        cast_note('mags', 'a letter', '', true, 'mailbox.php', 'letter', $who[$i % 2 ? 'rook' : 'ivy']);
     }
-    check(str_contains((string)$letter('Good evening.', cast_full('walt')), '6 letters'), 'and six altogether', $letter('Good evening.', cast_full('walt')));
+    check(str_contains((string)$letter('Good evening.', cast_full('walt')), 'for players'), 'five a day among themselves, so that players get their answers', $letter('Good evening.', cast_full('walt')));
+    for ($i = (int)$db->value("SELECT COUNT(*) FROM `v4_cast_log` WHERE `key` = 'mags' AND `kind` = 'letter'", [], 0); $i < MCC_CAST_LETTERS[0]; $i++) {
+        cast_note('mags', 'a letter', '', true, 'mailbox.php', 'letter', $who['ivy']);
+    }
+    check(str_contains((string)$letter('Good evening.', cast_full('walt')), MCC_CAST_LETTERS[0] . ' letters'), 'and fifteen altogether', $letter('Good evening.', cast_full('walt')));
     check(cast_allowed('gangs.php?ID=1&action=apply', ['application' => 'I would like to join.'], $id) !== null, 'asking a gang in writing counts as one');
     $db->exec("UPDATE `v4_cast_log` SET `at` = `at` - 86400");
     check($letter('Good evening.') === null, 'tomorrow they start again', $letter('Good evening.'));
@@ -320,6 +321,65 @@ if ($part === 'plans') {
     check(str_contains(cast_public_page(), 'Pike Impossible Motors'), 'and the city can see it');
     $brief = cast_brief(cast_row('vera'), $db->row('SELECT * FROM `users` WHERE `userid` = ?', [$who['vera']]), time());
     check(count($brief['plan'] ?? []) >= 2 && strlen((string)json_encode($brief['plan'])) < 1500, 'it goes with every question, and is short', $brief['plan'] ?? null);
+}
+
+if ($part === 'fortune') {
+    $who = cast_all_here();
+    $all = implode(',', $who);
+    $one = fn (string $q, array $a = []): int => (int)$db->value($q, $a, 0);
+    $now = time();
+    $week = turf_week($now);
+    $db->exec('DELETE FROM `v4_hall_terms`');
+    $db->exec("UPDATE `users` SET `level` = 7, `money` = 5000, `bankmoney` = -1, `cybermoney` = -1, `maxenergy` = 24, `maxbrave` = 17, `maxhp` = 400 WHERE `userid` IN ({$all})");
+    $db->exec('UPDATE `users` SET `bankmoney` = 100000000 WHERE `userid` = ?', [$who['dutch']]);          // given by hand already
+    $db->exec('UPDATE `users` SET `level` = 80 WHERE `userid` = ?', [$who['vera']]);
+    // a player is Don of one city, and a player has voted in another
+    $db->run('INSERT INTO `v4_hall_terms` (`city`, `week`, `userid`, `promise`, `policy`) VALUES (1, ?, 3, ?, ?)', [$week, 'wage', 'wage']);
+    $db->run('INSERT INTO `v4_hall_votes` (`week`, `voter`, `city`, `candidate`, `at`) VALUES (?, 4, 2, 3, 1)', [$week]);
+    $players = $db->all('SELECT * FROM `users` WHERE `userid` IN (2, 3, 4)');
+    hall_state(true);
+    $set['cast_fortune'] = '0';
+    check(cast_fortune($now) === null, 'nobody is given anything until it is time');
+    setting_put('cast_fortune', '1');
+    $n = cast_fortune($now);
+    $low = $db->all("SELECT `username`, `level` FROM `users` WHERE `userid` IN ({$all}) AND (`level` < 50 OR `bankmoney` <> 100000000 OR `energy` < `maxenergy` OR `hp` < `maxhp`)");
+    check($low === [], 'all twelve are level 50 and up with a hundred million in the bank, and whoever had it already has it once', $low);
+    check($one('SELECT `level` FROM `users` WHERE `userid` = ?', [$who['vera']]) === 80 && $one('SELECT `maxhp` - 400 - 50 * (`level` - 7) FROM `users` WHERE `userid` = ?', [$who['mags']]) === 0 && $one('SELECT `strength` FROM `userstats` WHERE `userid` = ?', [$who['mags']]) > 1000, 'nobody goes down, and the bars and the arms go with the level');
+    $terms = array_column($db->all("SELECT `city`, `userid` FROM `v4_hall_terms` WHERE `week` = ? AND `userid` IN ({$all})", [$week]), 'userid', 'city');
+    $cities = count($db->all('SELECT `cityid` FROM `cities`'));
+    check($n === count($terms) && $n >= min(8, $cities - 2) && count(array_unique($terms)) === $n && !isset($terms[1], $terms[2]) && !isset($terms[1]) && !isset($terms[2]), 'each has a city to run, one each', [$n, $terms]);
+    check($one('SELECT `userid` FROM `v4_hall_terms` WHERE `city` = 1 AND `week` = ?', [$week]) === 3, 'and a player who is Don stays Don');
+    check($db->all('SELECT * FROM `users` WHERE `userid` IN (2, 3, 4)') === $players, 'no player has a dollar more or less');
+    $low = array_filter($terms, fn (mixed $id, int $city): bool => $one('SELECT `level` FROM `users` WHERE `userid` = ?', [$id]) < $one('SELECT `cityminlevel` FROM `cities` WHERE `cityid` = ?', [$city]), ARRAY_FILTER_USE_BOTH);
+    check($low === [], 'none of a city they could not get into', $low);
+    if ($terms !== []) {
+        $city = (int)array_key_last($terms);
+        $id = (int)$terms[$city];
+        $GLOBALS['ir'] = $db->row('SELECT * FROM `users` WHERE `userid` = ?', [$id]);
+        check(hall_set_tax($id, $city, 2) === null && hall_decree($id, $city, $db->value('SELECT `policy` FROM `v4_hall_terms` WHERE `city` = ? AND `week` = ?', [$city, $week]) === 'wage' ? 'school' : 'wage') === null, 'they can govern it');
+    }
+    check(cast_fortune($now) === null && $one("SELECT `conf_value` FROM `settings` WHERE `conf_name` = 'cast_fortune'") === 2 && $one("SELECT SUM(`bankmoney`) FROM `users` WHERE `userid` IN ({$all})") === 1200000000, 'and it happens once');
+    // what they do with it
+    $plan = fn (string $k): string => implode(' ', cast_plan(cast_row($k), $db->row('SELECT * FROM `users` WHERE `userid` = ?', [$who[$k]])));
+    check(str_contains($plan('mags'), 'You come from money') && str_contains($plan('mags'), 'Your next company: Airline'), 'the rich are told to buy the giant first', $plan('mags'));
+    $bad = array_filter(cast_people(), fn (array $p): bool => (MCC_FIRMS[$p['grand']]['class'] ?? 0) !== 1 || MCC_FIRMS[$p['grand']]['level'] > 50 || MCC_FIRMS[$p['grand']]['price'] <= MCC_FIRMS[$p['firm']]['price']);
+    check($bad === [] && cast_aim('mags', ['dream' => ['id' => 1]], 50, 50000000)['kind'] === 'ships' && cast_aim('mags', [], 7, 50000000)['kind'] === 'laundry', 'and then a grand company beside it, but not before the level for it', array_keys($bad));
+    check(str_contains($plan('ivy'), 'You are Don of') || str_contains($plan('ivy'), 'take the office yourself'), 'and the quiet ones want the office too', $plan('ivy'));
+    check(str_contains(cast_public_page(), 'born rich'), 'everybody can read that they were given it');
+    // all the money there is
+    $db->exec("DELETE FROM `settings` WHERE `conf_name` = 'econ_money'");
+    unset($set['econ_money']);
+    $m = econ_money($now);
+    $sum = array_sum(array_intersect_key($m, MCC_ECON_MONEY));
+    check($m['all'] === $sum && $m['twelve'] >= 1200000000 && $m['players'] >= $one('SELECT SUM(`money`) FROM `users` WHERE `userid` IN (2, 3, 4)') && $m['was'] === 0, 'all the money there is adds up', $m);
+    $db->exec('UPDATE `users` SET `money` = `money` + 777 WHERE `userid` = 2');
+    $q = $db->num_queries;
+    check(econ_money($now + 60) === $m && $db->num_queries === $q, 'it is counted once in ten minutes, and costs nothing in between');
+    $later = econ_money($now + 700);
+    check($later['all'] - $m['all'] === 777 && $later['players'] - $m['players'] === 777, 'a player\'s dollars are a player\'s', [$m, $later]);
+    check(econ_money($now + 86400 * 2)['was'] === $later['all'] && str_contains(econ_money_html(), 'The Twelve'), 'and the next day it says what it was');
+    $got = cast_page_run($who['mags'], 'GET', 'economy.php', []);
+    check($got['ok'] && str_contains($got['body'], 'All the money there is'), 'it is at the top of the page', $got['why']);
 }
 
 if ($part === 'hall') {
@@ -411,7 +471,7 @@ if ($part === 'hall') {
     $deal = $db->insert('v4_nation_deals', ['slot' => 'test:2', 'kind' => 'trade', 'state' => 'offer', 'a' => 1, 'b' => 2, 'waits' => $who['nina'], 'at' => time()]);
     unset($GLOBALS['mcc_nation_kept']);
     hall_state(true);
-    check(str_contains($plan('nina'), 'nations.php?city=2') && cast_allowed('nations.php?city=2', ['do' => 'say', 'say' => 'ties_no', 'a' => '2', 'id' => (string)$deal], $who['nina']) === null && cast_allowed('nations.php?city=2', ['do' => 'say', 'say' => 'ties_offer', 'a' => '2', 'b' => '1'], $who['nina']) !== null, 'an offer from another city is theirs to answer', $plan('nina'));
+    check(str_contains($plan('nina'), 'nations.php?city=2') && cast_allowed('nations.php?city=2', ['do' => 'say', 'say' => 'ties_no', 'a' => '2', 'id' => (string)$deal], $who['nina']) === null && cast_allowed('nations.php?city=2', ['do' => 'say', 'say' => 'rising_sign', 'id' => '1'], $who['nina']) !== null && cast_allowed('nations.php?city=2', ['do' => 'say', 'say' => 'ties_offer', 'a' => '2', 'b' => '1', 'arg' => 'trade'], $who['nina']) === null && cast_allowed('nations.php?at=laws', ['do' => 'say', 'say' => 'law_vote', 'a' => '2', 'id' => '1', 'arg' => 'for'], $who['nina']) === null, 'an offer from another city is theirs to answer', $plan('nina'));
     $db->exec('DELETE FROM `v4_nation_deals` WHERE `id` = ?', [$deal]);
     check(cast_allowed('disaster.php', ['do' => 'don', 'percent' => '25'], $who['nina']) === null && cast_allowed('disaster.php', ['do' => 'give', 'amount' => '500'], $who['nina']) !== null, 'and so is the Hall\'s fund after a disaster, but not their own money');
     check(raise_player_don(2, time()) === false, 'a resident may be raised in a city one of them runs');
@@ -611,7 +671,10 @@ if ($part === 'money') {
     check(!cast_may_spend($noon) && cast_may_spend($noon + 6 * 3600), 'half the day is not for more than its part, and in the evening there is more');
     $spend((int)($share * 0.6), $noon + 7 * 3600);
     check(!cast_may_spend($noon + 11 * 3600) && cast_may_spend($noon + 86400), 'a day over its share stops, and tomorrow is another day');
-    check(cast_may_spend($noon + 29 * 86400) === true, 'what was not used is there at the end');
+    check(cast_may_spend($noon + 27 * 86400) === true, 'what was not used is there at the end');
+    $late = $noon + 27 * 86400;
+    $spend((int)($share * 1.1), $late - 60);
+    check(!cast_may_spend($late + 11 * 3600), 'and no day has more than its even part, however much is left');
     $db->exec('DELETE FROM `v4_writer_log`');
 }
 
@@ -714,8 +777,24 @@ if ($part === 'off') {
     setting_put('city_closed', '');
     $db->exec("SELECT GET_LOCK('x', 0)");
     $other = new mysqli($_CONFIG['hostname'], $_CONFIG['username'], $_CONFIG['password'], $_CONFIG['database']);
-    $other->query("SELECT GET_LOCK(CONCAT('mcc_cast_', LEFT(MD5(DATABASE()), 16)), 0)");
-    check(cast_round() === 0 && $asked === 2, 'two rounds at once are one');
+    foreach (range(1, MCC_CAST_LANES) as $lane) {
+        $other->query("SELECT GET_LOCK(CONCAT('mcc_cast_', LEFT(MD5(DATABASE()), 16), '_{$lane}'), 0)");
+    }
+    check(cast_round() === 0 && $asked === 2, 'no more rounds at once than there is room for');
+    $other->query("SELECT RELEASE_LOCK(CONCAT('mcc_cast_', LEFT(MD5(DATABASE()), 16), '_2'))");
+    $db->exec("UPDATE `v4_cast` SET `due` = IF(`key` = 'vera', 1, 2000000000), `sitting` = 0, `url` = '', `fails` = 0, `last` = 0");
+    $http = function (string $json) use (&$asked): array {
+        $asked++;
+        return cast_says(CAST_LOOK);
+    };
+    $during = 0;
+    $GLOBALS['mcc_writer_http'] = function (string $json) use ($http, $db, &$during): array {
+        $during = (int)$db->value("SELECT `due` FROM `v4_cast` WHERE `key` = 'vera'");
+        return $http($json);
+    };
+    $moves = cast_round();
+    check($moves >= 1 && $asked === 2 + $moves && $during > time() + MCC_CAST_ROUND_MOST, 'a second one goes on beside the first, and nobody is in both', [$moves, $asked, $during - time()]);
+    $GLOBALS['mcc_writer_http'] = $http;
     $other->close();
 }
 

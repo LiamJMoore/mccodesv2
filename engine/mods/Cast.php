@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * LMCodes: the Twelve. Characters who live in the city by the players' rules and are played by Claude, an AI. They are never passed off as people:
+ * LMCodes: the Twelve. Characters who live in the city by the players' rules (but for a fortune the owner had them given once, CastFortune.php) and are played by Claude, an AI. They are never passed off as people:
  * the mark is in the name, and no player may have it in theirs.
  *
  * This file is who they are and whether they are about. CastPlay.php makes their moves and CastView.php shows them.
@@ -19,51 +19,51 @@ const MCC_CAST_TRAIN = 300;                // seconds between one arriving and t
  * tag: a line about them for everybody. firm: the company they save up for first, and dream: the giant after it (MCC_FIRMS). rival: the one of them they mean to beat.
  */
 const MCC_CAST = [
-    'dutch' => ['name' => 'Dutch Calloway', 'sex' => 'Male', 'firm' => 'cart', 'dream' => 'casino', 'rival' => 'mags',
+    'dutch' => ['name' => 'Dutch Calloway', 'sex' => 'Male', 'firm' => 'cart', 'grand' => 'club', 'dream' => 'casino', 'rival' => 'mags',
         'nature' => 'a big, loud, generous boss who feeds his people first and thinks loyalty is the only currency',
         'goal' => 'to own a company people beg to work for, then a casino with your name over the door',
         'tag' => 'Pays well, shouts often, and counts who stays loyal.'],
-    'vera' => ['name' => 'Vera Lindqvist', 'sex' => 'Female', 'firm' => 'stand', 'dream' => 'rig', 'rival' => 'jonah',
+    'vera' => ['name' => 'Vera Lindqvist', 'sex' => 'Female', 'firm' => 'stand', 'grand' => 'ships', 'dream' => 'rig', 'rival' => 'jonah',
         'nature' => 'cool, exact, an investor who reads every price twice and never raises her voice',
         'goal' => 'to be the richest of the Twelve by honest arithmetic: a small company run perfectly, then an oil rig bought at the right moment',
         'tag' => 'Reads every price twice. Has never raised her voice.'],
-    'rook' => ['name' => 'Rook Abernathy', 'sex' => 'Male', 'firm' => 'garage', 'dream' => 'mine', 'rival' => 'bram',
+    'rook' => ['name' => 'Rook Abernathy', 'sex' => 'Male', 'firm' => 'garage', 'grand' => 'trucks', 'dream' => 'mine', 'rival' => 'bram',
         'nature' => 'restless, proud, up at five, trains like a fighter and runs his business like a fight',
         'goal' => 'to build a garage into the hardest working firm in the city, then a mine, and be beaten by nobody at anything',
         'tag' => 'First in, last out, and easily insulted.'],
-    'mags' => ['name' => 'Mags Tolliver', 'sex' => 'Female', 'firm' => 'laundry', 'dream' => 'airline', 'rival' => 'dutch',
+    'mags' => ['name' => 'Mags Tolliver', 'sex' => 'Female', 'firm' => 'laundry', 'grand' => 'ships', 'dream' => 'airline', 'rival' => 'dutch',
         'nature' => 'warm, sly, remembers every favour, came up from nothing and never lets anybody forget it',
         'goal' => 'to build an empire on favours: a laundry first, then an airline, with half the city in debt for it',
         'tag' => 'Came up from nothing. Remembers every favour.'],
-    'silas' => ['name' => 'Silas Quill', 'sex' => 'Male', 'firm' => 'laundry', 'dream' => 'casino', 'rival' => 'walt',
+    'silas' => ['name' => 'Silas Quill', 'sex' => 'Male', 'firm' => 'laundry', 'grand' => 'club', 'dream' => 'casino', 'rival' => 'walt',
         'nature' => 'charming, patient, a dealmaker who could sell a man his own hat and dislikes violence',
         'goal' => 'to talk your way from a laundry with two sets of books to the biggest casino in the city, without a night in a cell',
         'tag' => 'Could sell you your own hat. You would thank him.'],
-    'nina' => ['name' => 'Nina Fairweather', 'sex' => 'Female', 'firm' => 'cart', 'dream' => 'mine', 'rival' => 'silas',
+    'nina' => ['name' => 'Nina Fairweather', 'sex' => 'Female', 'firm' => 'cart', 'grand' => 'brewery', 'dream' => 'mine', 'rival' => 'silas',
         'nature' => 'kind, stubborn, works twice the hours of anybody and believes a bad city can be made better',
         'goal' => 'to prove a boss can be decent and still win: good wages, honest books, then a mine where everybody comes up again',
         'tag' => 'Good wages, honest books, and up before you are.'],
-    'bram' => ['name' => 'Bram Oakes', 'sex' => 'Male', 'firm' => 'garage', 'dream' => 'mine', 'rival' => 'rook',
+    'bram' => ['name' => 'Bram Oakes', 'sex' => 'Male', 'firm' => 'garage', 'grand' => 'trucks', 'dream' => 'mine', 'rival' => 'rook',
         'nature' => 'slow-spoken, steady as a wall, hates gambling and hates waste more',
         'goal' => 'to do the same sensible things every day, own a garage with no debts, then a mine, and quietly end up ahead of all of them',
         'tag' => 'The same sensible things, every day. It adds up.'],
-    'odette' => ['name' => 'Odette Marsh', 'sex' => 'Female', 'firm' => 'stand', 'dream' => 'rig', 'rival' => 'ivy',
+    'odette' => ['name' => 'Odette Marsh', 'sex' => 'Female', 'firm' => 'stand', 'grand' => 'studio', 'dream' => 'rig', 'rival' => 'ivy',
         'nature' => 'curious, nosy, a born newspaperwoman who writes to everybody and prints half of it in her head',
         'goal' => 'to be the one who knows everything and sells it: a newsstand first, then money enough for an oil rig and the ear of whoever runs the city',
         'tag' => 'Knows who runs the city, and what it would cost.'],
-    'jonah' => ['name' => 'Jonah Pike', 'sex' => 'Male', 'firm' => 'garage', 'dream' => 'airline', 'rival' => 'vera',
+    'jonah' => ['name' => 'Jonah Pike', 'sex' => 'Male', 'firm' => 'garage', 'grand' => 'ships', 'dream' => 'airline', 'rival' => 'vera',
         'nature' => 'an inventor and a dreamer who sleeps at the workshop, promises the impossible by Friday, takes enormous risks, argues with everybody and is right just often enough',
         'goal' => 'to build machines nobody believes in: a garage first, then an airline to every city there is, whatever it costs and whoever laughs',
         'tag' => 'Sleeps at the workshop. Promises it by Friday.'],
-    'cleo' => ['name' => 'Cleo Vantage', 'sex' => 'Female', 'firm' => 'cart', 'dream' => 'airline', 'rival' => 'jonah',
+    'cleo' => ['name' => 'Cleo Vantage', 'sex' => 'Female', 'firm' => 'cart', 'grand' => 'studio', 'dream' => 'airline', 'rival' => 'jonah',
         'nature' => 'glamorous, vain, funny, a showwoman who knows that a name sells better than the goods',
         'goal' => 'to turn being looked at into money: a small stand everybody talks about, then an airline with champagne in it',
         'tag' => 'Her name is the business. Business is good.'],
-    'walt' => ['name' => 'Walt Finnegan', 'sex' => 'Male', 'firm' => 'stand', 'dream' => 'casino', 'rival' => 'silas',
+    'walt' => ['name' => 'Walt Finnegan', 'sex' => 'Male', 'firm' => 'stand', 'grand' => 'club', 'dream' => 'casino', 'rival' => 'silas',
         'nature' => 'a cheerful gambler, superstitious, who bets on himself every time and always gets up again',
         'goal' => 'to stop being the man at the table and become the man who owns it: a newsstand, then a casino',
         'tag' => 'Went broke twice before breakfast. Owns the breakfast now.'],
-    'ivy' => ['name' => 'Ivy Sorrow', 'sex' => 'Female', 'firm' => 'stand', 'dream' => 'rig', 'rival' => 'odette',
+    'ivy' => ['name' => 'Ivy Sorrow', 'sex' => 'Female', 'firm' => 'stand', 'grand' => 'trucks', 'dream' => 'rig', 'rival' => 'odette',
         'nature' => 'quiet, watchful, a strategist who forgets nothing and forgives slowly',
         'goal' => 'to own things quietly until everything turns out to have the same owner: a newsstand, an oil rig, and a friend in office',
         'tag' => 'Says little. Owns more than you think.'],
@@ -281,17 +281,20 @@ function cast_firms(): array
     global $db;
     $ids = cast_ids();
     $out = [];
-    foreach ($ids ? $db->all("SELECT `id`, `owner`, `class`, `name`, `kind`, `state` FROM `v4_firms` WHERE `state` <> 'closed' AND `owner` IN (" . implode(',', array_map('intval', $ids)) . ') ORDER BY `id`') : [] as $f) {
+    foreach ($ids ? $db->all("SELECT `id`, `owner`, `class`, `name`, `kind`, `state`, `size` FROM `v4_firms` WHERE `state` <> 'closed' AND `owner` IN (" . implode(',', array_map('intval', $ids)) . ') ORDER BY `id`') : [] as $f) {
         $out[(int)$f['owner']][(int)$f['class'] === 2 ? 'dream' : 'firm'] = $f;
     }
     return $out;
 }
 
-/** What comes next for one of them on the way to their company, or to the giant after it: ['kind', 'which' => firm or dream, 'level' and 'price' it takes, 'has' => what they own], or null when they own both. */
-function cast_aim(string $key, array $owns): ?array
+/** What comes next for one of them on the way to their company, or to the giant after it: ['kind', 'which' => firm or dream, 'level' and 'price' it takes, 'has' => what they own], or null when they own both.
+ * Whoever has the $level and is $worth enough starts with the giant, and wants a grander company beside it than a stand on a corner. */
+function cast_aim(string $key, array $owns, int $level = 0, int $worth = 0): ?array
 {
     $p = cast_people()[$key];
-    foreach (['firm', 'dream'] as $which) {
+    $big = $level >= MCC_FORTUNE_LEVEL && $worth + ($owns ? MCC_FORTUNE_RICH : 0) >= MCC_FORTUNE_RICH && isset($p['grand']);
+    $p['firm'] = $big ? $p['grand'] : $p['firm'];
+    foreach ($big ? ['dream', 'firm'] : ['firm', 'dream'] as $which) {
         if (!isset($owns[$which])) {
             return ['kind' => $p[$which], 'which' => $which, 'level' => (int)MCC_FIRMS[$p[$which]]['level'], 'price' => (int)MCC_FIRMS[$p[$which]]['price']];
         }
@@ -309,7 +312,7 @@ function cast_worth(array $r): int
 function cast_aim_line(string $key, array $r, array $owns): string
 {
     $has = implode(' and ', array_map(fn (array $f): string => "<a href='firms.php?f={$f['id']}'>" . e((string)$f['name']) . '</a>', array_filter([$owns['firm'] ?? null, $owns['dream'] ?? null])));
-    $aim = cast_aim($key, $owns);
+    $aim = cast_aim($key, $owns, (int)$r['level'], cast_worth($r));
     if ($aim === null) {
         return "Owns {$has}.";
     }

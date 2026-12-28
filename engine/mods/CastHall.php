@@ -5,6 +5,7 @@ declare(strict_types=1);
  * LMCodes: the Twelve and City Hall. Some of them want to be Don, and the rest would sooner know one.
  *
  * They stand by the players' rules: the same level, the same days in town, the same deposit, the same crowds to win over. Four things are theirs alone:
+ *   (once, the owner had Old Man Harrow give them cities to run without a vote: CastFortune.php)
  *   one stands only where no player does, and only one of them in a city;
  *   when a player puts up a poster there, theirs comes down in the same moment, with the deposit, and whoever voted for them has their vote back;
  *   they never vote and never sign against a Don, so nothing players decide is decided by them;
@@ -155,6 +156,11 @@ function cast_hall_letters(int $userid, int $city): array
             break;
         }
     }
+    $bill = nation_bill();
+    $votes = $bill === null ? [] : nation_law_votes($bill['id']);
+    if (isset($votes[$city]) && $votes[$city]['who'] === $userid && $votes[$city]['said'] === 0) {
+        $out[] = "the Dons are voting on a law, and you have not said where you stand (nations.php?at=laws)";
+    }
     return $out;
 }
 
@@ -178,7 +184,7 @@ function cast_hall_plan(array $c, array $u, int $worth, ?int $now = null): array
         ]);
         $gate = string_gate_for($id, $o['don']);
         $do = array_merge(cast_hall_letters($id, $o['don']), $gate !== null && (int)$gate['gate']['player'] !== 2 ? ['people from another city are at the gate, and it is for you to say whether they come in'] : [], $do);
-        $lines[] = 'You are Don of ' . writer_out($s['name']) . " until Monday (cityhall.php?city={$o['don']}). Look in once a day. " . ($do ? 'At your desk: ' . implode('; ', $do) . '.' : 'The desk is clear.');
+        $lines[] = 'You are Don of ' . writer_out($s['name']) . " until Monday (cityhall.php?city={$o['don']}). Look in once a day. " . ($do ? 'At your desk: ' . implode('; ', $do) . '.' : 'The desk is clear.') . ' You decide for this city as you see fit, and answer for it: works, the cut, the policy (once), laws for all the cities, trade, pacts and borders (nations.php?city=' . $o['don'] . ').';
     }
     if ($o['stands'] > 0) {
         $lines[] = 'You are standing for Don of ' . writer_out(city_name($o['stands'])) . '. Crowds and residents decide it: cityhall.php says what each crowd notices, and it only counts if you do it in that city.' . ((int)$u['location'] !== $o['stands'] ? ' You are not there now.' : '');
@@ -191,11 +197,13 @@ function cast_hall_plan(array $c, array $u, int $worth, ?int $now = null): array
         if ((int)$u['level'] >= MCC_KING_LEVEL && (int)$db->value('SELECT `climber` FROM `v4_king_patrons` WHERE `userid` = ?', [$id], 0) === 0) {
             $lines[] = "You would sooner own a Don than be one: {$w['why']}. Pick a resident on their way up and get behind them (kingmaker.php).";
         }
-        return ['lines' => $lines, 'need' => 0];
+        if ((int)$u['level'] < MCC_FORTUNE_LEVEL) {
+            return ['lines' => $lines, 'need' => 0];
+        }
     }
     $days = (int)ceil(((int)$u['signedup'] + MCC_HALL_STAND_DAYS * 86400 - $now) / 86400);
     $short = array_filter([(int)$u['level'] < MCC_HALL_STAND_LEVEL ? 'level ' . MCC_HALL_STAND_LEVEL : '', $worth < MCC_HALL_DEPOSIT ? '$' . number_format(MCC_HALL_DEPOSIT) . ' for the deposit' : '', $days > 0 ? $days . ($days === 1 ? ' more day' : ' more days') . ' in town' : '']);
-    $ask = "You want to be Don: {$w['why']}. ";
+    $ask = $w['wants'] === 'ear' ? 'You are too big now to stand behind anybody: take the office yourself. ' : "You want to be Don: {$w['why']}. ";
     if ($short !== []) {
         $lines[] = $ask . 'To stand you still need ' . implode(' and ', $short) . '.';
         return ['lines' => $lines, 'need' => 0];
