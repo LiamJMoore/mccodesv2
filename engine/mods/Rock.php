@@ -109,6 +109,6 @@ function rock_card(int $userid, string $token): string
     $taken = rock_holder() > 0;
     return "<section class='rock'>" . estate_picture(MCC_ROCK_NAME, 30, [], art_phase()) . "<div><small>Not in the window</small><h4>" . MCC_ROCK_NAME . '</h4><p class="rock-sum">' . money_formatter(MCC_ROCK_PRICE) . '</p>'
         . '<p>A mountain on an island of its own, with the inside taken out and a house put in. Sharks all the way round. Machine guns wherever a machine gun will go. One door, and it opens from the inside.</p>'
-        . '<ul><li>Nobody can attack you, rob you, break in, put a price on you or have you followed</li><li>No plot against Old Man Harrow comes to anything: the vault is under the mountain</li><li>Will bar ' . number_format(MCC_ROCK_WILL) . ', every room there is, and a cellar for the private mint</li></ul>'
+        . '<ul><li>Nobody can attack you, mug you, break in, blackmail you, put a price on you or take your blocks</li><li>No plot against Old Man Harrow comes to anything: the vault is under the mountain</li><li>Will bar ' . number_format(MCC_ROCK_WILL) . ', every room there is, and a cellar for the private mint</li></ul>'
         . ($taken ? '<p>Somebody else has the keys.</p>' : play_form('estate.php?rock', 'estate', "<button name='rock' value='take'>Take the keys</button>", [], '', $token) . '<p class="quiet">It was built for you, so there is nothing to pay. It cannot be sold. The house you have now stays yours, and what you start yourself can still go wrong.</p>') . '</div></section>';
 }
