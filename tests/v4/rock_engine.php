@@ -166,6 +166,30 @@ check($sum() === $all2 && $got === array_sum(array_column(rock_pipes(), 'total')
 check($one('SELECT COUNT(*) FROM `v4_resident_means` WHERE `saved` < 0') === 0 && $one('SELECT COUNT(*) FROM `v4_resident_gangs` WHERE `kitty` < 0') === 0, 'and nobody is below nothing');
 check(rock_pipes_set(1, ['vault' => 3, 'people' => 0, 'gangs' => 0, 'halls' => 0]) === null && $run($now + 86400) === ['vault'] && harrow(true)['vault'] === 0, 'a flood takes the vault to the last dollar, and a tap that is shut is shut');
 
+$now += 3 * 86400;
+$db->exec("UPDATE `v4_rock_pipes` SET `open` = IF(`kind` = 'halls', 2, 0)");
+$other = new mysqli($_CONFIG['hostname'], $_CONFIG['username'], $_CONFIG['password'], $_CONFIG['database']);
+$other->begin_transaction();
+$other->query('SELECT * FROM `v4_hall_fund` WHERE `city` = 1 FOR UPDATE');
+$at = harrow(true)['cavern'];
+$threw = '';
+$GLOBALS['mcc_db_throw'] = true;
+$db->exec('SET SESSION innodb_lock_wait_timeout = 1');
+try {
+    rock_pipes_step($now);
+} catch (Throwable $e) {
+    $threw = $e->getMessage();
+}
+$other->rollback();
+check(str_starts_with($threw, '1205') && harrow(true)['cavern'] === $at && rock_pipes_step($now + 60) === 'halls' && harrow(true)['cavern'] > $at, 'a city hall that is busy is asked again the next minute, not the next day', $threw);
+$db->exec('SET SESSION innodb_lock_wait_timeout = 50');
+$GLOBALS['mcc_db_throw'] = false;
+$now += 3 * 86400;
+$db->exec("UPDATE `v4_rock_pipes` SET `open` = IF(`kind` = 'people', 3, 0)");
+rock_pipes_step($now);
+check(rock_pipes()['people']['down'] > 0 && count($run($now + 86400)) === 2 && $run($now + 86460) === [], 'a round that was left half way is over, and does not take twice');
+$now += 2 * 86400;
+
 echo "\n# out of the cavern\n";
 $c = harrow(true)['cavern'];
 $m = $one('SELECT `money` FROM `users` WHERE `userid` = 1');

@@ -205,21 +205,31 @@ function rock_pipes_step(?int $now = null): string
         return '';
     }
     foreach (rock_pipes() as $kind => $p) {
-        if ($p['open'] < 1 || ($p['down'] === 0 && $p['began'] > $now - MCC_ROCK_ROUND)) {
+        $due = $p['began'] <= $now - MCC_ROCK_ROUND;
+        if ($p['open'] < 1 || ($p['down'] === 0 && !$due)) {
             continue;
         }
-        if ($p['down'] === 0) {            // a new round. Marked first: one that breaks is not begun again every minute
-            if ($db->exec('UPDATE `v4_rock_pipes` SET `began` = ? WHERE `kind` = ? AND `began` = ? AND `down` = 0', [$now, $kind, $p['began']]) !== 1) {
+        $from = $p['down'];
+        if ($due) {            // a new round, and one that was left half way is over. Marked first: one that breaks is not begun again every minute
+            if ($db->exec('UPDATE `v4_rock_pipes` SET `began` = ?, `down` = 0 WHERE `kind` = ? AND `began` = ? AND `down` = ?', [$now, $kind, $p['began'], $from]) !== 1) {
                 continue;
             }
+            $from = 0;
         }
         $percent = MCC_ROCK_PIPES[$kind][2][$p['open']] ?? 0;
-        match ($kind) {
-            'vault' => rock_pipe_vault($now, $percent),
-            'people' => rock_pipe_people($now, $percent, $p['down']),
-            'gangs' => rock_pipe_gangs($now, $percent, $p['down']),
-            'halls' => rock_pipe_halls($now, $percent),
-        };
+        try {
+            match ($kind) {
+                'vault' => rock_pipe_vault($now, $percent),
+                'people' => rock_pipe_people($now, $percent, $from),
+                'gangs' => rock_pipe_gangs($now, $percent, $from),
+                'halls' => rock_pipe_halls($now, $percent),
+            };
+        } catch (Throwable $e) {           // somebody had hold of a row: the round has not begun after all, and the next minute asks again
+            if ($due && (str_starts_with($e->getMessage(), '1205') || str_starts_with($e->getMessage(), '1213'))) {
+                $db->exec('UPDATE `v4_rock_pipes` SET `began` = ? WHERE `kind` = ? AND `began` = ? AND `down` = 0', [$p['began'], $kind, $now]);
+            }
+            throw $e;
+        }
         return $kind;
     }
     return '';
