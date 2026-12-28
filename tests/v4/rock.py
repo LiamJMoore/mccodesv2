@@ -57,7 +57,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 21600))) as srv:
     check(num("SELECT money FROM users WHERE userid = 1") == had + 100000 and num("SELECT cavern FROM v4_harrow") == 500000, "a hundred thousand comes up in the lift")
     him.form(R, {"do": "pocket", "sum": "lots"}, token_from=R)
     him.form(R, {"do": "pocket", "sum": "-7"}, token_from=R)
-    him.form(R, {"do": "pocket", "sum": "50", "verf": "wrong"})
+    him.get(R, {"do": "pocket", "sum": "50", "verf": "wrong"})
     check(num("SELECT cavern FROM v4_harrow") == 500000, "what is not a sum, or was not asked here, brings nothing")
     him.form(R, {"do": "vault", "sum": ""}, token_from=R)
     him.form(R, {"do": "all"}, token_from=R)
