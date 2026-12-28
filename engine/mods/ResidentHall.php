@@ -21,7 +21,7 @@ declare(strict_types=1);
  *
  * WHY PLAYERS DO NOT LOSE BY IT. The whole bloc counts one player's vote (HallCampaign.php), so a player with their own vote and two crowds takes any city from
  * any resident, and where several players vote they decide it. Residents sign no petition against a player, and their Dons can do nothing a player's could not. Money: a
- * lost deposit goes to the city fund, which buys public works and nothing else, and nobody can take a dollar out of it.
+ * lost deposit goes to the city fund, which buys works and city projects, and no player can take a dollar out of it.
  *
  * The limits here are for the host's sake: one city, or four Dons, in one step, and each step is a few short statements.
  */
@@ -307,7 +307,7 @@ function hall_own_mind(array $t): array
     return [$c !== null && $c['policy'] !== $c['own_policy'] ? $c['own_policy'] : (string)$t['policy'], $c !== null && $c['own'] < $c['tax'] ? $c['own'] : (int)$t['tax']];
 }
 
-/** One resident Don sees to one thing. $t: their row in v4_hall_terms with trade and temper; $u: theirs in users. Returns what: tax, decree, build, out, survives or ''. */
+/** One resident Don sees to one thing. $t: their row in v4_hall_terms with trade and temper; $u: theirs in users. Returns what: tax, decree, project, bent, build, out, survives or ''. */
 function hall_resident_rule(array $t, array $u, ?int $now = null): string
 {
     global $db;
@@ -334,6 +334,11 @@ function hall_resident_rule(array $t, array $u, ?int $now = null): string
             return 'decree';
         }
         return '';
+    }
+    // with millions in the fund, something larger, or a hand in the till (CityProjects.php, CityBent.php)
+    $big = city_resident_signs($id, $city, $party, $temper, $u, (int)$db->value('SELECT `balance` FROM `v4_hall_fund` WHERE `city` = ?', [$city], 0), $now);
+    if ($big !== '') {
+        return $big === 'bent' ? 'bent' : 'project';
     }
     // a public work, if there is money for it. The careful keep some back; a feast is for a city that a host can feed in one go
     $fund = (int)$db->value('SELECT `balance` FROM `v4_hall_fund` WHERE `city` = ?', [$city], 0) - (in_array($temper, ['cold', 'nervy'], true) ? 40000 : 0);

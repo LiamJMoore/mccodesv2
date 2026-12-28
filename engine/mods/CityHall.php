@@ -11,7 +11,7 @@ declare(strict_types=1);
  * Residents stand and vote (ResidentHall.php), the city's own characters stand where few others do, and its crowds have a say in the count: HallCampaign.php. If nobody has anybody
  * behind them, a caretaker minds the office: no policy, no cut. The Dons between them make a government: HallTable.php.
  *
- * Money. The Hall is a sink, not an income: nobody can take cash out of a city fund. What it is worth to a player in $
+ * Money. The Hall is a sink, not an income: no player can take cash out of a city fund (a resident or one of the Twelve may try: CityBent.php). With millions in it a Don signs for city projects (CityProjects.php). What it is worth to a player in $
  * a day is $0 at level 5, 20 and 50; what they get is a few percent on what they do anyway. The fund takes in a small
  * weekly grant, gifts, forfeited deposits, and the cut: crime pay in the city goes down by the cut, and the fund is
  * credited with the same share, up to a weekly cap. A Don who built something gets MCC_HALL_STIPEND gold a week, unless

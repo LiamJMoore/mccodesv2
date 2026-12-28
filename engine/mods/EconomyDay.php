@@ -341,6 +341,8 @@ function econ_city(int $city, array $c, array $was, array $w): array
         $homes = $to;
     }
     $homes += (float)array_shift($line);
+    $estates = max((int)($st['e'] ?? 0), (int)($c['new'] ?? 0));         // what the city has built itself (CityProjects.php), each home once
+    $homes += $new ? 0 : $estates - (int)($st['e'] ?? 0);
     $paid = $shown['rent'] - $w['level'] - $w['haste'];                  // what a landlord gets, in money as it is worth
     $begun = $homes * MCC_ECON_MEND * econ_clamp(1 + 9 * $paid, 0, 5) * exp(-0.30 * $w['i']) * (0.4 + 0.6 * $w['credit']);
     $line[] = round($begun, 3);
@@ -405,7 +407,7 @@ function econ_city(int $city, array $c, array $was, array $w): array
         'trade' => (int)econ_clamp(round(1000 * exp($trade)), ...MCC_ECON_TRADE), 'folk' => $folk, 'able' => $able, 'jobs' => $jobs, 'homes' => (int)round($homes * (1 - $lost)), 'building' => (int)round(array_sum($line)), 'money' => (int)$c['money'],
         'strikes' => count($c['struck'] ?? []),
         'st' => ['f' => $free, 'p' => $shown, 'x' => array_filter($empty), 'w' => round($wage, 5), 't' => round($trade, 5), 'h' => round($homes, 3), 'b' => array_map(fn (float $x): float => round($x, 3), $line), 'n' => $st['n'], 'a' => round($wants, 5),
-            'fees' => $w['fees'], 'hit' => $lost > 0 || array_filter($c['hit'] ?? []) ? 1 : 0, 'why' => econ_reasons_kept($flat, 10), 'short' => $short],
+            'fees' => $w['fees'], 'e' => $estates, 'hit' => $lost > 0 || array_filter($c['hit'] ?? []) ? 1 : 0, 'why' => econ_reasons_kept($flat, 10), 'short' => $short],
     ];
 }
 
@@ -545,7 +547,11 @@ function econ_gather(int $day, array $n, int $now): array
         foreach ($cities as $other) {
             $in['miles'][$city][$other] = $city === $other ? 0 : econ_road(travel_miles(travel_place($city), travel_place($other)), $city, $other, $what);
         }
-        $in['now'][$city] += ['hit' => $what['hit'][$city] ?? [], 'lost' => $what['lost'][$city] ?? 0];
+        $hit = $what['hit'][$city] ?? [];
+        foreach (city_projects_prices($city) as $good => $words) {       // what its Don pays for out of the fund
+            $hit[$good] = ($hit[$good] ?? []) + $words;
+        }
+        $in['now'][$city] += ['new' => city_homes($city, $now), 'hit' => $hit, 'lost' => $what['lost'][$city] ?? 0];
     }
     foreach ($db->all("SELECT `city`, `kind`, SUM(`pull`) AS `pull` FROM `v4_firms` WHERE `npc` = 1 AND `state` = 'open' GROUP BY `city`, `kind`") as $r) {
         isset($in['now'][(int)$r['city']]) && $in['now'][(int)$r['city']]['firms'][$r['kind']] = (int)$r['pull'] / 100;
