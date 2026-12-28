@@ -16,7 +16,7 @@ declare(strict_types=1);
  *
  * If the game stood still over a Monday there is no week left to win: it is called off, and every deposit goes back.
  */
-const MCC_VOTE_TAKES = [1 => 900, 2 => 3600, 3 => 21600];      // strength => seconds
+const MCC_VOTE_TAKES = [1 => 900, 2 => 3600, 3 => 21600, 4 => 900, 5 => 3600, 6 => 21600];      // from 4 on it is rigged (StringsRig.php); strength => seconds
 const MCC_VOTE_ROUNDS = 6;
 const MCC_VOTE_LEFT = 3 * 3600;            // this much of the week has to be left after the count, or it is not worth it
 const MCC_VOTE_MS = 150.0;                 // of asking people, in one step
@@ -60,12 +60,15 @@ function string_vote_bar(array $args, bool $lock = false): ?string
     if (!string_vote_cities()) {
         return 'In every city a player has had the office this week, or stands behind whoever has it.';
     }
+    if (string_rigged((int)$args['strength']) && string_rig_seats(array_keys(string_vote_cities())) === []) {
+        return 'None of the Twelve could take a city: they have to be switched on, in town and of the level for it.';
+    }
     return string_player_governs(string_government($lock)) ? 'There is a player in the government, and this could bring it down.' : null;
 }
 
 function string_vote_title(array $args): string
 {
-    return 'An election in ' . count(string_vote_cities()) . ' cities';
+    return (string_rigged((int)$args['strength']) ? 'A rigged election in ' : 'An election in ') . count(string_vote_cities()) . ' cities';
 }
 
 function string_vote_plan(array $args): array
@@ -73,7 +76,10 @@ function string_vote_plan(array $args): array
     $in = string_vote_cities();
     $out = array_diff_key(array_map(fn (array $c): string => $c['name'], hall_state()), $in);
     $held = count(array_filter(array_intersect_key(hall_state(), $in), fn (array $c): bool => $c['don'] > 0));
+    $rig = string_rigged((int)$args['strength']) ? string_rig_seats(array_keys($in)) : [];
     return array_values(array_filter([
+        $rig ? 'It is decided already: ' . implode(', ', array_map(fn (int $city, array $w): string => cast_people()[$w[1]]['name'] . ' in ' . $in[$city], array_keys($rig), $rig)) . '. One of them is Don of Dons as soon as it is counted.' : '',
+        $rig ? 'Where a player puts up a poster the count is honest, and theirs comes down.' : '',
         'These cities vote: ' . implode(', ', $in) . '. The votes are counted at ' . date('H:i', time() + MCC_VOTE_TAKES[(int)$args['strength']]) . '.',
         'whoever wins is Don for the rest of this week, and the Dons then choose a government within the hour or so.',
         $held > 0 ? $held . ($held === 1 ? ' Don who is a resident has' : ' Dons who are residents have') . ' to win again or go.' : '',
@@ -87,8 +93,11 @@ function string_vote_go(int $id, array $args, int $now): array
     $takes = MCC_VOTE_TAKES[$args['strength']];
     $cities = array_keys(string_vote_cities());
     string_vote_set(implode(':', [$id, $now, $now + intdiv($takes * 2, 3), $now + $takes, implode(',', $cities)]));
+    if ($rig = string_rigged((int)$args['strength'])) {
+        string_rig_posters($id, $cities, $now);
+    }
     string_tell('snap', string_line('snap', (string)$id, ['time' => date('H:i', $now + $takes)]), 0);
-    return ['phase' => 'polls', 'next' => $now, 'ends' => $now + $takes, 'st' => ['cities' => $cities, 'week' => turf_week($now), 'n' => 0]];
+    return ['phase' => 'polls', 'next' => $now, 'ends' => $now + $takes, 'st' => ['cities' => $cities, 'week' => turf_week($now), 'n' => 0] + ($rig ? ['rig' => 1] : [])];
 }
 
 /** What hall_snap() reads. '' when none is on. */
@@ -154,7 +163,9 @@ function string_vote_count(array &$s, int $now): int
             $by_city[(int)$c['city']][] = $c;
         }
         $polls = (int)$db->value('SELECT SUM(`votes`) FROM `v4_hall_polls` WHERE `week` = ?', [$key], 0) + (int)$db->value('SELECT COUNT(*) FROM `v4_hall_votes` WHERE `week` = ?', [$key], 0);
-        $folk = hall_settle_new($key, $by_city, $elected, $now, $cities, $week);
+        $rig = isset($s['st']['rig']) ? string_rig_won(array_intersect_key($by_city, array_flip($cities))) : [];
+        $folk = hall_settle_new($key, $by_city, $elected, $now, $cities, $week, $rig);
+        string_rig_table($rig, (int)$s['id'], $week, $now);
         $db->exec('UPDATE `v4_hall_candidates` SET `settled` = 1 WHERE `week` = ?', [$key]);
         string_vote_set('');
         // where a player is Don now: hall_scene() goes by it
@@ -188,6 +199,7 @@ function string_vote_count(array &$s, int $now): int
     [$s['phase'], $s['ends'], $s['st']] = ['talks', $now + MCC_VOTE_TALKS[1], $st];
     hall_state(true);
     hall_announce($elected, $folk);
+    isset($s['st']['rig']) && string_tell('snap', string_line('snap_rig', (string)$s['id']), 0);
     return $now + 5;
 }
 
@@ -197,6 +209,9 @@ function string_vote_talks(array &$s, int $now): int
     global $db;
     if (string_government() !== null || count(dons_seats(true)) < MCC_DONS_LEAST || $now >= $s['ends'] || turf_week($now) !== $s['st']['week']) {
         return 0;
+    }
+    if (isset($s['st']['rig'])) {
+        string_rig_govern((string)$s['st']['week'], $now);
     }
     $db->exec('UPDATE `v4_hall_gov` SET `next` = ? WHERE `week` = ? AND `state` = 0 AND `next` > ?', [$now, $s['st']['week'], $now]);
     dons_step($now);
