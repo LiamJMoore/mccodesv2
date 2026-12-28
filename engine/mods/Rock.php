@@ -71,7 +71,7 @@ function rock_take(int $userid): ?string
         $db->exec('UPDATE `v4_harrow` SET `rock` = ? WHERE `id` = 1', [$userid]);
         marriage_house_sync($userid);
         power_note('city', 'mansion', "There are lights on Blackfin Rock. {$u['username']} has moved in, and the sharks have been told", ['weight' => 3, 'city' => (int)$u['location'], 'who' => $userid]);
-        staff_log("Took the keys to Blackfin Rock [{$userid}]");
+        staff_log("Blackfin Rock: took the keys [{$userid}]");
         return true;
     });
     harrow(true);

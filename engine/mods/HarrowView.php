@@ -509,7 +509,7 @@ function harrow_room_box(array $h, string $token): string
         'rise' => ['Somebody on the way up', 'To what they have put by. They will open something with it, or live well, or both. They will remember who it was, and so will whoever did not get it.', 'Who']];
     $o = "<section class='hx-vault' id='vault'><h4>What is downstairs</h4><p class='hx-big'><b>" . money_formatter($room['vault']) . '</b></p><p>' . ($h['taken'] === 0 ? 'There is a box, and a smell of box. Nothing has come in yet.'
         : money_formatter($h['taken']) . ' has gone down the stairs since you moved in, ' . money_formatter($h['spent']) . ' has come up again' . ($h['lost'] > 0 ? ', and ' . money_formatter($h['lost']) . ' was taken by people who did not ask' : '') . '. ' . ($room['left'] > 0 ? '<strong>' . money_formatter($room['left']) . ' may still leave the house today.</strong> More than a fifth in a day, and somebody would notice the cart.' : 'No more leaves the house today. Somebody would notice the cart.')) . '</p></section>';
-    $o .= "<section id='spend'><h4>What it is for</h4>";
+    $o .= (rock_safe((int)$GLOBALS['userid']) ? "<p><a href='rock.php'>Send it to the island</a>, where nobody can get at it.</p>" : '') . "<section id='spend'><h4>What it is for</h4>";
     $s = resident_settings();
     if (!$s['ready'] || $s['paused']) {
         $o .= '<p>The residents are standing still, and there is nobody to give it to.</p>';

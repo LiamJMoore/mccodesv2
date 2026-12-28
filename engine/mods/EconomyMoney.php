@@ -27,7 +27,7 @@ function econ_money(?int $now = null): array
     // in one question: whoever opens the page waits for it once
     $ask = [
         'residents' => "(SELECT {$own} FROM `users` AS `u` WHERE `u`.`user_level` = 0) + " . $sum('`m`.`saved`', '`v4_resident_means` AS `m` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `m`.`userid` AND `r`.`state` = 1'),
-        'harrow' => $sum('`vault`', '`v4_harrow`'),
+        'harrow' => $sum('`vault` + `cavern`', '`v4_harrow`'),
         'twelve' => "(SELECT {$own} FROM `users` AS `u` WHERE `u`.`userid` IN ({$them})) + " . $put(''),
         'players' => "(SELECT {$own} FROM `users` AS `u` WHERE `u`.`user_level` <> 0 AND `u`.`userid` NOT IN ({$them})) + " . $put('NOT') . ' + ' . $sum('`cash`', '`v4_estate`') . ' + ' . $sum('`vault`', '`v4_islands`'),
         'firms' => $sum('`till`', "`v4_firms` WHERE `state` <> 'closed'"),
