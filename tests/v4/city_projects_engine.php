@@ -58,8 +58,9 @@ $folk = array_map('intval', array_column($db->all('SELECT `r`.`userid` FROM `v4_
 // three shops, and savings for everybody, so that every dollar can be followed
 $db->exec('INSERT IGNORE INTO `v4_resident_means` (`userid`, `at`) SELECT `userid`, UNIX_TIMESTAMP() FROM `v4_residents`');
 foreach ($folk as $i => $id) {
-    $db->exec('UPDATE `users` SET `money` = 5000000 WHERE `userid` = ?', [$id]);
+    $db->exec('UPDATE `users` SET `money` = 5000000, `level` = 30, `jail` = 0, `hospital` = 0 WHERE `userid` = ?', [$id]);
     $f = firm_open($id, 'garage', ['Finch Garage', 'Wren Garage', 'Robin Garage'][$i]);
+    check(is_array($f), 'a shop in the city', $f);
     $db->exec("UPDATE `v4_firms` SET `npc` = 1, `city` = 2, `till` = 0, `opened` = ? WHERE `id` = ?", [time() - 20 * 86400, $f['id']]);
     $db->exec('UPDATE `users` SET `money` = 1000 WHERE `userid` = ?', [$id]);
 }
