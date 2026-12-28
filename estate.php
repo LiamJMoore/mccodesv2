@@ -60,6 +60,11 @@ function estate_buy(int $userid, int $house): string
             $db->exec('UPDATE `v4_mortgages` SET `deed` = ? WHERE `userid` = ? AND `deed` = 0', [$kept, $userid]);
         }
         marriage_house_sync($userid);
+        if ((int) $np['hWILL'] >= MCC_GREAT_HOUSE)
+        {
+            $me = $db->row('SELECT `username`, `location` FROM `users` WHERE `userid` = ?', [$userid]);
+            power_note('city', 'mansion', $me['username'] . ' has bought a great house: ' . $np['hNAME'] . ', for ' . money_formatter($price), ['weight' => 3, 'city' => $me['location'], 'who' => $userid, 'amount' => $price]);
+        }
         return true;
     }))
     {

@@ -27,7 +27,7 @@ staff_records('staff_houses.php', in_str('action', 20, '', $_GET), [
     'lede' => 'A house is known by its will bar, so no two can have the same one. 100 is the shed everybody starts in.',
     'fields' => [
         'hNAME' => ['Name', 'text'],
-        'hPRICE' => ['Price', 'number', 0, 2000000000, 'hint' => 'Whoever lives there can sell it back for this much, so raising it pays them.'],
+        'hPRICE' => ['Price', 'number', 0, 1000000000000, 'hint' => 'Whoever lives there can sell it back for this much, so raising it pays them.'],
         'hWILL' => ['Will bar', 'number', 100, 1000000000],
     ],
     'icon' => fn ($r) => ui_icon('home', 30),
