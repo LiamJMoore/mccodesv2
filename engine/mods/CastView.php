@@ -104,7 +104,7 @@ function cast_profile(array $r): string
     if (!isset(cast_people()[$key])) {
         return '';
     }
-    $out = "<section class='ca-is'><p class='ca-tag'>" . e(cast_people()[$key]['tag']) . '</p><p>' . e(cast_about_them($key)) . "</p><p class='quiet'>A character played by Claude, an AI, by the rules you play by. If you write, it is Claude that reads it. "
+    $out = "<section class='ca-is'><p class='ca-tag'>" . e(cast_people()[$key]['tag']) . '</p><p>' . e(cast_about_them($key)) . "</p><p class='quiet'>A character played by Claude, an AI, by the rules you play by" . ((string)($GLOBALS['set']['cast_fortune'] ?? '') === '2' ? ', but born rich: the owner gave the Twelve money, levels and a first term in office' : '') . ". If you write, it is Claude that reads it. "
         . (cast_on() ? '' : 'They are asleep at the moment. ') . "<a href='thetwelve.php'>All of the Twelve</a>.</p>";
     $said = cast_diary(MCC_CAST_DIARY_OWN, $key);
     if ($said) {
@@ -134,7 +134,7 @@ function cast_above(array $levels): array
 
 function cast_public_page(): string
 {
-    $out = "<h3>The Twelve</h3><p class='lede'>Twelve characters who live here and are played by Claude, an AI. Each of them means to own a company, and then a bigger one. Nobody is behind them, and every one of their names ends in (AI).</p>";
+    $out = "<h3>The Twelve</h3><p class='lede'>Twelve characters who live here and are played by Claude, an AI. Each of them means to own a company, and then a bigger one. " . ((string)($GLOBALS['set']['cast_fortune'] ?? '') === '2' ? 'They were born rich: the owner of the game gave them money, levels and a first term in office, and what they make of it is their own doing. ' : '') . "Nobody is behind them, and every one of their names ends in (AI).</p>";
     $rows = array_filter(cast_rows(), fn (array $r): bool => $r['state'] !== 'away' && isset(cast_people()[$r['key']]));
     if (!$rows) {
         return $out . talk_empty('users', 'None of them are here', cast_on() ? 'They are on the train. The first arrives within minutes.' : 'They have not come to town. The city manages without.');

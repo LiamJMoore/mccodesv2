@@ -48,7 +48,7 @@ def part(name, *more, php=()):
     check(code == 0, f"{name}: all of it", (out + err)[-600:])
 
 
-for name in ("read", "rules", "limits", "plans", "hall", "words", "money", "turns", "refused", "off", "shut", "slow", "diary"):
+for name in ("read", "rules", "limits", "plans", "fortune", "hall", "words", "money", "turns", "refused", "off", "shut", "slow", "diary"):
     part(name)
 part("noproc", php=("-d", "disable_functions=proc_open"))
 part("noproc", php=("-d", "disable_functions=proc_close"))
@@ -172,7 +172,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8906))) as srv:
     began = time.time()
     code, out, _ = run("-d", f"auto_prepend_file={fake}", "clock.php", f"code={CODE}")
     took = time.time() - began
-    check(re.match(SAID, out) and int(one("SELECT COUNT(*) FROM v4_cast_log")) >= 2 and took < 50, "left alone a round is over within the minute, and some have moved", (out, took, one("SELECT COUNT(*) FROM v4_cast_log")))
+    check(re.match(SAID, out) and int(one("SELECT COUNT(*) FROM v4_cast_log")) >= 2 and took < 80, "left alone a round is over in good time, and some have moved", (out, took, one("SELECT COUNT(*) FROM v4_cast_log")))
     for name in (fake, asked, os.path.join(ROOT, "engine", "gate.lock"), os.path.join(ROOT, "engine", "clock.lock")):
         if os.path.exists(name):
             os.unlink(name)

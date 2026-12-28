@@ -43,7 +43,7 @@ const MCC_CAST_PAGES = [
     // looking round
     'achievements.php' => 'do:past', 'announcements.php' => '', 'back.php' => '', 'bars.php' => '', 'battletent.php' => '', 'books.php' => '', 'bounties.php' => '', 'casino.php' => '', 'cinema.php' => '', 'cityhall.php' => 'do:stand build decree tax say gate',
     'contests.php' => '', 'dynasties.php' => '', 'economy.php' => '', 'edge.php' => '', 'events.php' => '', 'explore.php' => '', 'fame.php' => '', 'follow.php' => '', 'founders.php' => '', 'gamerules.php' => '', 'gangwars.php' => '', 'halloffame.php' => '',
-    'helptutorial.php' => 'only:guide', 'history.php' => '', 'hub.php' => '', 'index.php' => 'only:guide', 'ladders.php' => '', 'ledger.php' => '', 'loggedin.php' => '', 'nations.php' => 'say:ties_yes ties_no law_take', 'nature.php' => '', 'newspaper.php' => '', 'power.php' => '', 'world.php' => '', 'record.php' => '',
+    'helptutorial.php' => 'only:guide', 'history.php' => '', 'hub.php' => '', 'index.php' => 'only:guide', 'ladders.php' => '', 'ledger.php' => '', 'loggedin.php' => '', 'nations.php' => 'say:ties_yes ties_no ties_offer ties_border ties_letter law_vote law_take law_bill law_off peace_table', 'nature.php' => '', 'newspaper.php' => '', 'power.php' => '', 'world.php' => '', 'record.php' => '',
     'search.php' => '', 'searchlocation.php' => '', 'searchname.php' => '', 'stats.php' => '', 'stories.php' => '', 'targets.php' => '', 'thetwelve.php' => '', 'underworld.php' => '', 'userlist.php' => '', 'usersonline.php' => '', 'viewuser.php' => '', 'welcome.php' => '', 'wire.php' => '',
     // work, school and getting stronger
     'criminal.php' => 'do:press plan choose kit elder after c', 'gym.php' => 'only:stat amnt join at wind all', 'job.php' => 'do:join promote quit start act offer poach fork piece mate', 'education.php' => 'do:attend board copy hush sit peek move begin answer thesis hand course',
@@ -1165,7 +1165,15 @@ function cast_plan(array $c, array $u): array
     foreach ($mine as $f) {
         $out[] = 'You own ' . writer_out((string)$f['name']) . " (business.php?f={$f['id']}). " . ($f['state'] === 'quiet' ? 'Its shutters are down and it earns nothing. Before anything else, put money in its till for what is owed and open it again.' : 'Look in once a day: orders, prices, people, repairs.');
     }
-    $aim = cast_aim($key, $mine);
+    $aim = cast_aim($key, $mine, (int)$u['level'], $worth);
+    if ($worth >= MCC_FORTUNE_RICH) {
+        array_unshift($out, 'You come from money, and you mean to run this city. Money asleep in a bank impresses nobody: put it to work. Own the biggest companies there are, make them bigger, fill every post at a good wage, and hold the office.');
+        foreach ($mine as $f) {
+            if ((int)$f['size'] < MCC_FIRM_SIZE_MAX && $f['state'] !== 'quiet') {
+                $out[] = writer_out((string)$f['name']) . " is size {$f['size']} of " . MCC_FIRM_SIZE_MAX . ". Put money in its till and build it bigger (business.php?f={$f['id']}&t=office), then hire for the new places.";
+            }
+        }
+    }
     if ($aim !== null) {
         $name = MCC_FIRMS[$aim['kind']]['name'];
         $short = array_filter([(int)$u['level'] < $aim['level'] ? 'level ' . $aim['level'] : '', $worth < $aim['price'] ? '$' . number_format($aim['price'] - $worth) . ' more' : '']);
@@ -1496,6 +1504,7 @@ function cast_round(?int $now = null): int
             $db->run('SET SESSION wait_timeout = 120');                                      // the database must still be there when an answer has taken its time. A plain number: MySQL 8 takes nothing it has to work out
         }
         cast_move_in($now);
+        cast_fortune($now);
         if ((!writer_key_real() && !isset($GLOBALS['mcc_writer_http'])) || (int)($set['cast_hold'] ?? 0) > $now) {
             return 0;
         }

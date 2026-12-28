@@ -510,6 +510,7 @@ function econ_page(array $ir): string
         $lines = econ_view_log(0, MCC_ECON_VIEW_LINES, in_int('before', 0, $_GET));
         return $o . "<p class='lede'>What happened to prices, pay and money, as it was written down at the time.</p>" . econ_view_log_html($lines, $names, 0, 4) . (count($lines) === MCC_ECON_VIEW_LINES ? "<p><a class='btn ghost' href='economy.php?v=record&amp;before=" . (int)end($lines)['id'] . "'>Further back</a></p>" : '');
     }
+    $o .= $v === 'now' ? econ_money_html() : '';
     $rows = function_exists('econ_rows') ? econ_rows() : [];
     $all = $rows[0] ?? null;
     if ($all === null || (int)$all['folk'] < 1) {
