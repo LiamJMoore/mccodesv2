@@ -156,7 +156,7 @@
 
 /* city projects: what has been built, drawn, and a line for each */
 .projects{margin-top:30px;scroll-margin-top:90px}
-.pj-art{display:block;width:100%;height:clamp(150px,20vw,230px);background:#15161C;border:1px solid var(--line);border-radius:var(--r) var(--r) 0 0}
+.pj-art{overflow-x:auto;background:#15161C;border:1px solid var(--line);border-radius:var(--r) var(--r) 0 0}
 .pj-on{list-style:none;margin:0 0 16px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:0 28px}
 .pj-on li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-content:start;padding:12px 0;border-bottom:1px solid var(--line)}
 .pj-on b{font:900 21px/1.1 var(--disp);overflow-wrap:anywhere}.pj-on small{grid-column:1/-1;color:var(--mute);font-size:14px}
@@ -165,6 +165,8 @@
 .projects .works em{color:var(--acc3)}.projects .works li small{display:block;color:var(--mute)}
 .projects .desk .row{display:flex;flex-wrap:wrap;gap:8px}.projects .desk>form{display:block}
 .pj-bent{padding:12px 14px;border:1px dashed var(--bad);border-radius:var(--r2)}
+
+.pj-art svg{display:block;width:100%;height:auto}
 
 /* past Dons in their frames */
 .stairs ol{list-style:none;display:flex;flex-wrap:wrap;gap:22px 26px;margin:0;padding:0}

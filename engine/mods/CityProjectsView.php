@@ -91,7 +91,7 @@ function city_projects_picture(array $rows, int $city, string $name): string
     }
     $r = art_random($city * 53 + 7);
     $w = max(620, count($show) * 158 + 40);
-    $o = "<svg class='pj-art' viewBox='0 0 {$w} 190' preserveAspectRatio='xMidYMax meet' role='img' aria-label='What " . e($name) . " has built'><path d='M0 0h{$w}v190H0z' fill='#15161C'/>";
+    $o = "<div class='pj-art' tabindex='0' role='region' aria-label='What " . e($name) . " has built'><svg style='min-width:" . count($show) * 115 . "px' viewBox='0 0 {$w} 190' aria-hidden='true'><path d='M0 0h{$w}v190H0z' fill='#15161C'/>";
     for ($x = -20; $x < $w; $x += $r(34, 60)) {
         $h = $r(26, 74);
         $o .= "<path d='M{$x} 164v-{$h}h" . $r(26, 52) . "v{$h}z' fill='#1E2029'/>";
@@ -99,7 +99,7 @@ function city_projects_picture(array $rows, int $city, string $name): string
     foreach ($show as $i => $p) {
         $o .= "<g transform='translate(" . (int)round(($i + 0.5) * $w / count($show)) . " 164)'>" . city_project_art($p['kind'], $p['on'], $r) . '</g>';
     }
-    return $o . "<path d='M0 164h{$w}v26H0z' fill='#0E0E11'/></svg>";
+    return $o . "<path d='M0 164h{$w}v26H0z' fill='#0E0E11'/></svg></div>";
 }
 
 /** What is on in a city, for the page: open, going up, or paid out in the last week, the newest first, statues for good. One query, and city_project_bar() has its answers from it too. */
