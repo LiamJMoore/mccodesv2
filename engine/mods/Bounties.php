@@ -106,7 +106,7 @@ function bounty_place(int $placer, int $target, int $amount, bool $anonymous = f
         return 'There is no such player.';
     }
     if (rock_safe($target)) {
-        return rock_no($by);
+        return rock_no($placer);
     }
     $new = fair_new_until($them, (int)$them['broke'], $now);
     if ($new > 0) {

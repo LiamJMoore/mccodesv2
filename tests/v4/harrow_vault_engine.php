@@ -350,7 +350,9 @@ $was = $one('SELECT `maxwill` FROM `users` WHERE `userid` = 1');
 $p = $fresh(25, 700);
 check(rock_take(1) === null && rock_safe(1) && !rock_safe(4) && rock_take(4) === 'Somebody else has the keys.', 'one of them has the keys, and nobody else can');
 $m0 = $money();
-harrow_plot_hour($p['due']);
+for ($now = $t + 3600; $now < $p['due'] + 3600; $now += 3600) {
+    harrow_plot_hour(min($now, $p['due']));
+}
 $h = harrow(true);
 $end = harrow_plots_past(1)[0];
 check(harrow_plot(true) === null && $end['how'] === 'nothing' && $end['took'] === 0 && $h['vault'] === 80000000 && $h['rate'] === 25 && $h['cap_until'] <= time() && $money() <= $m0 && $adds(), 'the day comes, and they get nothing: not a dollar, and no promise', [$end, $h]);
@@ -359,7 +361,7 @@ check($said !== '' && !str_contains($said, 'Blackfin'), 'the street is not told 
 $raid = ['userid' => 1, 'raid_at' => time(), 'raid_told' => 0, 'shut_until' => 0, 'eyes' => 10000, 'till' => 5000];
 $them = fn (int $id): array => $db->row('SELECT * FROM `users` WHERE `userid` = ?', [$id]);
 check(racket_raid($raid)[1] === ['dry', 0] && racket_raid($raid)[0]['till'] === 5000, 'the police find nothing');
-check(fight_refusal($them(4), $them(1)) !== null && nw_out_of_reach($them(1), time()) !== null && dirt_shielded($them(1), 4) !== null && is_string(minder_bribe(4, 1)) && in_array(bounty_place(4, 1, 1000000), [rock_no(4)], true) && in_array(break_start(4, 1), [rock_no(4)], true), 'nobody can fight them, hire for them, lean on them, buy their guard, price them or break in');
+check(fight_refusal($them(4), $them(1)) !== null && nw_out_of_reach($them(1), time()) !== null && dirt_shielded($them(1), 4) !== null && is_string(minder_bribe(4, 1)) && in_array(bounty_place(4, 1, 1000000), [rock_no(4)], true) && in_array(break_start(4, 1, 0), [rock_no(4)], true), 'nobody can fight them, hire for them, lean on them, buy their guard, price them or break in');
 check(rock_leave(1) === null && !rock_safe(1) && harrow()['rock'] === 0, 'and it is over when they leave');
 $db->exec('DELETE FROM `v4_deeds` WHERE `owner` = 1');
 $db->exec('UPDATE `users` SET `maxwill` = ? WHERE `userid` = 1', [$was]);

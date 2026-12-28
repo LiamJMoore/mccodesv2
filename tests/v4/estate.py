@@ -315,7 +315,7 @@ with Server(PORT) as srv:
     together([(admin, "/estate.php", {"rock": "take"})] * 3)
     check(num("SELECT maxwill FROM users WHERE userid = 1") == 12000 and num("SELECT rock FROM v4_harrow") == 1 and money(1) == 5, "the keys change hands, and no money does")
     check(num("SELECT COUNT(*) FROM v4_deeds WHERE owner = 1 AND will = 850") == 1 and num("SELECT COUNT(*) FROM houses WHERE hWILL = 12000") == 1, "the old house is kept, once")
-    check(num("SELECT COUNT(*) FROM v4_power_log WHERE kind = 'mansion' AND who = 1") == 1 and num("SELECT COUNT(*) FROM v4_power_log WHERE kind = 'mansion' AND who = 1 AND text LIKE '%Harrow%'") == 0, "the city hears once, and hears nothing of Old Man Harrow")
+    check(num("SELECT COUNT(*) FROM v4_power_log WHERE kind = 'mansion' AND who = 1") == 1 and num("SELECT COUNT(*) FROM v4_power_log WHERE kind = 'mansion' AND who = 1 AND line LIKE '%Harrow%'") == 0, "the city hears once, and hears nothing of Old Man Harrow")
     check("Nobody can touch you here" in admin.get("/estate.php")[2] and "Blackfin Rock" in p1.get("/viewuser.php?u=1")[2], "it is theirs, and their profile says so")
     act(admin, "/estate.php?sellhouse", **{})
     rid = num("SELECT hID FROM houses WHERE hWILL = 12000")
