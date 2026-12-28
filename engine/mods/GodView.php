@@ -413,7 +413,7 @@ function god_room_says(array $w): array
 {
     $n = count($w['strings']);
     $h = $w['harrow'];
-    return ['staff_strings.php' => $n > 0 ? "{$n} being pulled" : '', 'staff_harrow.php' => (int)$h['asks'] . ' in the hundred. ' . rtrim((string)$h['mood'], '.'), 'staff_harrow.php?at=desk' => null,
+    return ['staff_strings.php' => $n > 0 ? "{$n} being pulled" : '', 'staff_harrow.php' => (int)$h['asks'] . ' in the hundred. ' . rtrim((string)$h['mood'], '.'), 'staff_harrow.php?at=desk' => ($n = city_asks_waiting()) > 0 ? $n . ' asking for money' : null,
         'staff_residents.php' => god_room_paused() ? 'Standing still' : number_format($w['here']) . ' here' . (($to = (int)($GLOBALS['set']['resident_target'] ?? 0)) > $w['here'] ? ', ' . number_format($to - $w['here']) . ' on their way' : ''),
         'staff_twelve.php' => cast_on() ? god_show_n(count(cast_ids()), 'about', 'about') . ', ' . cast_dollars(cast_spent()) . ' of ' . cast_dollars(cast_cap()) . ' this month' : ''];
 }

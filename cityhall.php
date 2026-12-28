@@ -16,7 +16,7 @@ if (!isset($cities[$city])) {
 }
 $said = '';
 if (isset($_POST['verf'])) {
-    $do = in_choice('do', ['vote', 'stand', 'give', 'build', 'decree', 'tax', 'recall', 'say', 'gate', 'project', 'bent'], '', $_POST);
+    $do = in_choice('do', ['vote', 'stand', 'give', 'build', 'decree', 'tax', 'recall', 'say', 'gate', 'project', 'bent', 'put', 'ask'], '', $_POST);
     if (!verify_csrf_code('cityhall', in_str('verf', 64, '', $_POST))) {
         $said = play_expired();
     } elseif (in_array($do, ['vote', 'stand'], true) && !in_array(in_str('ballot', 12, '', $_POST), ['', hall_ahead($here)], true)) {       // the page is from before an election was called, or from before it was over
@@ -59,6 +59,14 @@ if (isset($_POST['verf'])) {
     } elseif ($do === 'bent') {
         $why = city_bent_take($userid, $city, in_str('size', 12, '', $_POST));
         $said = $why === null ? play_outcome('win', 'It fits under a coat', 'It is in your pocket. Nobody has counted it yet.') : play_outcome('info', 'Not today', $why);
+    } elseif ($do === 'put') {
+        $amount = str_starts_with(in_str('amount', 20, '', $_POST), '-') ? 0 : in_int('amount', 0, $_POST);
+        $why = city_put($userid, $city, $amount);
+        $said = $why === null ? play_outcome('win', 'In the city fund', money_formatter($amount) . ' of your own. The clerk stood up to write it down.') : play_outcome('info', 'Nothing put in', $why);
+    } elseif ($do === 'ask') {
+        $amount = str_starts_with(in_str('amount', 20, '', $_POST), '-') ? 0 : in_int('amount', 0, $_POST);
+        $why = city_ask($userid, in_str('for', 8, '', $_POST), $amount, in_str('line', 160, '', $_POST));
+        $said = $why === null ? play_outcome('win', 'It is under his door', 'He answers when he answers.') : play_outcome('info', 'Not sent', $why);
     } elseif ($do === 'gate') {
         $says = in_choice('says', ['in', 'half', 'shut'], '', $_POST);
         $why = string_gate_player($userid, $city, $says);
@@ -144,6 +152,9 @@ if ($gate !== null) {
 
 // ---- what the city builds with millions (engine/mods/CityProjects.php)
 echo city_projects_html($c, $city, $is_don, $form, $userid, (int)$ir['user_level'] === 2, $now);
+if (cast_is($userid)) {
+    echo "<section class='projects'>" . city_asks_html($ir, $city, $is_don, $form, $now) . '</section>';
+}
 
 // ---- the government of all the cities
 $say = '';
