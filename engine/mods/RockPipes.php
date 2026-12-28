@@ -280,11 +280,11 @@ function rock_cavern_art(int $money, array $pipes): string
     $h = $money < 1 ? 0 : (int)min(150, 14 + 13 * max(0, log10($money) - 4));
     if ($h > 0) {
         $top = 284 - $h;
-        $o .= $p("M60 284q90-" . intdiv($h, 3) . ' 170-' . intdiv($h * 2, 3) . " 90-{$h} 170-{$h}t170 {$h}q90 0 170 0z", '#C8932A', '') . $p("M150 284q80-" . intdiv($h, 3) . " 150-" . intdiv($h, 2) . ' 60-' . intdiv($h, 3) . ' 110-' . intdiv($h, 3) . ' 90 0 150 ' . intdiv($h, 2) . 't120 ' . intdiv($h, 3) . 'z', '#E3B53A');
+        $o .= $p("M50 284C220 284 270 {$top} 400 {$top}S580 284 750 284z", '#C8932A') . $p('M130 284C260 284 300 ' . (284 - intdiv($h * 6, 10)) . ' 380 ' . (284 - intdiv($h * 6, 10)) . 'S540 284 690 284z', '#E3B53A');
         $r = art_random(77);
         for ($i = 0; $i < 26; $i++) {
-            $cx = $r(150, 650);
-            $o .= "<circle cx='{$cx}' cy='" . (280 - $r(0, (int)($h * 0.5 * (1 - abs($cx - 400) / 330)))) . "' r='4' fill='#F7DC86'/>";
+            $cx = $r(230, 560);
+            $o .= "<circle cx='{$cx}' cy='" . (280 - $r(0, (int)($h * 0.45 * max(0, 1 - abs($cx - 385) / 170)))) . "' r='4' fill='#F7DC86'/>";
         }
     }
     return "<svg class='cavern' viewBox='0 0 800 300' role='img' aria-label='A cavern under the mountain, with four pipes coming through the roof'>" . $o . $p('M0 280h800v20H0z', '#15181E') . '</svg>';
