@@ -240,7 +240,12 @@ check($steps > 0 && $m === ['step' => ['other' => 5], 'econ' => ['done' => $toda
 $db->exec('UPDATE `v4_econ_days` SET `came` = 7 WHERE `day` = ? AND `city` = ?', [$today, $cities[0]]);
 $again = $e = ['done' => 0, 'day' => $today, 'at' => 0, 'part' => 0, 'n' => [], 'p' => [], 'bad' => 0];
 $GLOBALS['mcc_econ_rows'] = [];
+while ($e['at'] < 2) {                                 // once more first: the day ended with people moving, and whoever moved is counted where they live now
+    econ_piece($e, $today, $now);
+}
 $was = econ_rows();
+$e = $again;
+$GLOBALS['mcc_econ_rows'] = [];
 while ($e['at'] < 2) {
     econ_piece($e, $today, $now);
 }
