@@ -12,6 +12,7 @@ return ['lines' => [
     'taken_few' => ['{who} and {n} more were taken in one night. {gang} woke up with a good many chairs and nobody sure of the order.', 'The police called on {who}, and on {n} more at the same address. {gang} are learning each other\'s names again.'],
     'snap' => ['There is an election today. Nobody at any Hall will say who called it, and everybody at every Hall is standing in it.', 'The ballot boxes are out, and it is not even Monday. Voting is on at every City Hall until {time}.'],
     'snap_off' => ['There is no election after all. The posters are coming down, and the deposits are going back.', 'The election is off. The boxes have been put away with the votes still in them.'],
+    'snap_rig' => ['More people voted today than live here. The clerks have counted twice, and gone home early.', 'Nobody can be found who voted for the winners, and the winners have nine votes in ten.', 'Several streets that were pulled down years ago turned out in great numbers today.'],
     'snap_fall' => ['The cities have voted, and the table was laid for somebody else.', 'Half the chairs have new people in them.'],
     'fall' => ['The vote was about drains.', 'Somebody read the minutes out loud.', 'Two partners found out what the third had promised.'],
 

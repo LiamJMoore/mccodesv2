@@ -687,7 +687,7 @@ function hall_announce(array $elected, array $folk): int
  * $elected and returns [city => name] of the characters who did. $only: these cities, for an election called in the middle of a week: whoever wins takes the office for the rest of $term,
  * from a caretaker, a character or a resident, and never from a player.
  */
-function hall_settle_new(string $week, array $by_city, array &$elected, int $now, ?array $only = null, string $term = ''): array
+function hall_settle_new(string $week, array $by_city, array &$elected, int $now, ?array $only = null, string $term = '', array $rig = []): array
 {
     global $db;
     $votes = hall_folk_votes($week);
@@ -703,6 +703,7 @@ function hall_settle_new(string $week, array $by_city, array &$elected, int $now
         $posters = $by_city[$city] ?? [];
         usort($posters, fn (array $a, array $b): int => [(int)$a['at'], (int)$a['userid']] <=> [(int)$b['at'], (int)$b['userid']]);
         $race = hall_count($city, $week, $posters, $votes[$city] ?? [], $favour[$city] ?? [], 7, $polls[$city] ?? []);
+        $race = isset($rig[$city]) ? string_rig_race($race, $rig[$city]) : $race;                  // StringsRig.php
         $won = $race['won'];
         if ($won !== null && $only !== null) {
             hall_seat($city, $term);
