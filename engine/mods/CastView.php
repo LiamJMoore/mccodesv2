@@ -219,12 +219,12 @@ function cast_each(): int
     return (int)$r['n'] < 10 ? MCC_CAST_GUESS : max(1, (int)round((float)$r['each']));
 }
 
-/** How many moves a day, all of them together, the rest of the month's money comes to. */
+/** How many moves a day, all of them together, the rest of the month's money comes to. No day gets more than its even part (cast_may_spend()). */
 function cast_afford(?int $now = null): int
 {
     $now ??= time();
     $left = max(1, (int)ceil(((int)strtotime('first day of next month 00:00', $now) - $now) / 86400));
-    return intdiv(intdiv(max(0, cast_cap() - cast_spent()), $left), cast_each());
+    return intdiv(min(intdiv(max(0, cast_cap() - cast_spent()), $left), intdiv(cast_cap(), (int)date('t', $now))), cast_each());
 }
 
 /** Dollars, from millionths. */
@@ -340,7 +340,7 @@ function cast_staff_page(string $see = '', string $said = ''): string
     $spent = min(100, $s['cap'] > 0 ? (int)round($s['spent'] * 100 / $s['cap']) : 100);
     $out .= "<h4>Money</h4><p class='sr-sum'><span><b>" . cast_dollars($s['spent']) . '</b> spent this month</span><span><b>' . cast_dollars($s['cap']) . '</b> is the most</span><span><b>' . number_format(cast_afford()) . '</b> moves a day, all together, from what is left</span></p>'
         . "<p class='tw-bar'><span class='bar' style='--v:{$spent}%'><i></i></span></p>"
-        . staff_form('staff_twelve.php', 'staff_twelve', staff_field('The most they may cost, in US dollars a month', 'cap', intdiv($s['cap'], 1000000), 'number', '0 to ' . MCC_WRITER_MOST_CAP . '. The most a question could cost is counted before it is asked, so this is never passed.'), 'Set the limit', ['do' => 'cap'], '', $token);
+        . staff_form('staff_twelve.php', 'staff_twelve', staff_field('The most they may cost, in US dollars a month', 'cap', intdiv($s['cap'], 1000000), 'number', '0 to ' . MCC_WRITER_MOST_CAP . '. It is shared out evenly: 155 is about 5 dollars a day. The most a question could cost is counted before it is asked, so this is never passed.'), 'Set the limit', ['do' => 'cap'], '', $token);
     $out .= '<h4>Each of them</h4>';
     $rows = array_column(cast_rows(), null, 'key');
     $coming = array_column($db->all("SELECT `key`, `due`, `why` FROM `v4_cast` WHERE `userid` = 0"), null, 'key');

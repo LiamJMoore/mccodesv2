@@ -15,18 +15,19 @@ declare(strict_types=1);
  *   Buying from players is the one way money of theirs reaches one: at a shop's price at most, and for a small part of a day's pay (cast_dear()).
  *   A refused key, a silent service, a month's money that is gone, an update on its way in: they stop, and the game does not notice.
  */
-const MCC_CAST_ROUND = 18;                 // seconds into a round in which another move may begin...
-const MCC_CAST_ROUND_MOST = 48;            // ...and when it is over whatever happens: an answer may take 25 of them, and pages have the rest
+const MCC_CAST_ROUND = 50;                 // seconds into a round in which another move may begin...
+const MCC_CAST_ROUND_MOST = 80;            // ...and when it is over whatever happens: an answer may take 25 of them, and pages have the rest
+const MCC_CAST_LANES = 2;                  // rounds at the same time: one may still be at it when the clock's next minute comes
 const MCC_CAST_WAIT = 25;                  // seconds a page of theirs may take, and then it is stopped
 const MCC_CAST_BYTES = 3000000;            // and how long it may be
 const MCC_CAST_SHOW = 6000;                // characters of a page that are read at a time...
 const MCC_CAST_SHOW_BYTES = 12000;         // ...and what they may come to when they are sent: a page of quotation marks is four times as long there as it looks
 const MCC_CAST_KEEP = 40000;               // characters of it that are kept, for reading on
 const MCC_CAST_TOKENS = 1200;              // for one answer
-const MCC_CAST_SITTING = 8;                // moves before they get up
+const MCC_CAST_SITTING = 20;               // moves before they get up
 const MCC_CAST_FRESH = 600;                // seconds the page in front of them is good for. Then the codes on it have run out
-const MCC_CAST_REST = [15, 360, 50];       // minutes away: least, most, and when they do not say
-const MCC_CAST_LETTERS = [6, 2, 2];        // letters a day each, to one person, and to the others of the Twelve: most are kept for answering players
+const MCC_CAST_REST = [3, 45, 8];          // minutes away: least, most, and when they do not say
+const MCC_CAST_LETTERS = [15, 2, 5];       // letters a day each, to one person, and to the others of the Twelve: most are kept for answering players
 const MCC_CAST_LETTER_LONG = 600;          // characters
 const MCC_CAST_FIGHTS = 3;                 // attacks on people a day each, and never one that any of the Twelve has hit in the last 24 hours: somebody could ask them all
 const MCC_CAST_SPEND = 15;                 // percent of a day's pay (days_share()) that one may spend on things players sell in a day, and that one player may have from all of them
@@ -94,7 +95,8 @@ On the page a link looks like: Gym [12]. A form starts with [FORM 5] and its fie
 Answer with one move.
 - do "press": n is the number of the link or form. For a form, fields holds the fields you fill in, each as name and value, and the button if there are several with names. Leave out what may stay as it is. For a list give the part before the = sign.
 - do "look": page is a page of the game, such as gym.php, criminal.php, job.php, bank.php, shops.php, mailbox.php, explore.php (a map of everything) or index.php (home). Give "more" to read on where a long page was cut.
-- do "rest": when energy and nerve are used up or there is nothing worth doing. minutes says for how long.
+- do "rest": when energy and nerve are used up or there is nothing worth doing. minutes says for how long, from 3 to 45.
+You are busy people and the day is long. When energy and nerve are gone there is still your company to run, goods to buy in one place and sell in another, a course, shares, an election, a letter to answer. Rest only when none of that is worth doing, and then for a few minutes.
 Fill in what a move does not need with "", 0 or [].
 "note" replaces what you wrote down for yourself: plans, prices, people, what works. Under 600 characters. Send "" to keep what you have.
 
@@ -1217,7 +1219,7 @@ function cast_brief(array $c, array $u, int $now): array
 
 /* ---- the clock's part ---- */
 
-/** Whether there is money for a move now: what is left of the month is spread over its days, and a day's over its hours, with little for the night. $room: for how many more after it, too. */
+/** Whether there is money for a move now: what is left of the month is spread over its days, none of which gets more than its even part of the limit (a limit raised late in a month is no reason to spend it all that week), and a day's over its hours, with little for the night. $room: for how many more after it, too. */
 function cast_may_spend(int $now, int $room = 0): bool
 {
     global $db;
@@ -1231,7 +1233,7 @@ function cast_may_spend(int $now, int $room = 0): bool
     $days = max(1, (int)round(((int)strtotime('first day of next month 00:00', $now) - $today) / 86400));
     $h = ($now - $today) / 86400;
     $part = $h < 0.29 ? $h * 0.35 : 0.1 + ($h - 0.29) * 0.9 / 0.71;
-    return $gone + ($room > 0 ? $room * cast_each() : 0) < ($cap - ($spent - $gone)) / $days * min(1, $part + 0.02);
+    return $gone + ($room > 0 ? $room * cast_each() : 0) < min(($cap - ($spent - $gone)) / $days, $cap / (int)date('t', $now)) * min(1, $part + 0.02);
 }
 
 /**
@@ -1289,7 +1291,11 @@ function cast_write_diary(array $c, array $u, int $now): bool
     if ($db->value('SELECT 1 FROM `v4_cast_diary` WHERE `key` = ? AND `day` = ?', [$c['key'], $day]) !== null) {
         return true;
     }
-    $did = $db->all("SELECT `at`, `what`, `came`, `ok` FROM `v4_cast_log` WHERE `key` = ? AND `at` >= ? AND `kind` <> 'rest' ORDER BY `id` DESC LIMIT 40", [$c['key'], $from]);
+    $did = $db->all("SELECT `at`, `what`, `came`, `ok` FROM `v4_cast_log` WHERE `key` = ? AND `at` >= ? AND `kind` <> 'rest' ORDER BY `id` DESC LIMIT 1500", [$c['key'], $from]);
+    $acts = array_values(array_filter($did, fn (array $l): bool => !str_starts_with((string)$l['what'], 'Look at ') && $l['what'] !== 'Read on'));
+    $did = count($acts) >= 3 ? $acts : $did;                             // what they did, before what they looked at...
+    $n = count($did);
+    $did = $n <= 40 ? $did : array_map(fn (int $i): array => $did[intdiv($i * $n, 40)], range(0, 39));       // ...and from the whole day, not its last hour
     if (count($did) < 3) {
         return true;                                                     // nothing to tell
     }
@@ -1461,7 +1467,7 @@ function cast_turn(array $c, int $now, callable $left): string
         $sitting = $bad >= 4 ? 0 : $sitting;                             // four misses in a row: they have lost the thread, and start again later
     }
     cast_note($key, $what, $came, $fine, (string)($got['url'] ?? $c['url']), $got['kind'] ?? '', $got['whom'] ?? 0);
-    cast_put($key, $keep + ['sitting' => $sitting, 'due' => $now + ($sitting > 0 ? random_int(15, 70) : MCC_CAST_REST[2] * 60 + random_int(-600, 900)), 'why' => '', 'fails' => 0]);
+    cast_put($key, $keep + ['sitting' => $sitting, 'due' => $now + ($sitting > 0 ? random_int(5, 45) : MCC_CAST_REST[2] * 60 + random_int(-180, 240)), 'why' => '', 'fails' => 0]);
     return 'moved';
 }
 
@@ -1478,7 +1484,9 @@ function cast_round(?int $now = null): int
         return 0;
     }
     $began = microtime(true);
-    if ((int)$db->value("SELECT GET_LOCK(CONCAT('mcc_cast_', LEFT(MD5(DATABASE()), 16)), 0)") !== 1) {
+    for ($lane = 1; $lane <= MCC_CAST_LANES && (int)$db->value("SELECT GET_LOCK(CONCAT('mcc_cast_', LEFT(MD5(DATABASE()), 16), ?), 0)", ["_{$lane}"]) !== 1; $lane++) {
+    }
+    if ($lane > MCC_CAST_LANES) {
         return 0;
     }
     $moves = 0;
@@ -1495,9 +1503,10 @@ function cast_round(?int $now = null): int
             cast_hold(MCC_CAST_HOLD, cast_stuck());
             return 0;
         }
+        $claim = MCC_CAST_ROUND_MOST + 60;                                                   // whoever has a turn is not due again until it is surely over, so the other round leaves them alone
         // a letter wakes whoever is resting, unless one of the others wrote it (that can wait until they sit down again), but not whoever is asleep or has just met something that stopped them: ten minutes after the last thing they did, at the earliest
         foreach ($db->all("SELECT `c`.`key`, `c`.`since` FROM `v4_cast` AS `c` INNER JOIN `users` AS `u` ON `u`.`userid` = `c`.`userid` WHERE `c`.`state` = 'here' AND `c`.`fails` = 0 AND `c`.`due` > ? AND `c`.`last` < ? AND `u`.`new_mail` > 0
-            AND EXISTS (SELECT 1 FROM `mail` AS `m` WHERE `m`.`mail_to` = `c`.`userid` AND `m`.`mail_from` > 0 AND `m`.`mail_read` = 0 AND `m`.`mail_time` > `c`.`last`" . cast_not_sql('`m`.`mail_from`') . ')', [$now, $now - 600]) as $r) {
+            AND EXISTS (SELECT 1 FROM `mail` AS `m` WHERE `m`.`mail_to` = `c`.`userid` AND `m`.`mail_from` > 0 AND `m`.`mail_read` = 0 AND `m`.`mail_time` > `c`.`last`" . cast_not_sql('`m`.`mail_from`') . ')', [$now + $claim, $now - 600]) as $r) {
             if (!cast_sleeps((string)$r['key'], $now, (int)$r['since'])[0]) {
                 cast_put((string)$r['key'], ['due' => $now]);
             }
@@ -1511,6 +1520,9 @@ function cast_round(?int $now = null): int
             if ($c === null) {
                 break;
             }
+            if ($db->exec('UPDATE `v4_cast` SET `due` = ? WHERE `key` = ? AND `due` = ?', [$at + $claim, $c['key'], (int)$c['due']]) !== 1) {
+                continue;                                                                    // the other round was quicker
+            }
             $did = cast_turn($c, $at, fn (): float => MCC_CAST_ROUND_MOST - (microtime(true) - $began));
             if ($did === 'stop') {
                 break;
@@ -1518,7 +1530,7 @@ function cast_round(?int $now = null): int
             $moves += $did === 'moved' ? 1 : 0;
         }
     } finally {
-        $db->run("SELECT RELEASE_LOCK(CONCAT('mcc_cast_', LEFT(MD5(DATABASE()), 16)))");
+        $db->run("SELECT RELEASE_LOCK(CONCAT('mcc_cast_', LEFT(MD5(DATABASE()), 16), ?))", ["_{$lane}"]);
     }
     return $moves;
 }

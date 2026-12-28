@@ -611,7 +611,10 @@ if ($part === 'money') {
     check(!cast_may_spend($noon) && cast_may_spend($noon + 6 * 3600), 'half the day is not for more than its part, and in the evening there is more');
     $spend((int)($share * 0.6), $noon + 7 * 3600);
     check(!cast_may_spend($noon + 11 * 3600) && cast_may_spend($noon + 86400), 'a day over its share stops, and tomorrow is another day');
-    check(cast_may_spend($noon + 29 * 86400) === true, 'what was not used is there at the end');
+    check(cast_may_spend($noon + 27 * 86400) === true, 'what was not used is there at the end');
+    $late = $noon + 27 * 86400;
+    $spend((int)($share * 1.1), $late - 60);
+    check(!cast_may_spend($late + 11 * 3600), 'and no day has more than its even part, however much is left');
     $db->exec('DELETE FROM `v4_writer_log`');
 }
 
@@ -714,8 +717,20 @@ if ($part === 'off') {
     setting_put('city_closed', '');
     $db->exec("SELECT GET_LOCK('x', 0)");
     $other = new mysqli($_CONFIG['hostname'], $_CONFIG['username'], $_CONFIG['password'], $_CONFIG['database']);
-    $other->query("SELECT GET_LOCK(CONCAT('mcc_cast_', LEFT(MD5(DATABASE()), 16)), 0)");
-    check(cast_round() === 0 && $asked === 2, 'two rounds at once are one');
+    foreach (range(1, MCC_CAST_LANES) as $lane) {
+        $other->query("SELECT GET_LOCK(CONCAT('mcc_cast_', LEFT(MD5(DATABASE()), 16), '_{$lane}'), 0)");
+    }
+    check(cast_round() === 0 && $asked === 2, 'no more rounds at once than there is room for');
+    $other->query("SELECT RELEASE_LOCK(CONCAT('mcc_cast_', LEFT(MD5(DATABASE()), 16), '_2'))");
+    $db->exec("UPDATE `v4_cast` SET `due` = IF(`key` = 'vera', 1, 2000000000), `sitting` = 0, `url` = '', `fails` = 0, `last` = 0");
+    $http = $GLOBALS['mcc_writer_http'];
+    $during = 0;
+    $GLOBALS['mcc_writer_http'] = function (string $json) use ($http, $db, &$during): array {
+        $during = (int)$db->value("SELECT `due` FROM `v4_cast` WHERE `key` = 'vera'");
+        return $http($json);
+    };
+    check(cast_round() === 1 && $asked === 3 && $during > time() + MCC_CAST_ROUND_MOST, 'a second one goes on beside the first, and nobody is in both', [$asked, $during - time()]);
+    $GLOBALS['mcc_writer_http'] = $http;
     $other->close();
 }
 
