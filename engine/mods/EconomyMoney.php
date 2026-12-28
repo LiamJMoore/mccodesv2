@@ -20,19 +20,21 @@ function econ_money(?int $now = null): array
     if (is_array($kept) && $kept['at'] > $now - MCC_ECON_MONEY_EVERY && $kept['at'] <= $now) {
         return $kept;
     }
-    $n = fn (string $q): int => (int)$db->value($q, [], 0);
     $own = 'COALESCE(SUM(GREATEST(0, `u`.`money`) + GREATEST(0, `u`.`bankmoney`) + GREATEST(0, `u`.`cybermoney`)), 0)';
     $them = cast_ids() === [] ? '0' : implode(',', cast_ids());
-    $put = fn (string $not): int => $n("SELECT SUM(`i`.`amount`) FROM `v3_investments` AS `i` INNER JOIN `users` AS `u` ON `u`.`userid` = `i`.`userid` AND `u`.`user_level` <> 0 WHERE `i`.`userid` {$not} IN ({$them})");
-    $out = [
-        'residents' => $n("SELECT {$own} FROM `users` AS `u` WHERE `u`.`user_level` = 0") + $n('SELECT SUM(`m`.`saved`) FROM `v4_resident_means` AS `m` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `m`.`userid` AND `r`.`state` = 1'),
-        'harrow' => $n('SELECT `vault` FROM `v4_harrow` LIMIT 1'),
-        'twelve' => $n("SELECT {$own} FROM `users` AS `u` WHERE `u`.`userid` IN ({$them})") + $put(''),
-        'players' => $n("SELECT {$own} FROM `users` AS `u` WHERE `u`.`user_level` <> 0 AND `u`.`userid` NOT IN ({$them})") + $put('NOT') + $n('SELECT SUM(`cash`) FROM `v4_estate`') + $n('SELECT SUM(`vault`) FROM `v4_islands`'),
-        'firms' => $n("SELECT SUM(GREATEST(0, `till`)) FROM `v4_firms` WHERE `state` <> 'closed'"),
-        'gangs' => $n('SELECT SUM(GREATEST(0, `gangMONEY`)) FROM `gangs`') + $n('SELECT SUM(GREATEST(0, `kitty`)) FROM `v4_resident_gangs`'),
-        'halls' => $n('SELECT SUM(`balance`) FROM `v4_hall_fund`'),
+    $put = fn (string $not): string => "(SELECT COALESCE(SUM(`i`.`amount`), 0) FROM `v3_investments` AS `i` INNER JOIN `users` AS `u` ON `u`.`userid` = `i`.`userid` AND `u`.`user_level` <> 0 WHERE `i`.`userid` {$not} IN ({$them}))";
+    $sum = fn (string $what, string $from): string => "(SELECT COALESCE(SUM(GREATEST(0, {$what})), 0) FROM {$from})";
+    // in one question: whoever opens the page waits for it once
+    $ask = [
+        'residents' => "(SELECT {$own} FROM `users` AS `u` WHERE `u`.`user_level` = 0) + " . $sum('`m`.`saved`', '`v4_resident_means` AS `m` INNER JOIN `v4_residents` AS `r` ON `r`.`userid` = `m`.`userid` AND `r`.`state` = 1'),
+        'harrow' => $sum('`vault`', '`v4_harrow`'),
+        'twelve' => "(SELECT {$own} FROM `users` AS `u` WHERE `u`.`userid` IN ({$them})) + " . $put(''),
+        'players' => "(SELECT {$own} FROM `users` AS `u` WHERE `u`.`user_level` <> 0 AND `u`.`userid` NOT IN ({$them})) + " . $put('NOT') . ' + ' . $sum('`cash`', '`v4_estate`') . ' + ' . $sum('`vault`', '`v4_islands`'),
+        'firms' => $sum('`till`', "`v4_firms` WHERE `state` <> 'closed'"),
+        'gangs' => $sum('`gangMONEY`', '`gangs`') . ' + ' . $sum('`kitty`', '`v4_resident_gangs`'),
+        'halls' => $sum('`balance`', '`v4_hall_fund`'),
     ];
+    $out = array_map(intval(...), $db->row('SELECT ' . implode(', ', array_map(fn (string $k, string $q): string => "{$q} AS `{$k}`", array_keys($ask), $ask))));
     $all = array_sum($out);
     // what it was at the last count of the day before, to say where it is going
     $day = intdiv($now, 86400);
