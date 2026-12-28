@@ -1,0 +1,12 @@
+@charset "ISO-8859-1";
+/* Under Blackfin Rock: the cavern first, then the taps, and what can be taken out. */
+.page{text-align:left}
+.under{overflow:hidden;margin:0 0 24px;border-radius:var(--r);background:var(--card2)}.cavern{display:block;width:100%;height:auto}
+.under .sum{padding:16px 24px 20px}.under small{color:var(--mute)}.under b{display:block;font:900 clamp(30px,6vw,58px)/1.05 var(--disp);color:#F2C04A;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.under p{margin:6px 0 0}
+.pipes{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px;align-items:start}.pipes h4{margin:0 0 12px}.pipes section>h4:not(:first-child){margin-top:28px}
+.pipes fieldset{margin:0 0 12px;padding:14px 18px 12px;border:0;border-radius:var(--r);background:var(--card2)}.pipes legend{float:left;width:100%;padding:0;font:900 22px/1.1 var(--disp)}.pipes legend+p{clear:both;margin:0;padding-top:4px}.pipes .quiet{margin:8px 0 0;color:var(--mute);font-size:14px}
+.taps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0 0}.taps label{position:relative;display:block;margin:0}.taps input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.taps span{display:block;padding:9px 6px;border-radius:8px;background:#0F1117;text-align:center;font-weight:700}.taps small{display:block;color:var(--mute);font-weight:500}.taps input:checked+span{background:#E3B53A;color:#17110E}.taps input:checked+span small{color:#3A2C0A}.taps input:focus-visible+span{outline:2px solid #fff;outline-offset:2px}
+.taps-form>button{width:100%;margin-top:4px}.pipes input[type=text]{width:100%;box-sizing:border-box}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+@media (prefers-reduced-motion:no-preference){.pour{animation:pour .7s linear infinite alternate}@keyframes pour{from{opacity:.72}to{opacity:1}}}
+@media (max-width:760px){.pipes{grid-template-columns:minmax(0,1fr)}.under{margin-inline:-14px;border-radius:0}.under .sum{padding:14px 16px 16px}.pipes fieldset{padding:12px 14px}.taps span{padding:8px 2px;font-size:14px}.taps small{font-size:12px}}

@@ -52,7 +52,7 @@ function rock_take(int $userid): ?string
         $live = (int)$u['maxwill'];
         $why = match (true) {
             $live === MCC_ROCK_WILL => 'You live there already.',
-            $has > 0 && $has !== $userid && $db->value('SELECT 1 FROM `users` WHERE `userid` = ? AND `maxwill` = ?', [$has, MCC_ROCK_WILL]) !== null => 'Somebody else has the keys.',
+            $has > 0 && $has !== $userid && check_access('administrator', $has) && $db->value('SELECT 1 FROM `users` WHERE `userid` = ? AND `maxwill` = ?', [$has, MCC_ROCK_WILL]) !== null => 'Somebody else has the keys.',
             default => deed_not_own($userid),
         };
         if ($why !== null) {
@@ -71,7 +71,7 @@ function rock_take(int $userid): ?string
         $db->exec('UPDATE `v4_harrow` SET `rock` = ? WHERE `id` = 1', [$userid]);
         marriage_house_sync($userid);
         power_note('city', 'mansion', "There are lights on Blackfin Rock. {$u['username']} has moved in, and the sharks have been told", ['weight' => 3, 'city' => (int)$u['location'], 'who' => $userid]);
-        staff_log("Took the keys to Blackfin Rock [{$userid}]");
+        staff_log("Blackfin Rock: took the keys [{$userid}]");
         return true;
     });
     harrow(true);
@@ -106,7 +106,7 @@ function rock_card(int $userid, string $token): string
     if (!check_access('administrator') || rock_safe($userid)) {
         return '';
     }
-    $taken = rock_holder() > 0;
+    $taken = rock_holder() > 0 && check_access('administrator', rock_holder());
     return "<section class='rock'>" . estate_picture(MCC_ROCK_NAME, 30, [], art_phase()) . "<div><small>Not in the window</small><h4>" . MCC_ROCK_NAME . '</h4><p class="rock-sum">' . money_formatter(MCC_ROCK_PRICE) . '</p>'
         . '<p>A mountain on an island of its own, with the inside taken out and a house put in. Sharks all the way round. Machine guns wherever a machine gun will go. One door, and it opens from the inside.</p>'
         . '<ul><li>Nobody can attack you, mug you, break in, blackmail you, put a price on you or take your blocks</li><li>No plot against Old Man Harrow comes to anything: the vault is under the mountain</li><li>Will bar ' . number_format(MCC_ROCK_WILL) . ', every room there is, and a cellar for the private mint</li></ul>'

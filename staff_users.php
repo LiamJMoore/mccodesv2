@@ -232,6 +232,9 @@ function user_houses(string $now): array
     global $db;
     $out = [];
     foreach ($db->all('SELECT `hWILL`, `hNAME` FROM `houses` ORDER BY `hWILL`') as $r) {
+        if ((int)$r['hWILL'] === MCC_ROCK_WILL && (int)$now !== MCC_ROCK_WILL) {
+            continue;                                    // it is taken, never given
+        }
         $out[$r['hWILL']] = "{$r['hNAME']} ({$r['hWILL']} will)";
     }
     return isset($out[$now]) ? $out : [$now => "{$now} will (no such house)"] + $out;

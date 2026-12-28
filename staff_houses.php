@@ -34,6 +34,10 @@ staff_records('staff_houses.php', in_str('action', 20, '', $_GET), [
     'heads' => ['Price', 'Will bar'],
     'cells' => fn ($r) => [money_formatter($r['hPRICE']), number_format($r['hWILL'])],
     'check' => function (array $new, ?array $old) use ($db): ?string {
+        if ((int) ($old['hWILL'] ?? 0) === MCC_ROCK_WILL || (int) $new['hWILL'] === MCC_ROCK_WILL)
+        {
+            return 'That one is not ours to change.';                     // Blackfin Rock (engine/mods/Rock.php): it is known by its will bar, and so is who is safe there
+        }
         if ($old !== null && $old['hWILL'] == 100 && $new['hWILL'] !== 100)
         {
             return 'The will bar of the first house stays at 100. Every new player starts there.';
@@ -49,6 +53,10 @@ staff_records('staff_houses.php', in_str('action', 20, '', $_GET), [
         }
     },
     'impact' => function (array $r) use ($db): string {
+        if ((int) $r['hWILL'] === MCC_ROCK_WILL)
+        {
+            return 'That one is not ours to pull down.';
+        }
         [$live, $away] = house_owners((int) $r['hWILL']);
         $n = count($live) + count($away) + (int) $db->value('SELECT COUNT(*) FROM `v4_deeds` WHERE `will` = ? AND `owner` > 0', [$r['hWILL']]);
         return $n === 0 ? 'Nobody owns one.' : staff_count($n, 'player') . ' own one. They get ' . money_formatter($r['hPRICE']) . ' back, less any mortgage on it, and whoever lives there moves to the shed.';
@@ -57,6 +65,10 @@ staff_records('staff_houses.php', in_str('action', 20, '', $_GET), [
         if ($r['hWILL'] == 100)
         {
             return 'The first house cannot be deleted. Every new player starts there.';
+        }
+        if ((int) $r['hWILL'] === MCC_ROCK_WILL)
+        {
+            return 'That one is not ours to pull down.';                  // nobody paid for it, so nobody is paid
         }
         // nobody moves, buys or sells until this is done: whoever owns one is paid for it once
         $db->all('SELECT `userid` FROM `users` ORDER BY `userid` FOR UPDATE');

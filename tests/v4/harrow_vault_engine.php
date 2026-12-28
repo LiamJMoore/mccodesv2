@@ -357,7 +357,7 @@ $h = harrow(true);
 $end = harrow_plots_past(1)[0];
 check(harrow_plot(true) === null && $end['how'] === 'nothing' && $end['took'] === 0 && $h['vault'] === 80000000 && $h['rate'] === 25 && $h['cap_until'] <= time() && $money() <= $m0 && $adds(), 'the day comes, and they get nothing: not a dollar, and no promise', [$end, $h]);
 $said = (string)$db->value("SELECT `line` FROM `v4_power_log` WHERE `kind` = 'refusal' ORDER BY `id` DESC LIMIT 1");
-check($said !== '' && !str_contains($said, 'Blackfin'), 'the street is not told where he lives', $said);
+check($said !== '' && !preg_match('/Blackfin|boat|fin\b|fins|swim|shark|island|water/i', $said), 'the street is not told where he lives', $said);
 $raid = ['userid' => 1, 'raid_at' => time(), 'raid_told' => 0, 'shut_until' => 0, 'eyes' => 10000, 'till' => 5000];
 $them = fn (int $id): array => $db->row('SELECT * FROM `users` WHERE `userid` = ?', [$id]);
 check(racket_raid($raid)[1] === ['dry', 0] && racket_raid($raid)[0]['till'] === 5000, 'the police find nothing');

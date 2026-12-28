@@ -181,7 +181,7 @@ function staff_may_touch(int $target): bool
 }
 
 /** How the lines of what is done to the world from above begin: a page that lets an administrator play god writes its lines so, and puts its beginning here. No quotes, % or _ in them. */
-const MCC_STAFF_LOG_ABOVE = ['Old Man Harrow:', 'The underworld:', 'The Hand:', 'Faith:', 'Acts of God:', 'Sent an act of God:', 'Ended an act of God:', 'Nations:', 'The Reserve', 'Pulled a string:', 'Ended a string:', 'Called off the war between'];
+const MCC_STAFF_LOG_ABOVE = ['Old Man Harrow:', 'Blackfin Rock:', 'The underworld:', 'The Hand:', 'Faith:', 'Acts of God:', 'Sent an act of God:', 'Ended an act of God:', 'Nations:', 'The Reserve', 'Pulled a string:', 'Ended a string:', 'Called off the war between'];
 
 /** Which lines of the staff log (`s`) somebody who is not an administrator may read: a condition for SQL. What is done from Old Man Harrow's room, by The Hand and so on is for those who may go in, and so is that there is anybody in it: a war somebody asked for is not to be known as one. */
 function staff_log_sees(): string

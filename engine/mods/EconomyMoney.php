@@ -52,6 +52,9 @@ function econ_money_html(): string
     arsort($who);
     $o = "<section class='ec-all'><h4>All the money there is</h4><p class='h'><b>" . money_formatter($m['all']) . '</b></p><p>' . ($m['was'] > 0 && $m['was'] !== $m['all'] ? money_formatter(abs($m['all'] - $m['was'])) . ($m['all'] > $m['was'] ? ' more' : ' less') . ' than at the last count before today. ' : '')
         . 'Everybody together: players, residents and whoever has a vault. Houses, shares, gold and goods are not in it.</p><ul class="plain">';
+    if (rock_safe((int)($GLOBALS['userid'] ?? 0)) && harrow()['cavern'] > 0) {          // for one pair of eyes: to everybody else it has gone, and nobody can say where
+        $o = substr($o, 0, -strlen('<ul class="plain">')) . '<p>And ' . money_formatter(harrow()['cavern']) . ' under Blackfin Rock, which only you can see.</p><ul class="plain">';
+    }
     foreach ($who as $k => $n) {
         $o .= '<li><b>' . MCC_ECON_MONEY[$k][0] . '</b> ' . money_formatter($n) . ' <small>' . MCC_ECON_MONEY[$k][1] . ', ' . round(100 * $n / max(1, $m['all']), 1) . "%</small><span class='bar' style='--v:" . round(100 * $n / max(1, $m['all']), 1) . "%'><i></i></span></li>";
     }

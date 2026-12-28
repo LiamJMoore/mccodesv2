@@ -170,7 +170,7 @@ elseif ($lease !== null)
 }
 elseif ((int) $me['maxwill'] === MCC_ROCK_WILL)
 {
-    echo '<p>' . (rock_safe($userid) ? 'Nobody can touch you here.' : 'The keys are not yours. The sharks have not noticed yet.') . '</p>' . play_form('estate.php', 'estate', "<button class='ghost' name='rock' value='leave'>Give the keys back</button>", [], '', $token) . "<p class='quiet'>It cannot be sold. To move, go to one of <a href='deeds.php'>your other houses</a>, or give the keys back and start again in " . e((string) ($houses[0]['hNAME'] ?? 'the room you started in')) . '.</p>';
+    echo '<p>' . (rock_safe($userid) ? 'Nobody can touch you here.' . (check_access('administrator') ? ' <a href="rock.php">Go down to the pipes</a>.' : '') : 'The keys are not yours. The sharks have not noticed yet.') . '</p>' . play_form('estate.php', 'estate', "<button class='ghost' name='rock' value='leave'>Give the keys back</button>", [], '', $token) . "<p class='quiet'>It cannot be sold. To move, go to one of <a href='deeds.php'>your other houses</a>, or give the keys back and start again in " . e((string) ($houses[0]['hNAME'] ?? 'the room you started in')) . '.</p>';
 }
 elseif ($home !== null && $me['maxwill'] > MCC_SHED_WILL)
 {
