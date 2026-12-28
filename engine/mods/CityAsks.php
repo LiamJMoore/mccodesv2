@@ -235,13 +235,6 @@ function city_ask_all(int $staff, ?int $now = null): array
 
 /* ---- what they are told, and the clerk ---- */
 
-/** All the projects, those a character wants first. The statue only for those who want one. */
-function city_twelve_wants(string $key): array
-{
-    $first = MCC_CITY_TWELVE[$key] ?? MCC_CITY_PARTIES[''];
-    return array_merge($first, array_values(array_diff(array_keys(MCC_CITY_PROJECTS), $first, ['statue'])));
-}
-
 /** For whoever plays a Don of the Twelve, about building: a list of things for the desk. */
 function city_twelve_desk(string $key, array $u, int $city, int $fund, int $now): array
 {
@@ -264,21 +257,26 @@ function city_clerk_at(string $key, int $userid, int $city, int $now): string
         return '';                                                       // they see to it themselves
     }
     $fund = (int)(hall_state()[$city]['fund'] ?? 0);
-    $short = null;
-    foreach (city_twelve_wants($key) as $kind) {
-        if (city_project_bar($city, $kind, $now) !== null) {
-            continue;
-        }
-        if (MCC_CITY_PROJECTS[$kind]['cost'] <= $fund) {
-            if (city_project_sign($userid, $city, $kind, $now) === null) {
-                return 'signed';
+    $sign = function (array $kinds) use ($userid, $city, $fund, $now): ?string {      // the first the fund can pay is signed for: null. Otherwise the first it cannot pay, or ''
+        $short = '';
+        foreach ($kinds as $kind) {
+            if (city_project_bar($city, $kind, $now) === null) {
+                if (MCC_CITY_PROJECTS[$kind]['cost'] > $fund) {
+                    $short = $short === '' ? $kind : $short;
+                } elseif (city_project_sign($userid, $city, $kind, $now) === null) {
+                    return null;
+                }
             }
-        } else {
-            $short ??= $kind;
         }
+        return $short;
+    };
+    $first = MCC_CITY_TWELVE[$key] ?? MCC_CITY_PARTIES[''];
+    $short = $sign($first);
+    if ($short === '') {                                                 // they have all they wanted, or it is going up: whatever else the city could do with
+        $short = $sign(array_values(array_diff(array_keys(MCC_CITY_PROJECTS), $first, ['statue'])));
     }
-    if ($short === null) {
-        return '';                                                       // three are going up, or there is nothing left to build
+    if ($short === null || $short === '') {
+        return $short === null ? 'signed' : '';
     }
     $need = max(MCC_ASK_SUM[0], (int)ceil((MCC_CITY_PROJECTS[$short]['cost'] - $fund) / 100000) * 100000);
     $last = city_ask_last($userid);
