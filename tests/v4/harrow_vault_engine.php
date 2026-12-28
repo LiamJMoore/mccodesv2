@@ -346,7 +346,7 @@ $said = (string)$db->value("SELECT `line` FROM `v4_power_log` WHERE `kind` = 're
 check($said !== '' && $one("SELECT COUNT(*) FROM `v4_power_log` WHERE `kind` = 'refusal'") === 1 && $one('SELECT COUNT(*) FROM `v4_resident_news` WHERE `text` = ?', [$said]) === 1 && array_filter($p['st']['in'], fn (array $m): bool => str_contains($said, $m['name'])) === [], 'the street has heard something, and no names', $said);
 
 echo "\n# he lives on Blackfin Rock\n";
-$was = $one('SELECT `maxwill` FROM `users` WHERE `userid` = 1');
+$was = $db->row('SELECT `maxwill`, `will` FROM `users` WHERE `userid` = 1');
 $p = $fresh(25, 700);
 check(rock_take(1) === null && rock_safe(1) && !rock_safe(4) && rock_take(4) === 'Somebody else has the keys.', 'one of them has the keys, and nobody else can');
 $m0 = $money();
@@ -364,7 +364,7 @@ check(racket_raid($raid)[1] === ['dry', 0] && racket_raid($raid)[0]['till'] === 
 check(fight_refusal($them(4), $them(1)) !== null && nw_out_of_reach($them(1), time()) !== null && dirt_shielded($them(1), 4) !== null && is_string(minder_bribe(4, 1)) && in_array(bounty_place(4, 1, 1000000), [rock_no(4)], true) && in_array(break_start(4, 1, 0), [rock_no(4)], true), 'nobody can fight them, hire for them, lean on them, buy their guard, price them or break in');
 check(rock_leave(1) === null && !rock_safe(1) && harrow()['rock'] === 0, 'and it is over when they leave');
 $db->exec('DELETE FROM `v4_deeds` WHERE `owner` = 1');
-$db->exec('UPDATE `users` SET `maxwill` = ? WHERE `userid` = 1', [$was]);
+$db->exec('UPDATE `users` SET `maxwill` = ?, `will` = ? WHERE `userid` = 1', array_values($was));
 
 echo "\n# he gives in, or comes down\n";
 $p = $fresh(25, 700);
