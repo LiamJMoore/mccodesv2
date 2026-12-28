@@ -167,7 +167,7 @@ if ($up)
     foreach ($up as $n => $r)
     {
         $short = (int) $r['hPRICE'] - (int) $me['money'];
-        echo '<li>' . estate_picture((string) $r['hNAME'], $n, [], art_phase()) . '<div><b>' . e($r['hNAME']) . '</b><small>Will bar ' . number_format($r['hWILL']) . '</small><small>' . estate_comes_with((int) $r['hWILL']) . '</small></div><div class="ask"><b>' . money_formatter($r['hPRICE']) . '</b>' . ($short > 0 ? '<small>' . money_formatter($short) . ' short</small>' : '') . '</div>'
+        echo ($r['hWILL'] >= MCC_GREAT_HOUSE ? "<li class='great'>" : '<li>') . estate_picture((string) $r['hNAME'], $n, [], art_phase()) . '<div><b>' . e($r['hNAME']) . '</b><small>Will bar ' . number_format($r['hWILL']) . '</small><small>' . estate_comes_with((int) $r['hWILL']) . '</small></div><div class="ask"><b>' . money_formatter($r['hPRICE']) . '</b>' . ($short > 0 ? '<small>' . money_formatter($short) . ' short</small>' : '') . '</div>'
             . ($guest || $lease !== null ? '' : play_form("estate.php?property={$r['hID']}", 'estate', '<button' . ($short > 0 ? " class='ghost'" : '') . '>Buy</button>', [], '', $token)) . '</li>';
     }
     echo '</ol>';

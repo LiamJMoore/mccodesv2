@@ -298,7 +298,7 @@ with Server(PORT) as srv:
     act(p1, V, do="vault", **{"from": 6})
     left = 20000000000 - (150000000 - 20000000) - (600000000 - 75000000)
     check(estate(2)["vault"] == 7 and money(2) == left, "a bullion room, then a mint, each with the old one in part exchange", (estate(2), money(2)))
-    act(p1, V, do="in", amount=14999999000)
+    act(p1, V, do="money", way="in", amount=14999999000)
     check(estate(2)["cash"] == 15000000000, "which holds fifteen billion", estate(2))
     check("Fatal" not in p1.get("/house.php")[2] and "10 rooms" in text(admin.get("/estate.php")[2]), "ten rooms to fit out")
     spare = money(2)
