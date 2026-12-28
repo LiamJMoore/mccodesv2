@@ -10,7 +10,8 @@ declare(strict_types=1);
  */
 
 /** A word in the name => which drawing. The first that fits is it. */
-const MCC_ESTATE_KINDS = ['lantern' => 'lantern', 'shed' => 'shed', 'gasworks' => 'bedsit', 'railway' => 'railway', 'terrace' => 'terrace', 'lifeboat' => 'boat', 'town house' => 'town', 'warehouse' => 'warehouse', 'lock' => 'lock',
+const MCC_ESTATE_KINDS = ['skyline' => 'skyline', 'cliff' => 'cliff', 'palace' => 'palace', 'yacht' => 'yacht', 'chateau' => 'chateau', 'mountain' => 'mountain', 'whole tower' => 'tower', 'next door' => 'crown',
+    'lantern' => 'lantern', 'shed' => 'shed', 'gasworks' => 'bedsit', 'railway' => 'railway', 'terrace' => 'terrace', 'lifeboat' => 'boat', 'town house' => 'town', 'warehouse' => 'warehouse', 'lock' => 'lock',
     'villa' => 'villa', 'chapel' => 'chapel', 'penthouse' => 'pent', 'observatory' => 'dome', 'estate' => 'manor', 'sanatorium' => 'wing', 'embassy' => 'embassy', 'cruiser' => 'cruiser', 'keep' => 'keep', 'hotel' => 'hotel'];
 
 function estate_kind(string $name): string
@@ -74,6 +75,32 @@ function estate_picture(string $name, int $rank, array $on = [], string $phase =
         'keep' => $p('M0 220v-26l110-26h190l100 24v28z', '#2A302E') . $p('M104 176V70h192v106z', '#6A6C70') . $p('M84 178V50h46v128zM270 178V50h46v128z', '#5C5E63') . $p('M80 52V38h11v8h10v-8h12v8h10v-8h11v14zM266 52V38h11v8h10v-8h12v8h10v-8h11v14zM130 70V58h14v7h14v-7h14v7h14v-7h14v7h14v-7h14v7h14v-7h14v7h14v-7h12v12z', '#45474C')
             . $win(102, 72, 1, 3, 0, 32, 8, 18) . $win(288, 72, 1, 3, 0, 32, 8, 18) . $win(150, 90, 5, 1, 24, 0, 9, 20) . $p('M182 176v-34a18 20 0 0136 0v34z', '#17110E') . "<path d='M190 176v-46M200 176v-52M210 176v-46M184 146h32M184 160h32' stroke='#45474C' stroke-width='2'/>",
         'hotel' => $p('M84 190V34h232v156z', '#5E3A3A') . $p('M76 34h248v-9H76z', '#C9A24B') . estate_windows(0, false, 98, 48, 10, 5, 21, 24, 11, 15) . $p('M182 72h11v15h-11z', '#F2C04A') . $p('M160 190v-30h80v30z', '#2A1816') . $p('M150 162h100l-8-12h-84z', '#C9A24B') . $p('M168 190v-24h64v24z', $dark ? '#E0A53A' : '#3B4A50') . $p('M160 24V6h80v18z', '#17110E') . "<text x='200' y='20' text-anchor='middle' font-family='sans-serif' font-size='14' font-weight='700' letter-spacing='3' fill='#F2C04A'>HOTEL</text>",
+        // ---- the great houses
+        'skyline' => $p('M112 220V96h176v124z', '#262C3A') . $win(122, 158, 9, 3, 18, 21, 11, 13) . $p('M112 146h176v5H112z', '#CFCAC0') . $p('M124 146v-32h152v32zM140 110V80h120v30zM158 76V46h84v30z', $dark ? '#F2C04A' : '#7FA0AC')
+            . $p('M118 110h164v5H118zM134 76h132v5H134zM152 42h96v5h-96z', '#E9E3D3') . $p('M150 115h3v31h-3zM180 115h3v31h-3zM216 115h3v31h-3zM246 115h3v31h-3zM168 81h3v29h-3zM198 81h3v29h-3zM228 81h3v29h-3zM199 47h3v29h-3z', '#20242E')
+            . $p('M242 110h36v-6h-36zM118 146h30v-7h-30z', '#3FB8C4') . $p('M262 42h2V18h-2zM248 18h30v2h-30z', '#CFCAC0') . $p('M253 24h20l8 6-8 6h-14z', '#8E2F2A') . $p('M282 29h18v2h-18zM298 24h3v10h-3z', '#8E2F2A')
+            . $p('M126 104c-7-9-3-16 0-20 4 5 7 12 0 20zM136 104c-6-8-3-14 0-17 3 4 6 10 0 17z', '#2F5A41'),
+        'cliff' => $p('M0 188h400v32H0z', '#1D3A48') . $p('M400 220H150l14-34-10-22 22-18v-16h224z', '#3B3A3C') . $p('M176 146l-22 18 10 22-14 34h40l-4-40 10-34z', '#504E50') . $p('M108 128h210v6H108z', '#E9E3D3') . $p('M124 128V94h180v34z', $dark ? '#F2C04A' : '#7FA0AC')
+            . $p('M96 88h220v7H96z', '#E9E3D3') . $p('M184 88V58h140v30z', $dark ? '#E0A53A' : '#6F929F') . $p('M168 52h172v7H168z', '#E9E3D3') . $p('M318 128V59h26v71z', '#8A7B66') . $p('M154 95h3v33h-3zM190 95h3v33h-3zM226 95h3v33h-3zM262 95h3v33h-3zM220 59h3v29h-3zM256 59h3v29h-3zM290 59h3v29h-3z', '#20242E')
+            . $p('M62 134h112v8H62z', '#3FB8C4') . $p('M58 142h118v5H58z', '#E9E3D3') . $p('M70 147h5v12h-5z', '#8A7B66') . $p('M362 130V92h4v38z', '#5B3A24') . $p('M364 92c-22-10-26 2-28 8 10-6 20-6 28-8zm0 0c22-10 26 2 28 8-10-6-20-6-28-8zm0 0c-10-18-22-12-26-8 12-1 20 3 26 8zm0 0c10-18 22-12 26-8-12-1-20 3-26 8z', '#2F5A41')
+            . "<path d='M10 200h60M90 208h40M20 214h50' stroke='#4E7482' stroke-width='2'/>",
+        'palace' => $p('M0 189h400v31H0z', $ground) . $p('M40 190v-72h320v72z', '#DDD5C2') . $p('M34 112h332v8H34z', '#F0EADB') . $p('M130 190V92h140v98z', '#E9E2D0') . $p('M122 92l78-34 78 34z', '#F6F1E4') . $p('M168 62a32 32 0 0164 0z', '#C9A24B') . $p('M197 32V16h6v16z', '#C9A24B') . $p('M158 62h84v5h-84z', '#C9A24B')
+            . implode('', array_map(fn (int $i): string => $p('M' . (138 + $i * 23) . ' 186V98h9v88z', '#FBF8EF'), range(0, 5))) . $win(52, 130, 4, 1, 20, 0, 11, 34) . $win(276, 130, 4, 1, 20, 0, 11, 34) . $p('M188 186v-46a12 12 0 0124 0v46z', '#7A2326') . $p('M126 184h148v6H126z', '#F6F1E4')
+            . $p('M46 112V96h8v16zM106 112V96h8v16zM286 112V96h8v16zM346 112V96h8v16z', '#C9A24B') . $p('M160 212h80l-8-14h-64z', '#CFC6B0') . $p('M172 200h56v6h-56z', '#3FB8C4') . "<path d='M200 202v-18M200 184q-14-4-16 14M200 184q14-4 16 14' stroke='#A9DDE4' stroke-width='2.500' fill='none'/>",
+        'yacht' => $p('M0 168h400v52H0z', '#1D3A48') . $p('M18 140h352l22-10-34 54H48z', '#F4F1EA') . $p('M30 158h346l-8 8H36z', '#1B2A44') . $p('M66 140v-24h238l26 24z', '#E6E1D5') . $p('M92 116V94h170l24 22z', '#F4F1EA') . $p('M122 94V74h102l22 20z', '#E6E1D5')
+            . $p('M74 122h218l12 12H74zM100 99h160l12 11H100zM130 79h92l10 10H130z', $dark ? '#F2C04A' : '#2F4A58') . $p('M176 74V46h5v28zM162 54h34v4h-34z', '#8C9298') . "<circle cx='178' cy='44' r='6' fill='#F4F1EA'/>" . $p('M20 136h54v4H20z', '#B98A3A')
+            . $p('M30 118h26l8 7-8 7H40z', '#8E2F2A') . $p('M14 122h20v3H14zM12 116h3v12h-3zM22 112h50v2H22zM46 112h3v7h-3zM36 132h24v3H36z', '#17181C') . $p('M306 192h52l-6 11h-40z', '#F4F1EA') . $p('M322 192l5-8h14l6 8z', '#2F4A58') . "<path d='M6 190h110M150 206h110M20 212h60' stroke='#4E7482' stroke-width='2'/>",
+        'chateau' => $p('M0 184h400v36H0z', '#24422F') . $p('M0 196h400v24H0z', '#1D3A48') . $p('M84 190v-76h232v76z', '#D9CFBA') . $p('M76 116l22-32h204l22 32z', '#34425A') . $p('M50 194V84h42v110zM308 194V84h42v110z', '#CBBFA6') . $p('M44 86l27-58 27 58zM302 86l27-58 27 58z', '#34425A')
+            . $p('M160 190V80h80v110z', '#E3DAC6') . $p('M152 82l48-56 48 56z', '#3D4D68') . $p('M118 190V98h24v92zM258 190V98h24v92z', '#CBBFA6') . $p('M112 100l18-44 18 44zM252 100l18-44 18 44z', '#34425A') . $p('M70 28V14h2v14zM328 28V14h2v14zM199 26V8h2v18z', '#C9A24B') . $p('M201 8h16l-4 5 4 5h-16zM72 14h12l-3 4 3 4H72zM330 14h12l-3 4 3 4h-12z', '#8E2F2A')
+            . $win(62, 100, 1, 3, 0, 28, 16, 18) . $win(320, 100, 1, 3, 0, 28, 16, 18) . $win(172, 94, 3, 2, 21, 28, 13, 20) . $win(96, 130, 1, 2, 0, 28, 12, 18) . $win(292, 130, 1, 2, 0, 28, 12, 18) . $p('M184 194v-32a16 16 0 0132 0v32z', '#3A2213') . $p('M178 194h44l16 26h-76z', '#8A6A42') . "<path d='M182 164l-12 40M218 164l12 40' stroke='#17181C' stroke-width='2'/>",
+        'mountain' => $p('M-10 220L70 104l34 26 62-108 40 44 26-22 64 88 34-20 80 108z', '#3A3F48') . $p('M166 22l40 44 26-22 20 28-22 8-18-6-20 14-22-14-24 12z', '#E6EAEE') . $p('M166 22l-62 108 20 90h50z', '#2C3038') . $p('M124 196v-46a76 60 0 01152 0v46z', '#17181C')
+            . $p('M134 196v-44a66 52 0 01132 0v44z', $dark ? '#E0A53A' : '#4A565E') . $p('M134 196v-44a66 52 0 0126-42v86zM266 196v-44a66 52 0 00-26-42v86z', '#7A838A') . $p('M144 130h8v60h-8zM248 130h8v60h-8z', '#E3B53A') . $p('M176 176h50l12 8-12 6h-44z', '#26303A') . $p('M168 168h64v3h-64zM198 168h3v9h-3z', '#17181C')
+            . $p('M100 196h200l40 24H60z', '#4A4D54') . $p('M196 200h8v5h-8zM194 210h12v6h-12z', '#E3B53A') . $win(282, 142, 3, 2, 17, 18, 9, 9) . $p('M328 118V84h3v34z', '#8C9298') . "<circle cx='329.500' cy='83' r='3.500' fill='#F2555A'/>",
+        'tower' => $p('M0 189h400v31H0z', $ground) . $p('M126 190V60l74-44 74 44v130z', '#1E2733') . $p('M200 16l74 44v130h-74z', '#2A3646') . estate_windows($rank + 3, $dark, 134, 66, 4, 7, 16, 17, 11, 11) . estate_windows($rank + 5, $dark, 208, 66, 4, 7, 16, 17, 11, 11, '#FFE08A') . $p('M126 60l74-44 74 44-74-20z', '#E3B53A') . $p('M198 16V0h4v16z', '#E3B53A')
+            . $p('M124 118h152v4H124z', '#E3B53A') . $p('M88 190v-46h38v46zM274 190v-46h38v46z', '#26303E') . $win(94, 152, 2, 2, 16, 18, 10, 11) . $win(282, 152, 2, 2, 16, 18, 10, 11) . $p('M170 190v-18h60v18z', $dark ? '#F2C04A' : '#7FA0AC') . $p('M160 168h80v5h-80z', '#E3B53A') . $p('M186 190h28l16 30h-60z', '#8E2F2A'),
+        'crown' => $p('M0 189h400v31H0z', $ground) . $p('M150 190v-60l-10-6 60-44 60 44-10 6v60z', '#17181D') . $p('M24 190V96h126v94zM250 190V96h126v94z', '#4A4038') . $p('M14 98l22-30h108l16 30zM240 98l16-30h108l22 30z', '#1E1C22') . $p('M128 190V84h144v106z', '#5A4E43') . $p('M118 86l82-52 82 52z', '#1E1C22') . $p('M128 84h144v5H128zM24 96h104v4H24zM272 96h104v4H272z', '#C9A24B')
+            . $p('M182 62l6-14 12 9 12-9 6 14z', '#E3B53A') . $p('M58 68V40h14v28zM96 68V46h12v22zM292 68V46h12v22zM328 68V40h14v28z', '#3A2A24') . $win(36, 110, 4, 2, 23, 36, 13, 24) . $win(284, 110, 4, 2, 23, 36, 13, 24) . $win(142, 100, 2, 2, 20, 40, 12, 28) . $win(226, 100, 2, 2, 20, 40, 12, 28) . $p('M184 190v-54a16 16 0 0132 0v54z', '#2A120E')
+            . $p('M199 122h2v68h-2z', '#C9A24B') . $p('M0 190v-24h112v24zM288 190v-24h112v24z', '#2A2826') . $p('M106 190v-36h14v36zM280 190v-36h14v36z', '#6B5D4C') . $p('M104 154l4-12h10l4 12zM278 154l4-12h10l4 12z', '#E3B53A') . $p('M176 190h48l26 30H150z', '#7A2326'),
         default => (function () use ($p, $win, $door, $rank): string {
             $floors = min(1 + intdiv($rank, 3), 5);
             $w = 110 + min($rank, 10) * 13;
@@ -83,7 +110,7 @@ function estate_picture(string $name, int $rank, array $on = [], string $phase =
                 . $win($x + 14, $top + 10, intdiv($w - 20, 26), $floors, 26, 28, 12, 16) . $door(190);
         })(),
     };
-    if (!in_array($kind, ['pent', 'boat', 'cruiser', 'dome', 'keep'], true)) {
+    if (!in_array($kind, ['pent', 'boat', 'cruiser', 'dome', 'keep', 'skyline', 'cliff', 'yacht', 'chateau', 'mountain', 'palace', 'tower', 'crown'], true)) {
         $o .= $p('M0 189h400v31H0z', $ground) . $p('M0 189h400v3H0z', '#3B3F45');
     }
     // ---- what the owner has put on it
@@ -118,7 +145,7 @@ function estate_vault_art(int $tier, float $full = 0): string
     if ($tier < 1) {
         return "<svg class='es-vault' viewBox='0 0 360 220' preserveAspectRatio='xMidYMid slice' aria-hidden='true'>{$o}<path d='M112 50h136v136H112z' fill='#0B0B0D'/><path d='M112 50h136v136H112z' fill='none' stroke='#6A4234' stroke-width='6' stroke-dasharray='22 5'/><path d='M130 186v-20h34v20zM170 186v-12h26v12z' fill='#6A4234'/></svg>";
     }
-    [$face, $rim, $bolt] = [1 => ['#4C5358', '#2B2F33', '#8C9298'], ['#3F5048', '#22302A', '#B98A3A'], ['#7A838A', '#474E55', '#C9CCD0'], ['#8B9298', '#3A4047', '#E3B53A'], ['#A98544', '#4A3A1C', '#F6D478']][$tier];
+    [$face, $rim, $bolt] = [1 => ['#4C5358', '#2B2F33', '#8C9298'], ['#3F5048', '#22302A', '#B98A3A'], ['#7A838A', '#474E55', '#C9CCD0'], ['#8B9298', '#3A4047', '#E3B53A'], ['#A98544', '#4A3A1C', '#F6D478'], ['#C9A24B', '#2B2F33', '#FFF1B8'], ['#2A2D35', '#C9A24B', '#FFE08A']][min($tier, 7)];
     $size = 58 + $tier * 7;
     $gold = '';
     for ($i = 0, $n = (int)round($full * 14); $i < $n; $i++) {                  // what is stacked beside it

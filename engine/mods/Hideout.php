@@ -20,7 +20,7 @@ declare(strict_types=1);
  * so expect about $1,500 to $3,000 a day at level 5, $4,500 at level 20 and $7,500 at level 50 (a day of missions
  * there pays $16,500, $66,000 and $165,000). A garden takes 13 days to pay for level 1 and seven months for level 5.
  */
-const MCC_HIDE_ROOMS = [0 => 2, 150 => 3, 250 => 4, 400 => 5, 650 => 6, 1000 => 7, 1600 => 8];     // will bar of the house => rooms
+const MCC_HIDE_ROOMS = [0 => 2, 150 => 3, 250 => 4, 400 => 5, 650 => 6, 1000 => 7, 1600 => 8, 5400 => 9, 6600 => 10];     // will bar of the house => rooms
 const MCC_HIDE_MAX_LEVEL = 5;              // and never above the number of rooms the house has
 const MCC_HIDE_STEPS = [1 => 1, 2 => 3, 3 => 8, 4 => 20, 5 => 45];    // the price of each level, in times the base price
 const MCC_HIDE_RESALE_PERCENT = 50;        // of everything paid for it

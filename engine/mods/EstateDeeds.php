@@ -20,7 +20,7 @@ declare(strict_types=1);
  * level would own by then (family_will_cap(), the same table that holds an heir back). A rent cannot carry more than
  * MCC_RENT_HIGH of a house that small, and nobody rents from themselves by another name (kin_same_hand()).
  *
- * THE CITY lets every size of house too, at the highest rent there may be, so that there is always one, and always a cheaper one
+ * THE CITY lets every size of house too, short of the great ones (MCC_GREAT_HOUSE), at the highest rent there may be, so that there is always one, and always a cheaper one
  * where a player has bothered. Those are deeds of owner 0, and exist only while somebody lives there.
  */
 const MCC_DEEDS_MAX = 6;                   // beside the one they live in
@@ -296,7 +296,7 @@ function deed_board(int $userid, int $over, int $reach): array
         ORDER BY `d`.`will` DESC, `d`.`rent`, `d`.`id` LIMIT 40', [$over, $reach, $userid]));
     $city = [];
     foreach (deed_houses() as $will => $h) {
-        if ($will > $over && $will <= $reach && $h['price'] > 0) {
+        if ($will > $over && $will <= $reach && $will < MCC_GREAT_HOUSE && $h['price'] > 0) {
             $city[] = ['id' => 0, 'owner' => 0, 'who' => null, 'will' => $will, 'rent' => deed_rents($h['price'])[2], 'days' => 7];
         }
     }
@@ -348,7 +348,7 @@ function deed_rent(int $userid, int $id, int $will, int $rent, int $days, bool $
     }
     $h = deed_houses()[$will] ?? null;
     $price = $h['price'] ?? 0;
-    if ($price < 1 || $rent !== deed_rents($price)[2] || !in_array($days, MCC_LEASE_DAYS, true)) {
+    if ($price < 1 || $will >= MCC_GREAT_HOUSE || $rent !== deed_rents($price)[2] || !in_array($days, MCC_LEASE_DAYS, true)) {
         return 'The city has nothing like that.';
     }
     $why = null;

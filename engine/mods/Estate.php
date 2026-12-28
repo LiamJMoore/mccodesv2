@@ -20,12 +20,16 @@ declare(strict_types=1);
  * house keeps what is in it and takes no more.
  */
 /** Holds, price, the will bar of the smallest house with a cellar for it, name, line. */
+/** From this will bar a house is a great one: the city never lets one, and buying it is news (estate.php). */
+const MCC_GREAT_HOUSE = 5400;
 const MCC_VAULTS = [
     1 => [1000000, 60000, 220, 'Floor safe', 'Under a rug that is not fooling anybody.'],
     2 => [5000000, 350000, 450, 'Strongroom door', 'Green paint, brass bolts, and one key that you must not lose.'],
     3 => [25000000, 1800000, 850, 'Steel vault', 'It came down the street on a wagon, and everybody saw.'],
     4 => [100000000, 9000000, 1430, 'Time-lock vault', 'It will not open before nine for anybody. That includes you, says the leaflet.'],
     5 => [500000000, 40000000, 2500, 'The bank\'s own', 'The bank bought a new one. This is the old one. They do not like to talk about it.'],
+    6 => [2500000000, 150000000, 5400, 'Bullion room', 'It has its own lift, and the lift has its own guard.'],
+    7 => [15000000000, 600000000, 7000, 'Private mint', 'Cut into the rock. Whoever drew the plans has been given a very nice pension, a long way off.'],
 ];
 const MCC_ESTATE_PART_EX = 50;
 /** What keeps people out: name, icon, points for each grade, [price, name, line] by grade. A second grade needs a will bar of 320, a third 850. */

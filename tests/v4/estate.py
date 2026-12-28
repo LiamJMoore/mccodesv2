@@ -275,6 +275,36 @@ with Server(PORT) as srv:
     act(p1, B, do="vault", job=job(2)["id"], step=0, what="go")
     check(job(2)["state"] == "off" and num("SELECT quiet_until FROM v4_estate WHERE userid = 3") == 0 and num(f"SELECT COUNT(*) FROM v4_breakins WHERE owner = 3 AND state NOT IN ('off')") == 0, "walking on by is nothing at all")
 
+    # ---- the great houses, dearer than an INT can say
+    top = sql("SELECT hID, hPRICE, hWILL FROM houses ORDER BY hWILL DESC LIMIT 1")
+    if not top or int(top[0][2]) < 5400:                         # the small city of the tests has none
+        sql("INSERT INTO houses (hNAME, hPRICE, hWILL) VALUES ('Next Door to Old Man Harrow', 20000000000, 8500)")
+        top = sql("SELECT hID, hPRICE, hWILL FROM houses ORDER BY hWILL DESC LIMIT 1")
+    hid, price, will = map(int, top[0])
+    sql("DELETE FROM v4_deeds WHERE owner = 2 OR tenant = 2")
+    sql(f"UPDATE users SET level = 95, maxwill = 100, will = 100, money = {price - 1} WHERE userid = 2")
+    act(p1, f"/estate.php?property={hid}", **{})
+    check(price == 20000000000 and num("SELECT maxwill FROM users WHERE userid = 2") == 100, "a dollar short of twenty billion is short", (price, money(2)))
+    rent = price * 120 // 10000
+    act(p1, "/deeds.php?at=board", do="rent", deed=0, will=will, rent=rent, days=7, whole=0)
+    check(num("SELECT maxwill FROM users WHERE userid = 2") == 100 and "Next Door to Old Man" not in text(p1.get("/deeds.php?at=board")[2]).split("From the city")[1], "the city does not let a great house, whatever is posted")
+    sql(f"UPDATE users SET money = {price + 7} WHERE userid = 2")
+    together([(p1, f"/estate.php?property={hid}", {})] * 3)
+    check(num("SELECT maxwill FROM users WHERE userid = 2") == will and money(2) == 7, "it is bought once, for all of it", money(2))
+    check(num(f"SELECT COUNT(*) FROM v4_power_log WHERE kind = 'mansion' AND who = 2 AND amount = {price}") == 1, "and the city hears about it, once")
+    sql("REPLACE INTO v4_estate (userid, vault, cash) VALUES (2, 5, 1000)")
+    sql("UPDATE users SET money = 20000000000 WHERE userid = 2")
+    act(p1, V, do="vault", **{"from": 5})
+    act(p1, V, do="vault", **{"from": 6})
+    left = 20000000000 - (150000000 - 20000000) - (600000000 - 75000000)
+    check(estate(2)["vault"] == 7 and money(2) == left, "a bullion room, then a mint, each with the old one in part exchange", (estate(2), money(2)))
+    act(p1, V, do="money", way="in", amount=14999999000)
+    check(estate(2)["cash"] == 15000000000, "which holds fifteen billion", estate(2))
+    check("Fatal" not in p1.get("/house.php")[2] and "10 rooms" in text(admin.get("/estate.php")[2]), "ten rooms to fit out")
+    spare = money(2)
+    act(p1, "/estate.php?sellhouse", **{})
+    check(money(2) == spare + price, "and it sells for what it cost", money(2) - spare)
+
     # ---- it is counted
     sql("UPDATE users SET maxwill = 850 WHERE userid = 1")
     admin.get("/index.php")                                     # what is only asked once, on the first page of a day

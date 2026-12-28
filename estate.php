@@ -60,6 +60,11 @@ function estate_buy(int $userid, int $house): string
             $db->exec('UPDATE `v4_mortgages` SET `deed` = ? WHERE `userid` = ? AND `deed` = 0', [$kept, $userid]);
         }
         marriage_house_sync($userid);
+        if ((int) $np['hWILL'] >= MCC_GREAT_HOUSE)
+        {
+            $me = $db->row('SELECT `username`, `location` FROM `users` WHERE `userid` = ?', [$userid]);
+            power_note('city', 'mansion', $me['username'] . ' has bought a great house: ' . $np['hNAME'] . ', for ' . money_formatter($price), ['weight' => 3, 'city' => $me['location'], 'who' => $userid, 'amount' => $price]);
+        }
         return true;
     }))
     {
@@ -162,7 +167,7 @@ if ($up)
     foreach ($up as $n => $r)
     {
         $short = (int) $r['hPRICE'] - (int) $me['money'];
-        echo '<li>' . estate_picture((string) $r['hNAME'], $n, [], art_phase()) . '<div><b>' . e($r['hNAME']) . '</b><small>Will bar ' . number_format($r['hWILL']) . '</small><small>' . estate_comes_with((int) $r['hWILL']) . '</small></div><div class="ask"><b>' . money_formatter($r['hPRICE']) . '</b>' . ($short > 0 ? '<small>' . money_formatter($short) . ' short</small>' : '') . '</div>'
+        echo ($r['hWILL'] >= MCC_GREAT_HOUSE ? "<li class='great'>" : '<li>') . estate_picture((string) $r['hNAME'], $n, [], art_phase()) . '<div><b>' . e($r['hNAME']) . '</b><small>Will bar ' . number_format($r['hWILL']) . '</small><small>' . estate_comes_with((int) $r['hWILL']) . '</small></div><div class="ask"><b>' . money_formatter($r['hPRICE']) . '</b>' . ($short > 0 ? '<small>' . money_formatter($short) . ' short</small>' : '') . '</div>'
             . ($guest || $lease !== null ? '' : play_form("estate.php?property={$r['hID']}", 'estate', '<button' . ($short > 0 ? " class='ghost'" : '') . '>Buy</button>', [], '', $token)) . '</li>';
     }
     echo '</ol>';

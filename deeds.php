@@ -159,7 +159,7 @@ if ($at === 'bank') {
             . ($lease !== null ? '' : $form('rent', '<button' . ($short > 0 ? ' disabled' : '') . ">Take it</button><label><input type='checkbox' name='whole' value='1' /> Pay all " . money_formatter($d['rent'] * $d['days']) . ' now</label>', ['deed' => $d['id'], 'will' => $d['will'], 'rent' => $d['rent'], 'days' => $d['days']])) . '</div></li>';
     };
     echo $players ? "<h4>From players</h4><ul class='dd-board'>" . implode('', array_map($card, $players)) . '</ul>' : '';
-    echo $city ? "<h4>From the city</h4><ul class='dd-board'>" . implode('', array_map($card, $city)) . "</ul><p class='quiet'>The city always has one, and always asks the most that the board allows.</p>"
+    echo $city ? "<h4>From the city</h4><ul class='dd-board'>" . implode('', array_map($card, $city)) . "</ul><p class='quiet'>The city always has one, and always asks the most that the board allows. The great houses it only sells.</p>"
         : talk_empty('home', 'Nothing better than what you have', $level < 90 ? 'As you rise, they will let you into bigger ones.' : 'You have seen them all.');
     echo "<section class='hs-terms'><div><h5>Paying</h5><p>One day at the door, or all of it. After that each day is taken from your pocket, and then from the bank.</p></div><div><h5>Your own house</h5><p>It waits. When the lease ends you are back in it, and any fitting it has no room for goes into storage, whole.</p></div><div><h5>Leaving</h5><p>A day&rsquo;s notice, and what you paid ahead comes back.</p></div></section>";
 }
