@@ -172,7 +172,7 @@ function city_projects_html(array $c, int $city, bool $is_don, Closure $form, in
         foreach (MCC_BENT_SIZES as $k => [$name, , $odds]) {
             $row .= "<button class='ghost' name='size' value='{$k}'" . ($bar === null ? '' : ' disabled') . '>' . e($name) . ', ' . money_formatter(city_bent_sum($k, $c['fund'])) . '</button>';
         }
-        $o .= "<div class='desk'><h4>Nobody is looking</h4>" . $form('bent', "<div class='row'>{$row}</div><small>" . ($bar ?? 'Into your own pocket. Somebody may do the sum again within a day or so, the likelier the more it is: then you are out, and what you have left of it goes back.') . '</small>') . '</div>';
+        $o .= "<div class='desk'><h4>The key is in your pocket</h4>" . $form('bent', "<div class='row'>{$row}</div><small>" . ($bar ?? 'Into your own pocket. Somebody may do the sum again within a day or so, the likelier the more it is: then you are out, and what you have left of it goes back.') . '</small>') . '</div>';
     }
     if ($staff) {
         $bent = $db->all('SELECT `b`.*, `u`.`username` FROM `v4_city_bent` AS `b` LEFT JOIN `users` AS `u` ON `u`.`userid` = `b`.`who` WHERE `b`.`city` = ? AND `b`.`at` > ? ORDER BY `b`.`id` DESC LIMIT 4', [$city, $now - 14 * 86400]);

@@ -56,7 +56,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
     body = p.get(P)[2]
     f = form(body, "value='estate'")
     check("City projects" in body and "$4,000,000" in f and "disabled" not in f, "the Don can sign for an estate", f)
-    check("Nobody is looking" not in body, "and is not shown the other way of doing it")
+    check("value='lots'" not in body, "and is not shown the other way of doing it")
     out = p.get(P, {"do": "project", "kind": "estate", "verf": token(f)})[2]
     check("signed and paid for" in out and "Opens in 3 days" in out and "pj-art" in out and int(sql("SELECT balance FROM v4_hall_fund WHERE city = 1")[0][0]) == 5000000, "signed, paid, and there is a crane", re.sub(r"<[^>]+>", " ", out)[-600:])
     f = form(out, "value='ward'")
