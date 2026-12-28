@@ -97,6 +97,9 @@ function power_government(): array
             }
         }
         arsort($out['parties']);
+        $out['coalition'] = array_values(array_diff($out['coalition'], [$out['party']]));               // hall_government() counts them among their own partners
+        $theirs = array_filter($out['seats'], fn (array $s): bool => $s['party'] !== '' && $s['party'] === $out['party']);
+        $out['colour'] = $theirs ? reset($theirs)['colour'] : $out['colour'];                            // one flag, here and on the roofs
         return $out;
     });
 }
