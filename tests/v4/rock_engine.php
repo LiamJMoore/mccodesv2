@@ -198,6 +198,13 @@ $said = $hands(5, 'draw', (string)$c, 'pocket');
 check(count(array_keys($said, null, true)) === 1 && harrow(true)['cavern'] === 0 && $one('SELECT `money` FROM `users` WHERE `userid` = 1') === $m + $c, 'five hands in it at once, and one comes up full', $said);
 $db->exec('UPDATE `v4_harrow` SET `cavern` = 1000000 WHERE `id` = 1');
 check(rock_draw(1, 400000, 'vault') === null && ($h = harrow(true))['vault'] === 400000 && $h['cavern'] === 600000 && $h['vault'] === $h['taken'] - $h['spent'] - $h['lost'], 'and back to the vault, with the book right', $h);
+$roles = $db->all('SELECT * FROM `users_roles` WHERE `userid` = 1');
+$db->exec("UPDATE `v4_rock_pipes` SET `open` = 1");
+$db->exec('DELETE FROM `users_roles` WHERE `userid` = 1');
+check($run($now + 5 * 86400) === [], 'who is no longer an administrator has no pipes');
+foreach ($roles as $r) {
+    $db->insert('users_roles', $r);
+}
 check(rock_leave(1) === null && $run($now + 9 * 86400) === [] && harrow(true)['cavern'] === 600000 && rock_draw(1, 5, 'pocket') !== null, 'when he leaves the taps are dry, and it is all still there');
 echo "\n" . ($failed === 0 ? 'all good' : "{$failed} failed") . "\n";
 exit($failed === 0 ? 0 : 1);

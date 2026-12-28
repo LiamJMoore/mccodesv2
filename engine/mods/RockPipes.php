@@ -201,7 +201,7 @@ function rock_pipes_step(?int $now = null): string
 {
     global $db;
     $now ??= time();
-    if ((harrow(true)['rock'] ?? 0) < 1 || rock_holder() < 1) {
+    if ((harrow(true)['rock'] ?? 0) < 1 || rock_holder() < 1 || !check_access('administrator', rock_holder())) {      // whoever may not turn them off may not leave them on
         return '';
     }
     foreach (rock_pipes() as $kind => $p) {
@@ -238,6 +238,9 @@ function rock_pipes_step(?int $now = null): string
 resident_house_step('rockpipes', 60, function (array &$m): void {
     $from = hrtime(true);
     while (rock_pipes_step() !== '' && (hrtime(true) - $from) / 1e6 < MCC_ROCK_PIPE_MS);
+}, function (): bool {
+    global $db;
+    return (int)$db->value('SELECT COUNT(*) FROM `v4_rock_pipes` WHERE `open` > 0 AND (`down` > 0 OR `began` <= ?) AND (SELECT `rock` FROM `v4_harrow` WHERE `id` = 1) > 0', [time() - MCC_ROCK_ROUND], 0) > 0;
 });
 
 /** Money out of the cavern: 'pocket' or 'vault'. Why not, or null. */
@@ -255,7 +258,11 @@ function rock_draw(int $userid, int $sum, string $to): ?string
             return false;
         }
         $more = $to === 'vault' ? ', `vault` = `vault` + ' . $sum . ', `taken` = `taken` + ' . $sum : '';
-        if ($to === 'pocket' && !wallet_give($userid, 'money', $sum)) {
+        $page = $GLOBALS['mcc_ledger_page'] ?? null;
+        $GLOBALS['mcc_ledger_page'] = 'house.php';               // staff who may read the books are not told of a page they may not see
+        $given = $to !== 'pocket' || wallet_give($userid, 'money', $sum);
+        $GLOBALS['mcc_ledger_page'] = $page;
+        if (!$given) {
             $why = 'Try again in a moment.';
             return false;
         }
