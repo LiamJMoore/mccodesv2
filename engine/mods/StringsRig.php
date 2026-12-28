@@ -47,6 +47,14 @@ function string_rig_seats(array $cities): array
             }
         }
     }
+    foreach (array_diff_key($state, $out) as $city => $c) {              // and the rest by letter: a desk can be run from anywhere (cityhall.php?city=)
+        if ($free === []) {
+            break;
+        }
+        $id = (int)array_key_last($free);
+        $out[$city] = [$id, $free[$id][0]];
+        unset($free[$id]);
+    }
     return $out;
 }
 
