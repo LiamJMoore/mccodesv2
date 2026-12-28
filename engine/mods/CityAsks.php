@@ -343,12 +343,14 @@ function city_asks_html(array $u, int $city, bool $is_don, Closure $form, int $n
         . "</label><input type='number' id='ask-sum' name='amount' min='" . MCC_ASK_SUM[0] . "' max='" . MCC_ASK_SUM[1] . "' inputmode='numeric' required /><label for='ask-line'>What you would do with it, in one line</label><input type='text' id='ask-line' name='line' maxlength='160' required /><button>Send it</button>")) . '</div>';
 }
 
-/** On his desk: who is waiting, and what he may say. Two queries. */
+/** On his desk: who is waiting, and what he may say. One query. */
 function city_asks_desk(array $h, string $token): string
 {
     global $db;
     $o = "<section class='hx-back' id='asks'><h4>Who is asking for money</h4>";
-    $all = $db->all('SELECT `a`.*, `u`.`username` FROM `v4_city_asks` AS `a` LEFT JOIN `users` AS `u` ON `u`.`userid` = `a`.`who` WHERE `a`.`state` = 0 ORDER BY `a`.`at`, `a`.`id` LIMIT 20');
+    $rows = $db->all('SELECT `a`.*, `u`.`username` FROM `v4_city_asks` AS `a` LEFT JOIN `users` AS `u` ON `u`.`userid` = `a`.`who` WHERE `a`.`state` < 3 ORDER BY `a`.`state` = 0 DESC, GREATEST(`a`.`at`, `a`.`done`) DESC, `a`.`id` DESC LIMIT 30');
+    $all = array_reverse(array_filter($rows, fn (array $a): bool => (int)$a['state'] === 0));
+    $old = array_slice(array_filter($rows, fn (array $a): bool => (int)$a['state'] > 0), 0, 10);
     $total = array_sum(array_map(intval(...), array_column($all, 'amount')));
     if (!$all) {
         $o .= '<p>Nobody just now. When one of the Twelve wants money for their city, the letter lies here.</p>';
@@ -364,12 +366,11 @@ function city_asks_desk(array $h, string $token): string
         }
         $o .= '</ul>';
     }
-    $old = $db->all("SELECT `a`.`done` AS `at`, `a`.`what`, `a`.`given`, `a`.`amount`, `a`.`state`, `a`.`city`, `u`.`username` FROM `v4_city_asks` AS `a` LEFT JOIN `users` AS `u` ON `u`.`userid` = `a`.`who` WHERE `a`.`state` IN (1, 2) ORDER BY `a`.`done` DESC, `a`.`id` DESC LIMIT 10");
     if ($old) {
         $rows = array_map(function (array $a): array {
             $for = (int)$a['city'] > 0 ? city_name((int)$a['city']) : 'their own business';
             $name = (string)($a['username'] ?? 'Somebody');
-            return ['at' => (int)$a['at'], 'line' => match (true) {
+            return ['at' => (int)$a['done'], 'line' => match (true) {
                 $a['what'] === 'put' => "{$name} put \$" . number_format((int)$a['given']) . " of their own into {$for}.",
                 (int)$a['state'] === 1 => 'You gave ' . $name . ' $' . number_format((int)$a['given']) . " for {$for}.",
                 default => "You gave {$name} nothing. They wanted \$" . number_format((int)$a['amount']) . " for {$for}.",
