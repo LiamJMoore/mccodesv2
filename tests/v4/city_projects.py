@@ -75,5 +75,32 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8765))) as srv:
         n = int((re.search(r"(\d+) queries", body) or [0, 0])[1])
         size = len(gzip.compress(body.encode("latin-1", "replace")))
         check(not re.search(r"Warning:|Notice:|Fatal error|lights went out", body) and 0 < n <= most and size < 28000, f"the page is whole for {name}, and not too heavy", (n, size))
+    print("\n# one of the Twelve asks, and he answers")
+    sql("UPDATE v4_harrow SET vault = 50000000 WHERE id = 1")
+    sql(f"UPDATE v4_hall_terms SET userid = 3 WHERE city = 1 AND week = '{week}'")
+    sql("DELETE FROM v4_city_asks")
+    sql("UPDATE users SET money = 0, bankmoney = 100000000 WHERE userid = 3")
+    check("Ask Old Man Harrow" not in q.get(P)[2], "nobody else finds the form")
+    sql("UPDATE settings SET conf_value = '3' WHERE conf_name = 'cast_ids'")
+    body = q.get(P)[2]
+    f = form(body, "id='ask-line'")
+    check(bool(f) and "id='put'" in body, "they do", f)
+    out = q.get(P, {"do": "put", "amount": "2000000", "verf": token(f)})[2]
+    check("In the city fund" in out and int(sql("SELECT bankmoney FROM users WHERE userid = 3")[0][0]) == 98000000, "they put in their own")
+    out = q.get(P, {"do": "ask", "for": "city", "amount": "4000000", "line": "Six <b>streets</b> of houses.", "verf": token(form(out, "id='ask-line'"))})[2]
+    check("under his door" in out and "has your last letter" in out, "and write to him", re.sub(r"<[^>]+>", " ", out)[-400:])
+    check("asking you for money" in a.get("/staff_harrow.php")[2], "he hears of it by the fire")
+    D = "/staff_harrow.php?at=desk"
+    body = a.get(D)[2]
+    f = form(body, "askyes")
+    fund = int(sql("SELECT balance FROM v4_hall_fund WHERE city = 1")[0][0])
+    ask = re.search(r"name='ask' value='(\d+)'", f)
+    check(bool(ask) and "$4,000,000" in body and "<b>streets</b>" not in body and "&lt;b&gt;streets" in body, "the letter is on his desk, in plain words", f)
+    q.get(D, {"do": "askyes", "ask": ask[1], "sum": "4000000", "verf": token(f)})
+    check(int(sql("SELECT balance FROM v4_hall_fund WHERE city = 1")[0][0]) == fund, "nobody else can answer it")
+    out = a.get(D, {"do": "askyes", "ask": ask[1], "sum": "4000000", "verf": token(f)})[2]
+    n = int((re.search(r"(\d+) queries", out) or [0, 99])[1])
+    check("It has gone over" in out and "You gave" in out and int(sql("SELECT balance FROM v4_hall_fund WHERE city = 1")[0][0]) == fund + 4000000 and int(sql("SELECT vault FROM v4_harrow WHERE id = 1")[0][0]) == 46000000, "he says yes, and it is in the fund", n)
+    sql("UPDATE settings SET conf_value = '' WHERE conf_name = 'cast_ids'")
 print("\nall good" if failed == 0 else f"\n{failed} FAILED")
 sys.exit(1 if failed else 0)

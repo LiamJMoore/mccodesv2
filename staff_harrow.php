@@ -12,7 +12,7 @@ $me = (int)$ir['userid'];
 $said = '';
 if (staff_sent('staff_harrow', $said)) {
     [$title, $why, $done] = ['It is seen to', 'Nothing was asked for.', ''];
-    $do = in_choice('do', ['rate', 'order', 'after', 'spend', 'deal', 'plan', 'planoff', 'hcci', 'name'], '', $_POST);
+    $do = in_choice('do', ['rate', 'order', 'after', 'spend', 'deal', 'plan', 'planoff', 'hcci', 'name', 'askyes', 'askno', 'askall'], '', $_POST);
     if ($do === 'rate') {
         $asks = in_str('rate', 4, '', $_POST);
         $rate = ctype_digit($asks) ? (int)$asks : -1;
@@ -37,6 +37,16 @@ if (staff_sent('staff_harrow', $said)) {
         } elseif ($do === 'planoff') {
             $r = harrow_plan_stop(in_int('plan', 0, $_POST));
             $title = 'He has turned round';
+        } elseif ($do === 'askall') {
+            $r = city_ask_all($me);
+            $title = 'The envelopes have gone out';
+        } elseif ($do === 'askno') {
+            $r = city_ask_answer(in_int('ask', 0, $_POST), 0, $me);
+            $title = 'You have said no';
+        } elseif ($do === 'askyes') {
+            $typed = $_POST['sum'] ?? '';
+            $r = is_string($typed) && ctype_digit(trim($typed, ' ')) && (int)$typed > 0 ? city_ask_answer(in_int('ask', 0, $_POST), (int)$typed, $me) : ['ok' => false, 'why' => 'That is not a sum.'];
+            $title = 'It has gone over';
         } elseif ($do === 'hcci') {
             $r = hcci_grow(in_int('grade', 0, $_POST), $me);
             $title = 'They have the keys';

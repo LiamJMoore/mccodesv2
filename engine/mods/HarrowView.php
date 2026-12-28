@@ -653,5 +653,8 @@ function harrow_room(string $at, string $said, string $me, string $token): strin
     } elseif ($in > 0 || $strike) {
         $o .= "<p class='hx-hear'>" . ($strike ? 'The city has stopped paying you.' : 'There are people at the door.') . " <a href='staff_harrow.php#plot'>Go and look</a></p>";
     }
-    return $o . match ($at) { 'desk' => harrow_room_desk($letters, $token), 'box' => harrow_room_box($h, $token), 'plans' => harrow_room_plans($h, $token), 'hcci' => hcci_room($h, $token), 'book' => harrow_room_book(), default => harrow_room_fire($h, $plot, $takes, $me, $token) } . '</div>';
+    if ($at !== 'desk' && ($n = city_asks_waiting()) > 0) {
+        $o .= "<p class='hx-hear'>" . ($n === 1 ? 'One of the Twelve is' : "{$n} of the Twelve are") . " asking you for money. <a href='staff_harrow.php?at=desk#asks'>Read it</a></p>";
+    }
+    return $o . match ($at) { 'desk' => city_asks_desk($h, $token) . harrow_room_desk($letters, $token), 'box' => harrow_room_box($h, $token), 'plans' => harrow_room_plans($h, $token), 'hcci' => hcci_room($h, $token), 'book' => harrow_room_book(), default => harrow_room_fire($h, $plot, $takes, $me, $token) } . '</div>';
 }

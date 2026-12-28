@@ -178,14 +178,17 @@ function cast_hall_plan(array $c, array $u, int $worth, ?int $now = null): array
         $t = $s['term'];
         $can = array_filter(MCC_HALL_WORKS, fn (array $x, string $k): bool => $x['cost'] <= $s['fund'] && !in_array($k, $s['works'], true), ARRAY_FILTER_USE_BOTH);
         $do = array_filter([
-            city_project_ideas((string)$c['key'], $id, $o['don'], (int)$s['fund'], $now),
             $can !== [] && count($s['works']) < MCC_HALL_WORKS_AT_ONCE ? 'the fund holds $' . number_format($s['fund']) . ', and you can sign for ' . strtolower(implode(' or ', array_slice(array_column($can, 'name'), 0, 3))) : '',
             (string)$t['stance'] === '' ? 'tell the other Dons whom you sit with, and whether you want the head of the table' : '',
             (int)$t['tax_at'] === 0 ? 'settle the cut of street crime. High fills the fund and makes enemies' : '',
         ]);
         $gate = string_gate_for($id, $o['don']);
-        $do = array_merge(cast_hall_letters($id, $o['don']), $gate !== null && (int)$gate['gate']['player'] !== 2 ? ['people from another city are at the gate, and it is for you to say whether they come in'] : [], $do);
-        $lines[] = 'You are Don of ' . writer_out($s['name']) . " until Monday (cityhall.php?city={$o['don']}). Look in once a day. " . ($do ? 'At your desk: ' . implode('; ', $do) . '.' : 'The desk is clear.') . ' You decide for this city as you see fit, and answer for it: works, the cut, the policy (once), laws for all the cities, trade, pacts and borders (nations.php?city=' . $o['don'] . ').';
+        $build = city_twelve_desk((string)$c['key'], $u, $o['don'], (int)$s['fund'], $now);
+        $do = array_merge($build, cast_hall_letters($id, $o['don']), $gate !== null && (int)$gate['gate']['player'] !== 2 ? ['people from another city are at the gate, and it is for you to say whether they come in'] : [], $do);
+        $lines[] = 'You are Don of ' . writer_out($s['name']) . " until Monday (cityhall.php?city={$o['don']}). Build it up: be the Don it is remembered for. Look in twice a day. " . ($do ? 'At your desk: ' . implode('; ', $do) . '.' : 'The desk is clear.') . ' You decide for this city as you see fit, and answer for it: works, the cut, the policy (once), laws for all the cities, trade, pacts and borders (nations.php?city=' . $o['don'] . ').';
+    }
+    if ($o['don'] === 0 && city_ask_bar(city_ask_last($id), $now) === null) {
+        $lines[] = 'If you are short for something big of your own, Old Man Harrow has money: ask him, with a figure and a reason (cityhall.php, Ask Old Man Harrow). He may say no.';
     }
     if ($o['stands'] > 0) {
         $lines[] = 'You are standing for Don of ' . writer_out(city_name($o['stands'])) . '. Crowds and residents decide it: cityhall.php says what each crowd notices, and it only counts if you do it in that city.' . ((int)$u['location'] !== $o['stands'] ? ' You are not there now.' : '');

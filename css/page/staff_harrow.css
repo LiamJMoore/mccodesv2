@@ -162,3 +162,4 @@
   .hx-do{width:100%}.hx-do .play{flex:1}.hx-do button{width:100%}
 }
 @media (max-width:900px){.hx{--side:12px;margin-bottom:-40px}.main.staff .page:has(.hx){overflow:visible}}
+#asks form{margin:0 0 12px}#asks>form{margin:0 0 20px}
