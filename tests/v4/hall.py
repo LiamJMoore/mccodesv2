@@ -114,7 +114,7 @@ def city_hall(srv, p1, p2, p3, same):
     sql("UPDATE users SET money = 100000 WHERE userid = 2")
     if sunday:
         check("too late" in act(p1, "cityhall.php", **good), "no new posters on a Sunday")
-        sql(f"INSERT INTO v4_hall_candidates VALUES ('{nxt}', 2, 1, 'Fair pay <script>alert(1)</script>', 'wage', 25000, 1, 0), ('{nxt}', 3, 1, 'Look away', 'blind', 25000, 2, 0)")
+        sql(f"INSERT INTO v4_hall_candidates VALUES ('{nxt}', 2, 1, 'Fair pay <script>alert(1)</script>', 'wage', 25000, 1, 0, ''), ('{nxt}', 3, 1, 'Look away', 'blind', 25000, 2, 0, '')")
         sql("UPDATE users SET money = 75000 WHERE userid IN (2, 3)")
     else:
         check("Pick the policy" in act(p1, "cityhall.php", do="stand", pledge="Hello there", policy="steady") and "Write a pledge" in act(p1, "cityhall.php", do="stand", pledge="  a ", policy="wage"), "a made-up policy or an empty pledge is refused")
