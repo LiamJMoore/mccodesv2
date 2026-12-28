@@ -91,7 +91,7 @@ function mortgage_buy(int $userid, int $will, ?int $now = null): ?string
     global $db;
     $now ??= time();
     $h = deed_houses()[$will] ?? null;
-    if ($h === null || $h['price'] < 1 || $will <= 100) {
+    if ($h === null || $h['price'] < 1 || $will <= 100 || $will === MCC_ROCK_WILL) {
         return 'There is no such house for sale.';
     }
     $why = null;

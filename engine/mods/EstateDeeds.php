@@ -181,7 +181,7 @@ function deed_buy(int $userid, int $will): ?string
 {
     global $db;
     $h = deed_houses()[$will] ?? null;
-    if ($h === null || $h['price'] < 1 || $will <= 100) {
+    if ($h === null || $h['price'] < 1 || $will <= 100 || $will === MCC_ROCK_WILL) {
         return 'There is no such house for sale.';
     }
     $why = 'You have not got ' . money_formatter($h['price']) . ' on you.';
@@ -243,7 +243,10 @@ function deed_move(int $userid, int $id): ?string
         lodger_out($d, 'home');
         $from = (int)$db->value('SELECT `maxwill` FROM `users` WHERE `userid` = ? FOR UPDATE', [$userid]);
         $db->exec('UPDATE `v4_mortgages` SET `deed` = CASE `deed` WHEN 0 THEN ? ELSE 0 END WHERE `userid` = ? AND `deed` IN (0, ?)', [$d['id'], $userid, $d['id']]);
-        $from > 100 ? $db->exec('UPDATE `v4_deeds` SET `will` = ?, `listed` = 0, `rent` = 0, `earned` = 0, `at` = ? WHERE `id` = ?', [$from, time(), $d['id']]) : $db->exec('DELETE FROM `v4_deeds` WHERE `id` = ?', [$d['id']]);
+        if ($from === MCC_ROCK_WILL) {                        // the keys go back: it is never anybody's to sell
+            $db->exec('UPDATE `v4_harrow` SET `rock` = 0 WHERE `id` = 1 AND `rock` = ?', [$userid]);
+        }
+        $from > 100 && $from !== MCC_ROCK_WILL ? $db->exec('UPDATE `v4_deeds` SET `will` = ?, `listed` = 0, `rent` = 0, `earned` = 0, `at` = ? WHERE `id` = ?', [$from, time(), $d['id']]) : $db->exec('DELETE FROM `v4_deeds` WHERE `id` = ?', [$d['id']]);
         deed_set_home($userid, $d['will']);
         $db->exec('UPDATE `users` SET `will` = 0 WHERE `userid` = ?', [$userid]);
         return null;
@@ -283,7 +286,7 @@ function deed_reach(int $level): int
 {
     $most = 100;
     foreach (deed_houses() as $will => $h) {
-        $most = $will <= family_will_cap($level) ? $will : $most;
+        $most = $will <= family_will_cap($level) && $will !== MCC_ROCK_WILL ? $will : $most;
     }
     return $most;
 }

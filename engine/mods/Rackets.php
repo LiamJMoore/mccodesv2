@@ -302,7 +302,7 @@ function racket_raid(array $b): array
 {
     $at = $b['raid_at'];
     $b['raid_at'] = $b['raid_told'] = 0;
-    if ($b['shut_until'] > $at) {
+    if ($b['shut_until'] > $at || rock_safe($b['userid'])) {
         $b['eyes'] = max(0, $b['eyes'] - MCC_RACKET_RAID[2] * 100);
         return [$b, ['dry', 0]];
     }
@@ -594,7 +594,10 @@ function racket_visitors(array $b, array &$x, int $now): array
     $lean = $x['lean'];
     $about = racket_block($b['id']);
     $me = $b['userid'];
-    if ($lean !== null && (int)$lean['by_user'] > 0 && $lean['opens'] + MCC_LEAN_LAPSE <= $now) {
+    if ($lean !== null && rock_safe($me)) {                 // nobody leans on what belongs to Blackfin Rock (Rock.php)
+        racket_lean_over($lean, 'dropped', $now);
+        $x['lean'] = null;
+    } elseif ($lean !== null && (int)$lean['by_user'] > 0 && $lean['opens'] + MCC_LEAN_LAPSE <= $now) {
         racket_lean_over($lean, 'dropped', $now);
         $x['lean'] = null;
         if ($me > 0) {
@@ -632,7 +635,7 @@ function racket_visitors(array $b, array &$x, int $now): array
             $left <= 25 ? racket_tell($me, $b['id'], $text) : racket_news($me, $b['id'], $text, 'bad');
         }
     } elseif ($lean === null && $me > 0 && $b['mob_at'] > 0 && $b['mob_at'] <= $now) {
-        if ((int)$db->value('SELECT COUNT(*) FROM `v4_leans` WHERE `against` = ? AND `live` = 1', [$me], 0) > 0) {
+        if (rock_safe($me) || (int)$db->value('SELECT COUNT(*) FROM `v4_leans` WHERE `against` = ? AND `live` = 1', [$me], 0) > 0) {
             $b['mob_at'] = $now + 86400;             // one trouble at a time
         } else {
             $db->insert('v4_leans', ['block' => $b['id'], 'by_user' => 0, 'by_name' => $about['gangsters']['name'], 'against' => $me, 'opens' => $now + MCC_LEAN_GAP, 'log' => '[]', 'started' => $now]);
@@ -1142,6 +1145,7 @@ function racket_refusal(array $b, array $x, array $me, int $mine, int $now): ?st
         $mine >= $places => "You have {$mine} " . ($mine === 1 ? 'block' : 'blocks') . ', and that is all you can look after' . ' at your level' . '. Give one up first.',
         $x['lean'] !== null => ((int)$x['lean']['by_user'] === (int)$me['userid'] ? 'You are' : 'Somebody else is') . ' leaning on it already.',
         $b['userid'] > 0 && (int)$me['gang'] > 0 && $x['gang'] === (int)$me['gang'] => 'It belongs to one of your own.',
+        rock_safe($b['userid']) => rock_no((int)$me['userid']),
         $b['userid'] > 0 && $b['safe_until'] > $now => 'The street is still sweeping up from the last time. Nobody will move on it before ' . date('l H:i', $b['safe_until']) . '.',
         $b['userid'] > 0 && (int)$me['level'] > (int)floor($x['level'] * MCC_LEAN_REACH[0] + MCC_LEAN_REACH[1]) => "{$x['name']} is a long way below you. People would talk.",
         default => $b['userid'] > 0 ? pact_forbids((int)$me['gang'], (int)$x['gang'], (int)$me['userid']) : null,          // a treaty (Pacts.php)

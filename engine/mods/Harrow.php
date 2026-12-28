@@ -60,7 +60,7 @@ function harrow(bool $fresh = false): array
     global $db;
     static $kept = null;
     if ($kept === null || $fresh) {
-        $kept = array_map(intval(...), $db->row('SELECT * FROM `v4_harrow` WHERE `id` = 1') ?? ['id' => 1, 'rate' => 0, 'rate_was' => 0, 'rate_at' => 0, 'heat' => 0, 'heat_at' => 0, 'strike' => 0, 'cap' => 0, 'cap_until' => 0, 'vault' => 0, 'taken' => 0, 'spent' => 0, 'lost' => 0, 'day' => 0, 'day_spent' => 0, 'since' => 0, 'shown' => 0, 'shown_as' => 0]);
+        $kept = array_map(intval(...), $db->row('SELECT * FROM `v4_harrow` WHERE `id` = 1') ?? ['id' => 1, 'rate' => 0, 'rate_was' => 0, 'rate_at' => 0, 'heat' => 0, 'heat_at' => 0, 'strike' => 0, 'cap' => 0, 'cap_until' => 0, 'vault' => 0, 'taken' => 0, 'spent' => 0, 'lost' => 0, 'day' => 0, 'day_spent' => 0, 'since' => 0, 'shown' => 0, 'shown_as' => 0, 'rock' => 0]);
     }
     return $kept;
 }

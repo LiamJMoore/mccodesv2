@@ -572,7 +572,7 @@ function mate_a_course(array $x): array
 function mate_house_next(array $ir): ?array
 {
     foreach (mate_houses() as $h) {
-        if ((int)$h['hWILL'] > (int)$ir['maxwill']) {
+        if ((int)$h['hWILL'] > (int)$ir['maxwill'] && (int)$h['hWILL'] !== MCC_ROCK_WILL) {
             return $h;
         }
     }

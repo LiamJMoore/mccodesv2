@@ -128,6 +128,7 @@ function dirt_shielded(array $u, int $me): ?string
     $now = time();
     return match (true) {
         (int)$u['userid'] === $me => 'That is you.',
+        rock_safe((int)$u['userid']) => rock_no($me),
         (int)$u['user_level'] !== 1 => 'Not them. Staff are not to be leaned on, and do not lean.',
         (int)$u['level'] < DIRT_LEVEL || (int)$u['signedup'] > $now - DIRT_NEW_DAYS * 86400 => 'They are too new in town to be worth it. Leave them be.',
         (int)$u['fedjail'] > 0 || (int)$u['laston'] < $now - DIRT_AWAY_DAYS * 86400 => 'They have not been seen for days. You cannot put pressure on an empty house.',

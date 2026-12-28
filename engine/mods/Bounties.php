@@ -105,6 +105,9 @@ function bounty_place(int $placer, int $target, int $amount, bool $anonymous = f
     if ($them === null) {
         return 'There is no such player.';
     }
+    if (rock_safe($target)) {
+        return rock_no($by);
+    }
     $new = fair_new_until($them, (int)$them['broke'], $now);
     if ($new > 0) {
         return "{$them['username']} is new in town. Nobody will put up a poster for another " . fair_left($new - $now) . ', unless they start on somebody first.';

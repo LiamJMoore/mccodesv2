@@ -12,7 +12,7 @@ function mate_things(): array
         global $db;
         $out = [];
         foreach ($db->all("SELECT 'i' AS `k`, `itmid` AS `id`, `itmname` AS `name`, `itmbuyprice` AS `price`, `itmsellprice` AS `sell`, `weapon` AS `n`, `armor` AS `m`, `itmbuyable` AS `on` FROM `items`
-            UNION ALL SELECT 'h', `hID`, `hNAME`, `hPRICE`, 0, `hWILL`, 0, 1 FROM `houses` UNION ALL SELECT 'e', `crID`, `crNAME`, `crCOST`, 0, `crDAYS`, 0, 1 FROM `courses`
+            UNION ALL SELECT 'h', `hID`, `hNAME`, `hPRICE`, 0, `hWILL`, 0, 1 FROM `houses` WHERE `hWILL` <> " . MCC_ROCK_WILL . " UNION ALL SELECT 'e', `crID`, `crNAME`, `crCOST`, 0, `crDAYS`, 0, 1 FROM `courses`
             UNION ALL SELECT 'c', `crimeID`, `crimeNAME`, 0, 0, 0, 0, 1 FROM `crimes` UNION ALL SELECT 't', `cityid`, `cityname`, 0, 0, 0, 0, 1 FROM `cities` ORDER BY `price`, `id`") as $r) {
             if ((int)$r['on'] !== 1 || (string)$r['name'] === '') {
                 continue;

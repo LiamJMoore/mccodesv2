@@ -510,7 +510,7 @@ function resident_firm_flaunt(array $u, array &$p): void
     if ($p['saved'] < 50000 || random_int(1, 4) !== 1) {
         return;
     }
-    $houses ??= $db->all('SELECT `hWILL`, `hPRICE`, `hNAME` FROM `houses` ORDER BY `hPRICE` DESC');
+    $houses ??= $db->all('SELECT `hWILL`, `hPRICE`, `hNAME` FROM `houses` WHERE `hWILL` <> ' . MCC_ROCK_WILL . ' ORDER BY `hPRICE` DESC');
     foreach ($houses as $h) {
         if ((int)$h['hPRICE'] * 6 <= $p['saved']) {
             if ((int)$h['hWILL'] > (int)$u['maxwill'] && $db->exec('UPDATE `users` SET `maxwill` = ? WHERE `userid` = ? AND `maxwill` < ?', [(int)$h['hWILL'], (int)$u['userid'], (int)$h['hWILL']]) === 1) {
