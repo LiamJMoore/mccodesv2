@@ -1,8 +1,8 @@
 name: Test
 
+# Only when somebody presses the button on GitHub: it never starts by itself, because every run costs minutes. The checks are run before a push instead (tests/run.py).
 on:
-  push:
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
