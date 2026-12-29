@@ -210,7 +210,7 @@ function firm_worth(array $f): int
             $percent += MCC_FIRM_WORK_COST[$i];
         }
     }
-    return intdiv($k['price'] * $percent, 100);
+    return intdiv($k['price'] * $percent, 100) + (is_array($f['st'] ?? null) ? (int)($f['st']['group']['cost'] ?? 0) : 0);          // and all that a group has grown to (RigGroup.php)
 }
 
 /** Steps of an improvement with this effect (0 to 3). */

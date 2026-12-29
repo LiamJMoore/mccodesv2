@@ -94,7 +94,7 @@ $changed = $f['state'] === 'open' && $f['day'] < firm_today() - 1 && firm_settle
 $f = $changed ? firm_get($id) : $f;
 $f = rig_catch_up($f);
 if ($fresh && $do !== 'open') {
-    $say = str_starts_with($do, 'l-') ? line_do($id, $userid, $do, $_POST) : firm_do($id, $userid, $do, $_POST);
+    $say = str_starts_with($do, 'g-') ? group_do($id, $userid, $do, $_POST) : (str_starts_with($do, 'l-') ? line_do($id, $userid, $do, $_POST) : firm_do($id, $userid, $do, $_POST));
     $mine = firm_mine($userid);
     $f = array_values(array_filter($mine, fn (array $x): bool => $x['id'] === $id))[0] ?? null;
     if ($f === null) {
@@ -108,8 +108,8 @@ if ($f['tended'] < firm_today()) {                               // looking in c
     $db->exec('UPDATE `v4_firms` SET `tended` = ? WHERE `id` = ? AND `tended` < ?', [firm_today(), $id, firm_today()]);
     $f['tended'] = firm_today();
 }
-$tabs = array_diff_key(MCC_FIRM_TABS, $f['kind'] === 'rig' ? [] : ['sea' => 1]);
-$tab = in_choice('t', array_keys($tabs), '', $_POST) ?: in_choice('t', array_keys($tabs), 'floor', $_GET);
+$tabs = array_diff_key(MCC_FIRM_TABS, $f['kind'] === 'rig' ? [] : ['sea' => 1, 'group' => 1]);
+$tab = in_choice('t', array_keys($tabs), '', $_POST) ?: in_choice('t', array_keys($tabs), group_of($f) !== null ? 'group' : 'floor', $_GET);
 $staff = firm_staff($id, $f['kind']);
 $form = fn (string $inner, array $hidden, string $class = ''): string => play_form("business.php?f={$id}&t={$tab}", 'business', $inner, $hidden + ['f' => $id, 'v' => $f['ver'], 't' => $tab], $class, $token);
 $c = ['f' => $f, 'owner' => $owner, 'staff' => $staff, 'crew' => firm_crew($f, $staff), 'days' => firm_world(), 'form' => $form];
@@ -119,7 +119,7 @@ $n = $db->row("SELECT (SELECT COALESCE(SUM(`amount`), 0) FROM `v4_firm_owed` WHE
 $n = array_map('intval', $n);
 
 $k = MCC_FIRMS[$f['kind']];
-echo '<h3>' . e($f['name']) . "</h3><p class='lede'>{$k['name']}, size {$f['size']}" . ($owner ? '' : '. You are the manager') . '</p>';
+echo '<h3>' . e($f['name']) . "</h3><p class='lede'>{$k['name']}, size {$f['size']}" . (($line = group_line($f)) !== '' ? ". {$line}" : '') . ($owner ? '' : '. You are the manager') . '</p>';
 if (count($mine) > 1 || count($classes) < 2) {
     echo "<nav class='co-mine' aria-label='Your companies'>";
     foreach ($mine as $x) {
@@ -127,7 +127,7 @@ if (count($mine) > 1 || count($classes) < 2) {
     }
     echo (count($classes) < 2 ? "<a class='more' href='business.php?new'>Open " . (in_array(1, $classes, true) ? 'a giant' : (in_array(2, $classes, true) ? 'a company' : 'your own')) . '</a>' : '') . "<a class='more' href='firms.php'>All companies</a></nav>";
 }
-echo $say . ($tab === 'floor' ? "<div class='co-scene'>" . firm_scene($f, $c['days'][firm_today()]['sky'], art_phase()) . '</div>' : '') . fv_head($c);
+echo $say . ($tab === 'floor' ? "<div class='co-scene'>" . firm_scene($f, $c['days'][firm_today()]['sky'], art_phase()) . '</div>' : ($tab === 'group' && group_of($f) !== null ? "<div class='co-scene'>" . group_scene($f, $c['days'][firm_today()]['sky'], art_phase()) . '</div>' : '')) . fv_head($c);
 if ($f['was'] !== null && $owner && $tab === 'floor' && $f['ver'] < 12) {
     echo "<p class='note'>" . ui_icon('briefcase') . '<span>Your old business is a company now. Everything you paid for it is here, as size or as money in the till, and it can do a great deal more than fill up.</span></p>';
 }
@@ -137,6 +137,6 @@ foreach ($tabs as $key => $name) {
     echo "<a href='business.php?f={$id}&amp;t={$key}'" . ($key === $tab ? " class='on' aria-current='page'" : '') . ">{$name}" . (!empty($marks[$key]) ? " <b class='mark'>{$marks[$key]}</b>" : '') . '</a>';
 }
 echo "</nav>" . ($owner && in_array($tab, ['trade', 'line'], true) ? "<p class='note'>" . ui_icon('hammer') . "<span>The city wants things done, and asks for sealed offers. <a href='tenders.php'>See the tenders</a>.</span></p>" : '') . "<div class='co co-{$tab}'>" . match ($tab) {
-    'work' => firm_tab_work($c), 'sea' => firm_tab_sea($c), 'crew' => firm_tab_crew($c), 'books' => firm_tab_books($c), 'line' => line_tab($c), 'trade' => firm_tab_trade($c, $n), 'office' => firm_tab_office($c), default => firm_tab_floor($c, $n),
+    'group' => group_tab($c), 'work' => firm_tab_work($c), 'sea' => firm_tab_sea($c), 'crew' => firm_tab_crew($c), 'books' => firm_tab_books($c), 'line' => line_tab($c), 'trade' => firm_tab_trade($c, $n), 'office' => firm_tab_office($c), default => firm_tab_floor($c, $n),
 } . '</div>';
 $h->endpage();

@@ -53,6 +53,9 @@ if ($see > 0) {
         echo "<p class='card-in-window'>" . e($f['hiring']) . '</p>';
     }
     echo $f['owner'] === $userid ? '' : follow_button('f', $see, $me['follows'] !== null, $me['follows'] !== null ? 'Stop following it' : 'Follow this company');
+    if (group_of($f) !== null) {
+        echo "<p class='note'>" . ui_icon('star') . '<span>A ' . group_line($f) . '. Residents of the city run it and work there.</span></p>' . group_stars_html(group_of($f));
+    }
     echo line_front($f) . tender_front($f['id']);
     $places = firm_places($f['kind'], $f['size']);
     $open = $f['npc'] ? resident_firm_places($f['kind'])[$f['kind']][$see]['posts'] ?? array_fill_keys(array_keys($places), 0) : [];

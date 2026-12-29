@@ -192,7 +192,7 @@ function firm_do(int $id, int $userid, string $do, array $post): string
         }), fn ($r) => $done($n > 0 ? 'Word has gone out' : 'Clean', $n > 0 ? 'Other people&#39;s money comes through your till from tonight.' : 'Only honest money from tonight. The attention fades by itself.', [], 'info')],
         'rough' => [$change('crime', fn (&$f) => firm_rough($f, $n === 1)), fn ($r) => $done($r['on'] ? 'You are in it now' : 'Out of it', $r['on'] ? 'Trade is 5% better. Rivals who play the same way can come for you.' : 'Nobody will come for you, and you can go for nobody.', [], 'info')],
         'forsale' => [$change('close', function (&$f) use ($n) {
-            $f['ask'] = min(2000000000, $n);
+            $f['ask'] = min(900000000000, $n);
             return ['ask' => $f['ask']];
         }), fn ($r) => $done($r['ask'] > 0 ? 'On the market' : 'Off the market', $r['ask'] > 0 ? 'Asking ' . money_formatter($r['ask']) . '. Whoever offers has to put the money down first.' : 'No more offers. Any that are in can still be refused.', [], 'info')],
         'offer_take' => [$change('close', fn (&$f) => firm_offer_take($f, $userid, $n, $x)), fn ($r) => $done('Signed over', money_formatter($r['price']) . ' for the company and ' . money_formatter($r['till']) . ' from the till.', ['money' => $r['money']], 'jackpot')],
