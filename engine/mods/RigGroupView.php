@@ -106,13 +106,17 @@ function group_tab(array $c): string
     $board = array_filter($g['seats'], fn (array $s): bool => (int)$s['id'] > 0);
     $empty = count(MCC_GROUP_SEATS) - count($board);
     $o = "<div class='g-top'><div><b>{$stars}-star company</b>" . group_stars_html($g) . '<small>' . ($next === null ? 'As good as they come.' : 'Next star: ' . number_format($next - (int)$g['xp']) . ' more points. One for every ' . group_short(MCC_GROUP_POINT) . ' put in or made.') . ' Each star is ' . MCC_GROUP_STAR . "% more of everything.</small></div></div>
-<dl class='facts g-facts'><div><dt>a week, as it stands</dt><dd>" . group_short($day['net'] * 7) . '</dd></div><div><dt>a day</dt><dd>' . group_short($day['net']) . '</dd></div><div><dt>platforms</dt><dd>' . $g['n'] . '<small> of ' . MCC_GROUP_MOST . '</small></dd></div><div><dt>people</dt><dd>' . number_format($crew + count($board)) . '</dd></div><div><dt>made so far</dt><dd>' . group_short((int)$g['life']) . '</dd></div></dl>';
+<dl class='facts g-facts'><div><dt>a week, as it stands</dt><dd>" . group_short($day['net'] * 7) . '</dd></div><div><dt>a day</dt><dd>' . group_short($day['net']) . '</dd></div><div><dt>platforms</dt><dd>' . $g['n'] . '<small> of ' . MCC_GROUP_MOST . '</small></dd></div><div><dt>people</dt><dd>' . number_format($crew + count($board)) . '</dd></div>' . ((int)$g['life'] !== 0 ? '<div><dt>made so far</dt><dd>' . group_short((int)$g['life']) . '</dd></div>' : '') . '</dl>';
+    if ((int)$g['n'] > 0 && $day['net'] > 0) {                            // the day is paid whole when it ends: this is how much of it has gone by
+        $ends = firm_midnight(firm_today());
+        $o .= "<div class='g-day'><b>" . group_short((int)($day['net'] * max(0, min(1, 1 - ($ends - time()) / 86400)))) . '</b> earned today so far, about. ' . ((int)$g['split'] > 0 ? 'Paid' : 'Counted') . ' at midnight, in ' . clock_left($ends - time()) . ".<span class='g-bar'><i style='width:" . (int)(100 * max(0, min(1, 1 - ($ends - time()) / 86400))) . "%'></i></span></div>";
+    }
     // the one thing to do next
     if (!$led) {
         $o .= "<section class='ask'><h4>Nobody is in charge</h4><p>Without a chief executive it makes half of what it could, and the old rig waits for you.</p>" . ($owner ? $form("<button class='big'>Hire the whole board for me</button>", ['do' => 'g-board']) . '<p>The best residents who are free today. Or choose them one by one below.</p>' : '') . '</section>';
     } else {
         $l = $g['last'];
-        $o .= "<div class='g-ceo'>" . art_face_img((int)$g['seats']['ceo']['id'], 56) . '<p><b>' . e($g['seats']['ceo']['name']) . '</b>, chief executive: &ldquo;' . ($l === null ? 'I have the keys. The first full figures come at midnight.' : 'We made ' . group_short((int)$l['net']) . ' on ' . firm_date((int)$l['day'], 'l') . '. ' . ($l['paid'] > 0 ? group_short((int)$l['paid']) . ' of it is with you.' : 'It is all in the company.')
+        $o .= "<div class='g-ceo'>" . art_face_img((int)$g['seats']['ceo']['id'], 56) . '<p><b>' . e($g['seats']['ceo']['name']) . '</b>, chief executive: &ldquo;' . ($l === null ? 'I have the keys. Your first money comes at midnight, and every midnight after it.' : 'We made ' . group_short((int)$l['net']) . ' on ' . firm_date((int)$l['day'], 'l') . '. ' . ($l['paid'] > 0 ? group_short((int)$l['paid']) . ' of it is with you.' : 'It is all in the company.')
             . ($l['bad'] > 0 ? ' Something broke, and it is mended.' : '') . ($l['grew'] ? ' We built ' . e(implode(', ', $l['grew'])) . '.' : '')) . ((int)$g['n'] === 0 ? ' I could do with a platform.' : '') . ' You need not do anything.&rdquo;</p></div>';
     }
     if ($owner && $left > 0) {
