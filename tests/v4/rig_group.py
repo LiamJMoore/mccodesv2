@@ -54,6 +54,7 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8360))) as srv:
         page = s.form(url + "&t=group", {"do": do, "f": fid, "v": ver(), "t": "group", **more})[0][2]
         check(want in page, f"{do}: {want}", re.sub(r"<[^>]+>", " ", page)[:600])
     check("a week, as it stands" in page and "20<small> of 20" in page and "chief executive:" in page, "the page has all of it")
+    check("earned today so far" in page and "at midnight, in" in page, "and says what today has made and when it is paid")
     seat = s.get(url + "&t=group&seat=cfo")[2]
     m = re.search(r"name=.k. value=.cfo.[^>]*>.*?Hire for", seat, re.S)
     check(m is not None and "Show " in seat, "who else there is for a chair")
