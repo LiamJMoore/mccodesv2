@@ -6,7 +6,7 @@ declare(strict_types=1);
  * f (the company), owner (true for its owner, false for a manager), staff, crew (as one number), days (the shared days,
  * a month back and three ahead) and form($inner, $hidden, $class), which makes a form that belongs to this company.
  */
-const MCC_FIRM_TABS = ['floor' => 'Today', 'work' => 'Work', 'sea' => 'The sea', 'line' => 'Your line', 'crew' => 'Crew', 'books' => 'Books', 'trade' => 'Dealings', 'office' => 'Office'];
+const MCC_FIRM_TABS = ['group' => 'The group', 'floor' => 'Today', 'work' => 'Work', 'sea' => 'The sea', 'line' => 'Your line', 'crew' => 'Crew', 'books' => 'Books', 'trade' => 'Dealings', 'office' => 'Office'];
 const MCC_FIRM_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MCC_FIRM_NEWS_NAMES = ['a dull front page', 'an ordinary front page', 'a big headline'];
 /** What a perk does, as the end of "4% ...". */
@@ -90,7 +90,7 @@ function fv_waiting(array $c, array $n): string
         return "<section class='ask'><h4>The shutters are down</h4><p>Nothing is earned and nothing is owed while they are." . ($due > 0 ? ' ' . money_formatter($due) . ' of old rent has to be in the till first.' : ' Nothing you built is lost.') . '</p>' . ($owner ? $form("<button class='big'>Open up again</button>", ['do' => 'wake']) : '') . '</section>';
     }
     foreach ($f['st']['units'] as $i => $w) {
-        if ($f['kind'] === 'rig' && $w['s'] === 'kick') {
+        if ($f['kind'] === 'rig' && $w['s'] === 'kick' && !group_led($f)) {
             $safe = max(0.5, 1.9 - 1.1 * $c['crew']) * (1 - 0.18 * firm_fit($f, 'safe'));
             $left = max(1, $w['ready'] - time());
             $o .= "<section class='ask urgent'><h4>" . e($w['name']) . " has kicked</h4><p>Pressure is coming up the pipe. The crew can hold it for another <time data-left='{$left}' data-reload>" . gmdate('G:i:s', $left) . "</time>, then they shut it in themselves.</p><div class='picks'>"
@@ -127,7 +127,7 @@ function fv_waiting(array $c, array $n): string
     if ($owner && $n['deals'] > 0) {
         $list .= $link('trade', 'crate', $n['deals'] === 1 ? 'A contract is waiting for your signature.' : "{$n['deals']} contracts are waiting for your signature.", 'Read');
     }
-    if ($f['kind'] === 'rig') {
+    if ($f['kind'] === 'rig' && !group_led($f)) {
         $idle = count(array_filter($f['st']['units'], fn (array $w): bool => $w['s'] === 'empty' || $w['s'] === 'dry' || ($w['s'] === 'drill' && (int)$w['ready'] === 0)));
         $list .= $idle > 0 ? $link('sea', 'barrel', $idle === 1 ? 'A well slot is standing idle.' : "{$idle} well slots are standing idle.", 'To the chart') : '';
     } elseif ($f['kind'] === 'studio' && ($idle = count(array_filter($f['st']['units'], fn (array $m): bool => $m['t'] === 'rent'))) > 0) {
@@ -140,7 +140,7 @@ function firm_tab_floor(array $c, array $n): string
 {
     global $db;
     ['f' => $f, 'form' => $form, 'owner' => $owner] = $c;
-    $o = fv_waiting($c, $n);
+    $o = ($f['kind'] === 'rig' && group_of($f) === null ? "<p class='note'>" . ui_icon('barrel') . "<span>Tired of running it? Hire a board, buy more platforms, and be paid every night. <a href='business.php?f={$f['id']}&amp;t=group'>Make it a group</a>.</span></p>" : '') . fv_waiting($c, $n);
     if ($owner) {
         $free = $n['owed'] > 0 || (int)($f['st']['arrears'] ?? 0) > 0 ? 0 : max(0, $f['till'] - array_sum(array_column($c['staff'], 'wage')));
         $o .= "<section class='till-box' id='till'><h4>The till</h4><p class='quiet'>It is the company&#39;s, not yours: wages, goods and rent come out of it every night. What is left you can take.</p><div class='two-forms'>"

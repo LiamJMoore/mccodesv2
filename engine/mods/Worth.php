@@ -165,8 +165,8 @@ function worth_firm(array $t): int
     if (!isset(MCC_FIRMS[$t[0]])) {
         return 0;
     }
-    $n = intdiv(firm_worth(['kind' => $t[0], 'size' => (int)$t[1], 'wa' => (int)$t[2], 'wb' => (int)$t[3]]) * MCC_FIRM_CLOSE_PERCENT, 100);
-    foreach ((json_decode($t[4] ?? '', true) ?: [])['stock'] ?? [] as $good => $qty) {
+    $n = intdiv(firm_worth(['kind' => $t[0], 'size' => (int)$t[1], 'wa' => (int)$t[2], 'wb' => (int)$t[3], 'st' => $st = json_decode($t[4] ?? '', true) ?: []]) * MCC_FIRM_CLOSE_PERCENT, 100);
+    foreach ($st['stock'] ?? [] as $good => $qty) {
         $n += (int)($qty * (MCC_FIRM_GOODS[$good]['base'] ?? 0) * MCC_FIRM_STOCK_BACK / 100);
     }
     return $n;

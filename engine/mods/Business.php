@@ -292,6 +292,7 @@ function firm_close_value(array $f): int
 function firm_close(int $id, int $userid, int $ver): array|string
 {
     return firm_change($id, $userid, 'close', $ver, function (array &$f) use ($userid): array|string {
+        global $db;
         firm_clear_out($f, "{$f['name']} has closed down");
         firm_hands_out($f);
         $back = firm_close_value($f);
@@ -309,6 +310,8 @@ function firm_close(int $id, int $userid, int $ver): array|string
             firm_book($f['id'], ['fees' => $rent]);
         }
         $f['st']['arrears'] = 0;
+        unset($f['st']['group']);
+        $db->exec('DELETE FROM `v4_resident_hands` WHERE `firm` = ?', [$f['id']]);          // a group's board and crews: they look for something else
         firm_book($f['id'], ['drawn' => $total]);
         firm_note($f['id'], ['The doors closed for the last time.']);
         $f['till'] = 0;
@@ -557,6 +560,7 @@ function firm_settle(int $id, int $steps = MCC_FIRM_STEPS): int
             if ($f === null || $f['state'] !== 'open' || $d >= $today) {
                 return false;
             }
+            $f['tended'] = group_led($f) ? max($f['tended'], $d) : $f['tended'];           // somebody else runs it: RigGroup.php
             if ($d - $f['tended'] >= MCC_FIRM_SHUTTERS || !isset($world[$d])) {      // nobody has been here for a month
                 firm_clear_out($f, "{$f['name']} has closed its shutters");
                 firm_hands_wait($f);
@@ -586,6 +590,9 @@ function firm_settle(int $id, int $steps = MCC_FIRM_STEPS): int
             [$f, $r] = firm_day($f, $staff, $env);
             if ($f['npc']) {                                      // the ordinary hands, whom no player's company has: engine/mods/ResidentHands.php
                 resident_hands_day($f, $r, (float)$env['crowd'], $end, $open, $alone ? econ_cost((int)$f['city']) : max(1.0, econ_cost((int)$f['city'])), $alone && econ_striking($f, $d));
+            }
+            if (group_of($f) !== null) {
+                group_day($f, $r, $env, $d);
             }
             firm_event_turn($f, $d, $r['notes']);
             if (!empty($f['moved'])) {                            // an old question answered itself, and it cost something
@@ -687,6 +694,7 @@ function firm_sweep(): void
     if ($due['plot'] !== null) {
         rig_open_bids((int)$due['plot']);
     }
+    group_sweep();
 }
 
 /* ---- people ---- */

@@ -310,7 +310,7 @@ function resident_hands_tidy(array &$m): int
             $db->exec('UPDATE `v4_resident_means` SET `saved` = FLOOR(`saved` * EXP(-' . MCC_HANDS_LIVING / 100 * (float)$living . ' * GREATEST(0, ? - CAST(`at` AS SIGNED)) / 86400)), `worth` = `saved`, `at` = ? WHERE `userid` IN (' . implode(', ', $ids) . ') AND `next` = ' . MCC_HANDS_NEVER, [time(), time()]);
         }
     }
-    $gone = array_map('intval', array_column($db->all("SELECT `h`.`userid` FROM `v4_resident_hands` AS `h` LEFT JOIN `v4_firms` AS `f` ON `f`.`id` = `h`.`firm` AND `f`.`npc` = 1 AND `f`.`state` = 'open' LEFT JOIN `v4_residents` AS `r` ON `r`.`userid` = `h`.`userid` AND `r`.`state` = 1
+    $gone = array_map('intval', array_column($db->all("SELECT `h`.`userid` FROM `v4_resident_hands` AS `h` LEFT JOIN `v4_firms` AS `f` ON `f`.`id` = `h`.`firm` AND (`f`.`npc` = 1 OR `f`.`st` LIKE '%\"group\":%') AND `f`.`state` = 'open' LEFT JOIN `v4_residents` AS `r` ON `r`.`userid` = `h`.`userid` AND `r`.`state` = 1
         LEFT JOIN `v4_firm_staff` AS `s` ON `s`.`userid` = `h`.`userid` WHERE `h`.`userid` BETWEEN ? AND ? AND (`f`.`id` IS NULL OR `r`.`userid` IS NULL OR `s`.`userid` IS NOT NULL OR EXISTS (SELECT 1 FROM `v4_firms` AS `o` WHERE `o`.`owner` = `h`.`userid`)
         OR `h`.`userid` IN (SELECT `gangPRESIDENT` FROM `gangs`) OR `h`.`userid` IN (SELECT `userid` FROM `v4_hall_terms` WHERE `week` = ? AND `ousted` = 0))", [$from, $to, turf_week()]), 'userid'));
     resident_hands_leave(...$gone);
@@ -342,6 +342,6 @@ function resident_works_html(array $r): string
     if (($r['w_name'] ?? null) === null || !isset(MCC_FIRMS[$r['w_kind']])) {
         return '';
     }
-    $what = $r['w_post'] === null ? 'Hand' : MCC_FIRMS[$r['w_kind']]['posts'][$r['w_post']][0] ?? 'A post';
+    $what = $r['w_post'] === null ? ($r['w_kind'] === 'rig' && (int)$r['w_wage'] > MCC_GROUP_WAGE ? 'On the board' : 'Hand') : MCC_FIRMS[$r['w_kind']]['posts'][$r['w_post']][0] ?? 'A post';
     return "<div><dt>Works at</dt><dd><a href='firms.php?f={$r['w_firm']}'>" . e(resident_plain((string)$r['w_name'])) . "</a><small>{$what}, " . money_formatter((int)$r['w_wage']) . ' a day</small></dd></div>';
 }

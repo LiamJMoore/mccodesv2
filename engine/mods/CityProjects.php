@@ -124,7 +124,7 @@ function city_projects_bonus(int $userid, string $kind): int
     }
     return $by ? ($by[hall_whereabouts($userid)] ?? 0) : 0;
 }
-bonus_provide('city_projects_bonus', 'City projects', 'cityhall.php#projects');
+bonus_provide('city_projects_bonus', 'City projects', 'cityhall.php');
 
 /** Reasons for trade in a city to be good: [[words, points], ...], for big_reasons(). No query. */
 function city_projects_trade(int $city): array
