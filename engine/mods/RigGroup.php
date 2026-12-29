@@ -154,10 +154,11 @@ function group_terms(int $skill): array
 }
 
 /** Who is to be had for a seat today, the best first: five of them, others tomorrow. $but: those who sit on this board. */
-function group_people(array $g, string $seat, int $many = 5): array
+function group_people(array $g, string $seat, int $many = 5, int $not = 0): array
 {
     global $db;
     $but = array_filter(array_map(fn (array $s): int => (int)$s['id'], $g['seats']));
+    $not > 0 && $but[] = $not;
     $day = firm_today();
     $rows = $db->all(group_who_sql('`r`.`userid`, `u`.`username`, `u`.`level`, `s`.`IQ`, `s`.`labour`', ($but ? 'AND `r`.`userid` NOT IN (' . implode(', ', $but) . ') ' : '')
         . "ORDER BY `u`.`level` + CRC32(CONCAT(`r`.`userid`, '/{$day}/{$seat}')) % 90 DESC, `r`.`userid` LIMIT " . ($many + 10)));
@@ -218,7 +219,7 @@ function group_board_mend(array &$f): void
     $g = &$f['st']['group'];
     $ids = array_filter(array_map(fn (array $s): int => (int)$s['id'], $g['seats']));
     $here = $ids ? array_map('intval', array_column($db->all('SELECT `userid` FROM `v4_resident_hands` WHERE `firm` = ? AND `userid` IN (' . implode(', ', $ids) . ')', [$f['id']]), 'userid')) : [];
-    foreach ($g['seats'] as $seat => $s) {
+    foreach ($g['seats'] as $seat => $s) {                                // whoever has just left is not asked again the same night
         if (in_array((int)$s['id'], $here, true)) {
             continue;
         }
@@ -226,7 +227,7 @@ function group_board_mend(array &$f): void
             $g['seats'][$seat]['id'] = 0;
             firm_note($f['id'], ["{$s['name']}, the " . strtolower(MCC_GROUP_SEATS[$seat][0]) . ', has left.']);
         }
-        $p = group_people($g, $seat, 1)[0] ?? null;
+        $p = group_people($g, $seat, 1, (int)$s['id'])[0] ?? null;
         if ($p !== null && $f['till'] >= $p['fee']) {
             $f['till'] -= $p['fee'];
             firm_book($f['id'], ['running' => $p['fee']]);
