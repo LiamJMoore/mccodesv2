@@ -533,7 +533,7 @@ function group_day(array &$f, array &$r, array $env, int $day): void
         $r['notes'][] = 'The board built ' . implode(', ', $grew) . '.';
     }
     group_recruit($f);
-    $g['last'] = ['day' => $day, 'net' => $s['net'], 'sales' => $s['sales'], 'paid' => $out, 'own' => $own, 'agency' => $need - $own, 'bad' => $s['losses'], 'grew' => $grew];
+    $g['last'] = ['day' => $day, 'net' => $s['net'], 'sales' => $s['sales'], 'paid' => $out, 'bank' => $bank ?? true, 'own' => $own, 'agency' => $need - $own, 'bad' => $s['losses'], 'grew' => $grew];
     if ($out > 0) {
         event_add((int)$f['owner'], (group_led($f) ? e($g['seats']['ceo']['name']) . ', your chief executive: ' : '') . e($f['name']) . ' made ' . money_formatter($net) . ' on ' . firm_date($day, 'l') . '. ' . money_formatter($out) . ' is in your ' . ($bank ? 'bank' : 'pocket') . ". <a href='business.php?f={$f['id']}&amp;t=group'>The figures</a>");
     }
