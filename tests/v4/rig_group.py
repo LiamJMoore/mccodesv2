@@ -55,6 +55,8 @@ with Server(int(os.environ.get("MCC_TEST_PORT", 8360))) as srv:
         check(want in page, f"{do}: {want}", re.sub(r"<[^>]+>", " ", page)[:600])
     check("a week, as it stands" in page and "20<small> of 20" in page and "chief executive:" in page, "the page has all of it")
     check("earned today so far" in page and "at midnight, in" in page, "and says what today has made and when it is paid")
+    sql(f"UPDATE v4_firms SET st = JSON_SET(st, '$.group.last', JSON_OBJECT('day', 20800, 'net', 9000000, 'paid', 9000000, 'bad', 0, 'grew', JSON_ARRAY())) WHERE id = {fid}")
+    check("of it is in <a href='bank.php'>your bank</a>" in s.get(url + "&t=group")[2], "and where the last of it went")
     seat = s.get(url + "&t=group&seat=cfo")[2]
     m = re.search(r"name=.k. value=.cfo.[^>]*>.*?Hire for", seat, re.S)
     check(m is not None and "Show " in seat, "who else there is for a chair")
