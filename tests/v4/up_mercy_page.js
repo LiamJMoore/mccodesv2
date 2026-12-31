@@ -70,8 +70,16 @@ const say = (ok, what, more) => console.log((ok ? 'ok    ' : 'FAIL  ') + what + 
     // the bars
     const reach = await p.$$eval('.meters .meter', (all) => all.map((a) => { const r = a.getBoundingClientRect(); return [a.tagName, Math.round(r.height), a.querySelector('em').getBoundingClientRect().width > 0, a.scrollWidth <= a.clientWidth + 1]; }));
     say(reach.length === 5 && reach.every((r) => r[0] === 'A' && r[1] >= 44 && r[2] && r[3]), 'on a phone each bar shows its figure, fits, and is large enough to press', reach);
-    await p.click('.m-brave'); await p.waitForURL(/bars\.php/);
-    say(/^Brave/.test(await p.textContent('.dials li:first-child h4')), 'and leads to what it is for');
+    const here = p.url();
+    await p.click('.m-brave'); await p.waitForSelector('dialog[open] #refills li');
+    say(p.url() === here && /^Brave/.test(await p.textContent('dialog #refills li')), 'the brave bar opens a box to fill it, over the page there was');
+    const fill = p.locator('dialog #refills form button:not([disabled])');
+    if (await fill.count()) { await fill.first().click(); await p.waitForSelector('dialog [data-outcome=win]'); }
+    say(p.url() === here, 'and filling one stays there');
+    await p.click('dialog .rf-more'); await p.waitForURL(/bars\.php\?b=/); await p.waitForSelector('.dials');
+    say(await p.locator('dialog[open]').count() === 0, 'and from there to what each is for');
+    await p.click('.m-exp'); await p.waitForURL(/bars\.php\?b=exp/); await p.waitForFunction(() => /^EXP/.test(document.querySelector('.dials li:first-child h4').textContent));
+    say(true, 'a bar that cannot be filled leads there at once');
     say(errors.length === 0, 'no script broke', errors);
     await b.close();
 })().catch((e) => { say(false, 'the browser part ran to the end', String(e)); process.exit(1); });
