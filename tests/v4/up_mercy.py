@@ -367,6 +367,23 @@ def bars(s):
     check("about 30 minutes, as you are a member" in s.get("/bars.php")[2], "and a member's fills at a member's pace")
     sql("UPDATE users SET donatordays = 0 WHERE userid = 2")
     check(s.get("/bars.php?b=%3Cb%3E")[0] == 200, "a bar that does not exist is the first one")
+    me = int(re.search(r"viewuser\.php\?u=(\d+)\" aria-label=\"Your profile", page).group(1))
+    sql(f"DELETE FROM v3_perk_uses WHERE userid = {me}")
+    sql(f"DELETE FROM v4_tokens WHERE userid = {me}")
+    sql(f"UPDATE users SET crystals = 20, energy = 0, brave = 0, will = maxwill WHERE userid = {me}")
+    now = lambda: tuple(int(x) for x in sql(f"SELECT crystals, energy = maxenergy, brave = maxbrave FROM users WHERE userid = {me}")[0])
+    page = s.get("/bars.php?b=brave")[2]
+    check(page.count("Fill for ") == 2 and "data-refill=\"brave\"" in page and "<span class='tag'>Full</span>" in page, "an empty bar can be filled for gold from where it is, and a full one cannot")
+    s.get("/bars.php?b=brave", {"what": "brave", "verf": "nope"})
+    check(now() == (20, 0, 0), "not by a forged form")
+    s.form("/bars.php?b=brave", {"what": "brave"}, token_from="/bars.php?b=brave")
+    check(now() == (12, 0, 1), "brave costs eight gold", now())
+    s.form("/bars.php?b=energy", {"what": "energy"}, token_from="/bars.php")
+    check(now() == (0, 1, 1), "and energy twelve", now())
+    sql(f"UPDATE users SET brave = 0 WHERE userid = {me}")
+    s.form("/bars.php?b=brave", {"what": "brave"}, token_from="/bars.php")
+    page = s.get("/bars.php")[2]
+    check(now() == (0, 1, 0) and "Get more gold" in page and " disabled>Fill for 8" in page, "with none left nothing is filled", now())
     check(len(re.findall(r'<a href="bars\.php\?b=\w+" class="meter', page)) == 5 and 'aria-label="Your profile"' in page, "each bar on every page leads there, and the portrait says what it is")
 
 

@@ -2,11 +2,23 @@
 declare(strict_types=1);
 /**
  * LMCodes: the five bars at the top, one by one: how much there is, what it is for, when it is full again and where it goes.
- * Each bar is a link to here, with ?b= for the one that was pressed, which then comes first. It only reads.
+ * Each bar is a link to here, with ?b= for the one that was pressed, which then comes first.
+ * Three of them can be filled for gold (perk_refill(), the same few a day as at the gold shop). js/refill.js shows that part of this page in a box over whatever page the player is on.
  */
 global $h, $ir, $userid;
 require_once('globals.php');
 
+$first = in_choice('b', ['energy', 'will', 'brave', 'exp', 'hp'], 'energy', $_GET);
+$said = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $what = in_choice('what', array_keys(MCC_PERK_REFILLS), '', $_POST);
+    if (!verify_csrf_code('bars', in_str('verf', 64, '', $_POST))) {
+        $said = play_expired();
+    } else {
+        $why = perk_refill((int)$userid, $what, null, $paid);
+        $said = $why === null ? play_outcome('win', MCC_PERK_REFILLS[$what]['name'], $paid > 0 ? 'The bar is full.' : 'The bar is full. You used one you had in hand.', $paid > 0 ? ['crystals' => -$paid] : []) : play_outcome('info', 'Not filled', e($why));
+    }
+}
 $bars = api_bars((int)$userid);
 $member = (int)$ir['donatordays'] > 0;
 $turns = $member ? MCC_ENERGY_TURNS_MEMBER : MCC_ENERGY_TURNS;
@@ -21,7 +33,6 @@ $all = [
     'exp' => ['EXP', '#9085E9', 'How far you are to the next level. Crimes, fights and most other work add to it.', 'It does not fill by itself.', [['missions.php', 'Missions'], ['criminal.php', 'Crimes']]],
     'hp' => ['Health', '#C94F4F', 'What stands between you and the hospital. With none left you are in a bed.', 'A third comes back every five minutes.', [['hospital.php', 'The ward'], ['inventory.php', 'Your bag']]],
 ];
-$first = in_choice('b', array_keys($all), 'energy', $_GET);
 $all = [$first => $all[$first]] + $all;
 
 /** One gauge on the wall: how far round the needle is. */
@@ -34,7 +45,25 @@ function bars_dial(float $part, string $colour): string
         . "<path d='M10 54h9M81 54h9M50 14v9M21.700 25.700l6.400 6.400M78.300 25.700l-6.400 6.400' stroke='#101013' stroke-width='2'/><path d='M50 54V24' stroke='#F1EDE2' stroke-width='3' stroke-linecap='round' transform='rotate({$turn} 50 54)'/><circle cx='50' cy='54' r='5' fill='#F1EDE2'/></svg>";
 }
 
-echo "<h3>Your bars</h3><p class='lede'>What each one is for, and when it is full again.</p><ul class='dials'>";
+/** Fill a bar for gold: the pressed one first. */
+function bars_refills(int $userid, string $first, array $bars, string $said): string
+{
+    global $db;
+    $gold = (int)$db->value('SELECT `crystals` FROM `users` WHERE `userid` = ?', [$userid], 0);
+    [$hand, $used, $limits, $token] = [tokens_of($userid)['refill'], perks_used_today($userid), patron_limits(), request_csrf_code('bars')];
+    $rows = $short = '';
+    foreach ((isset(MCC_PERK_REFILLS[$first]) ? [$first => 1] : []) + ['energy' => 1, 'brave' => 1, 'will' => 1] as $bar => $x) {
+        $left = max(0, $limits[$bar] - ($used['refill:' . $bar] ?? 0));
+        $price = refill_price($bar);
+        $can = $left > 0 && $bars[$bar]['now'] < $bars[$bar]['max'];
+        $rows .= '<li><div><b>' . ucfirst($bar) . '</b><small>' . number_format($bars[$bar]['now']) . ' of ' . number_format($bars[$bar]['max']) . ($left > 0 ? ". {$left} left today" : '') . '</small></div>'
+            . ($can ? play_form('bars.php?b=' . $bar, 'bars', $hand > 0 ? '<button>Use one you have</button>' : '<button' . ($gold < $price ? ' disabled' : '') . ">Fill for {$price} " . ui_icon('gold', 15) . "<span class='sr'>gold</span></button>", ['what' => $bar], '', $token) : "<span class='tag'>" . ($left < 1 ? 'More tomorrow' : 'Full') . '</span>') . '</li>';
+        $short = $short !== '' || ($can && $hand < 1 && $gold < $price) ? "<a href='store.php'>Get more gold</a>" : '';
+    }
+    return "<section id='refills'><h4>Refill</h4>{$said}<ul>{$rows}</ul><p class='quiet'>You have " . number_format($gold) . ' gold' . ($hand > 0 ? " and {$hand} " . ($hand === 1 ? 'refill' : 'refills') . ' in hand' : '') . ". {$short} <a class='rf-more' href='bars.php?b={$first}'>When each is full</a></p></section>";
+}
+
+echo "<h3>Your bars</h3><p class='lede'>What each one is for, and when it is full again.</p>" . bars_refills((int)$userid, $first, $bars, $said) . "<ul class='dials'>";
 foreach ($all as $key => [$name, $colour, $for, $back, $links]) {
     if ($key === 'exp') {
         $part = $need > 0 ? $have / $need : 0;

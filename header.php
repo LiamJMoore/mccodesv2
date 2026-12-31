@@ -99,6 +99,7 @@ EOF;
         $gem  = ui_icon('gold', 16);             // a phone has no room for the word
         // engine v3: the notifications bell
         $bell = function_exists('notify_bell') ? notify_bell((int)$ir['userid'], (int)$ir['new_events'] + (int)$ir['new_mail']) : '';
+        $box  = ui_file('js/refill.js');
         $heat = heat_mark(heat_facts((int)$ir['userid']));
         print
             <<<OUT
@@ -115,10 +116,10 @@ EOF;
     <div><small>Gold</small><span class="gem" role="img" aria-label="Gold">{$gem}</span><b data-live="crystals">{$ir['crystals']}</b></div>
     {$heat}
   </div>
-  <div class="meters">
-    <a href="bars.php?b=energy" class="meter m-energy" data-live-bar="energy"><span>Energy</span><em>{$enperc}%</em><i style="--v:{$enperc}%"></i></a>
-    <a href="bars.php?b=will" class="meter m-will" data-live-bar="will"><span>Will</span><em>{$wiperc}%</em><i style="--v:{$wiperc}%"></i></a>
-    <a href="bars.php?b=brave" class="meter m-brave" data-live-bar="brave"><span>Brave</span><em>{$ir['brave']}/{$ir['maxbrave']}</em><i style="--v:{$brperc}%"></i></a>
+  <div class="meters" data-box="{$box}">
+    <a href="bars.php?b=energy" class="meter m-energy" data-live-bar="energy" data-refill="energy"><span>Energy<b class="m-add" aria-hidden="true">+</b></span><em>{$enperc}%</em><i style="--v:{$enperc}%"></i></a>
+    <a href="bars.php?b=will" class="meter m-will" data-live-bar="will" data-refill="will"><span>Will<b class="m-add" aria-hidden="true">+</b></span><em>{$wiperc}%</em><i style="--v:{$wiperc}%"></i></a>
+    <a href="bars.php?b=brave" class="meter m-brave" data-live-bar="brave" data-refill="brave"><span>Brave<b class="m-add" aria-hidden="true">+</b></span><em>{$ir['brave']}/{$ir['maxbrave']}</em><i style="--v:{$brperc}%"></i></a>
     <a href="bars.php?b=exp" class="meter m-exp" data-live-bar="exp"><span>EXP</span><em>{$experc}%</em><i style="--v:{$experc}%"></i></a>
     <a href="bars.php?b=hp" class="meter m-hp" data-live-bar="hp"><span>Health</span><em>{$hpperc}%</em><i style="--v:{$hpperc}%"></i></a>
   </div>
